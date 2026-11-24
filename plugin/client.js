@@ -1251,8 +1251,9 @@
           const first = segments.find(part => part.length > 0);
           if (!first) return;
           const probability = state.values[index];
-          const size = Math.min(6 + 12 * probability, Math.max(2, first.length - 4));
-          const distance = Math.min(first.length / 2, size / 2 + 4);
+          const anchorSize = Math.min(6 + 12 * probability, Math.max(2, first.length - 4));
+          const size = probability === 0 ? anchorSize : Math.min(9 + 18 * probability, Math.max(3, first.length - 4));
+          const distance = Math.min(first.length / 2, anchorSize / 2 + 4);
           const angle = Math.atan2(first.to.y - first.from.y, first.to.x - first.from.x);
           const wedge = html.cloneNode(false);
           wedge.className = 'cm-probability-wedge';

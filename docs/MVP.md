@@ -12,7 +12,7 @@ Stand: 24. November 2026. Die Umbenennung erhält die vorhandene Commit-Historie
 
 Die bisherigen A04-Abnahmeschritte stehen in [Benutzerführung und Wochenplanung](BEDIENUNG.md). Die vorherigen Funktionsprüfungen bleiben in [Ressourcen und Vererbung](RESSOURCEN.md) dokumentiert. Die Implementierung bleibt lokal; für einen Push ist eine neue Freigabe nötig.
 
-A05.1 überarbeitet ausschließlich die Wahrscheinlichkeitsdarstellung. Zweigfarben gelten für Zahlenfelder, Regler, Verteilungsbalken und Diagrammindikatoren. Temporäre Keile folgen dem ersten Flusssegment und skalieren von 6 bis 18 px bei 100 Prozent Zoom. Ressourcenindikatoren, Keile und zusätzliche Prozentwerte sind unabhängig schaltbar. Die visuelle Abnahme steht aus; A06 wurde nicht begonnen.
+A05.1 ist nach visueller Freigabe und Vergrößerung der Keile abgeschlossen. Zweigfarben gelten für Zahlenfelder, Regler, Verteilungsbalken und Diagrammindikatoren. Temporäre Keile folgen dem ersten Flusssegment und skalieren von 9 bis 27 px bei 100 Prozent Zoom. Ressourcenindikatoren, Keile und zusätzliche Prozentwerte sind unabhängig schaltbar. A06 wurde nicht begonnen.
 
 ## Geplante Meilensteine
 

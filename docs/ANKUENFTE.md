@@ -30,11 +30,11 @@ Bei OR gilt jeder Pfad unabhängig. Eine Summe von 100 Prozent ist weder erforde
 
 ## Darstellung ab A05.1
 
-Zweigfarben verbinden Prozentwerte, Regler, Verteilungsbalken und Diagrammindikatoren. Direkt hinter dem Gateway zeigen kleine Keile die Verlaufsrichtung des ersten nicht leeren Flusssegments. Ihre Länge beträgt bei 100 Prozent Zoom `6 + 12 × Wahrscheinlichkeit` px, höchstens 18 px. Sehr kurze erste Segmente begrenzen die Länge zusätzlich, damit der Keil nicht über den nächsten Knick ragt. Bei 0 Prozent erscheint statt eines gefüllten Keils ein durchgestrichener Kreis. Tooltips nennen den ungekürzten Prozentwert; bei bedingten Wahrscheinlichkeiten bleibt die Kennzeichnung als Grundwahrscheinlichkeit erhalten.
+Zweigfarben verbinden Prozentwerte, Regler, Verteilungsbalken und Diagrammindikatoren. Direkt hinter dem Gateway zeigen kleine Keile die Verlaufsrichtung des ersten nicht leeren Flusssegments. Ihre Länge beträgt bei 100 Prozent Zoom `9 + 18 × Wahrscheinlichkeit` px, höchstens 27 px. Länge und Breite wachsen proportional; die bisherige Ankerposition bleibt erhalten. Sehr kurze erste Segmente begrenzen die Länge zusätzlich, damit der Keil nicht über den nächsten Knick ragt. Bei 0 Prozent erscheint statt eines gefüllten Keils unverändert ein durchgestrichener Kreis. Tooltips nennen den ungekürzten Prozentwert; bei bedingten Wahrscheinlichkeiten bleibt die Kennzeichnung als Grundwahrscheinlichkeit erhalten.
 
 Ressourcenindikatoren, Wahrscheinlichkeitskeile und Prozentwerte lassen sich unabhängig schalten. Keile sind standardmäßig sichtbar, zusätzliche Prozentwerte zunächst ausgeblendet. Bereits gespeicherte Einstellungen für Prozentwerte bleiben erhalten. Alle Schalter stehen ausschließlich in der Editordatei. Zoom und Verschiebungen folgen der nativen Overlay-Transformation; Layoutänderungen berechnen die Position und Richtung neu. BPMN-Pfeile, Flussfarben und Strichstärken bleiben unverändert.
 
-Die Abnahmekopie liegt unter `work/a051/ankuenfte.bpmn`. Geprüft wurden 70, 20 und 10 Prozent mit Keillängen von 14,4, 8,4 und 7,2 px, Richtungen nach oben, rechts und unten, Live-Aktualisierung, Nullsymbol und unabhängig schaltbare Anzeigen. Die visuelle Abnahme steht aus.
+Die Abnahmekopie liegt unter `work/a051/ankuenfte.bpmn`. Geprüft wurden 70, 20 und 10 Prozent, Richtungen nach oben, rechts und unten, Live-Aktualisierung, Nullsymbol und unabhängig schaltbare Anzeigen. Nach der visuellen Freigabe wurde der Größenbereich auf 9 bis 27 px erhöht. Bei 70, 20 und 10 Prozent ergeben sich nun 21,6, 12,6 und 10,8 px. A05.1 ist abgeschlossen.
 
 ## Timer
 
