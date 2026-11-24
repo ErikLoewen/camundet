@@ -1,13 +1,25 @@
-# MVP — 24 November 2026
+# MVP: Entwicklungsplan
 
-- A01: completed — private repository initialized, fixtures inspected, initial commit pushed.
-- A02: implemented locally — native plugin loaded in Camunda Desktop Modeler 5.51.0; Simulation properties group verified. Awaiting visual acceptance. Read-only scope; no parameter editing or simulation run yet.
-- A03: edit task duration, units and supported distributions; normalize per Lila schema.
-- A04: edit fixed costs, resource references, capacity, hourly costs and calendars.
-- A05: edit arrival parameters and branch probabilities; validate inputs.
-- A06: save/reload native scenario JSON, export .lila archive using original manifest structure; handle missing/changed BPMN IDs explicitly; preserve unrelated fields and inherited scenarios.
-- A07: run exported project via actual Lila MCP/engine from OpenCode, report real metrics. No manual conversion or Lila UI required.
-- A08: package and document installation on Linux and Windows; report platforms actually tested.
+Stand: 24. November 2026.
 
-## Acceptance
-Open sample BPMN in Camunda, change a task duration, save, reopen, export, and run a real Lila simulation. Verify the edited parameter is consumed, and compare scenarios. Original BPMN remains editable without plugin. Prioritize A02/A03/A06/A07 if time is tight; do not label remaining work complete.
+## Abgeschlossene und laufende Meilensteine
+
+- **A01 ist abgeschlossen.** Das private Repository ist eingerichtet. Die Referenzdateien wurden geprüft und der erste Commit auf GitHub übertragen.
+- **A02 ist lokal implementiert.** Das native Plugin wurde in Camunda Desktop Modeler 5.51.0 geladen und die Gruppe „Simulation“ im Eigenschaftenbereich geprüft. Die visuelle Abnahme steht noch aus. Die Gruppe zeigt ausschließlich lesbare Informationen; Parameterbearbeitung und Simulation sind noch nicht umgesetzt.
+
+## Geplante Meilensteine
+
+- **A03:** Bearbeitung von Aufgabendauer, Zeiteinheiten und unterstützten Verteilungen. Werte gemäß Lila-Schema vereinheitlichen.
+- **A04:** Bearbeitung von Fixkosten, Ressourcenverweisen, Kapazitäten, Stundensätzen und Kalendern.
+- **A05:** Bearbeitung von Ankunftsparametern und Verzweigungswahrscheinlichkeiten. Eingaben validieren.
+- **A06:** Native Szenario-JSON-Dateien speichern und erneut laden. `.lila`-Archive mit der ursprünglichen Manifeststruktur exportieren. Fehlende oder geänderte BPMN-IDs ausdrücklich behandeln. Nicht betroffene Felder und die Szenariovererbung erhalten.
+- **A07:** Ein exportiertes Projekt über die tatsächliche Lila-MCP-Anbindung und die Lila-Engine aus OpenCode ausführen. Echte Kennzahlen ausgeben. Weder eine manuelle Konvertierung noch die Lila-Oberfläche soll dafür erforderlich sein.
+- **A08:** Die Erweiterung paketieren und die Installation unter Linux und Windows dokumentieren. Nur tatsächlich geprüfte Plattformen als getestet ausweisen.
+
+A03 wurde noch nicht begonnen.
+
+## Abnahmekriterien für den MVP
+
+Das BPMN-Beispiel in Camunda öffnen, die Dauer einer Aufgabe ändern, speichern und erneut öffnen. Anschließend das Projekt exportieren und eine echte Lila-Simulation ausführen. Prüfen, ob die Simulation den geänderten Parameter verwendet, und die Szenarien vergleichen.
+
+Das ursprüngliche BPMN-Modell muss auch ohne Plugin bearbeitbar bleiben. Bei knapper Zeit haben A02, A03, A06 und A07 Vorrang. Andere Meilensteine dürfen deshalb nicht als abgeschlossen ausgewiesen werden.

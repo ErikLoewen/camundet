@@ -27,6 +27,8 @@ test('native provider adds a read-only group without changing BPMN or existing g
   assert.equal(result[0], groups[0]);
   assert.equal(result[1].label, 'Simulation');
   assert.match(result[1].entries[0].component({ element }), /Task_TomarPedido/);
+  assert.equal(result[1].entries[0].component({ element }),
+    'Lila-Szenarioformat: Version 1. BPMN-ID: Task_TomarPedido.');
   assert.equal(result[1].entries[0].isEdited(), false);
   assert.equal(JSON.stringify(element), before);
   assert.equal(provider.getGroups(null)(groups), groups);

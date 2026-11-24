@@ -3,8 +3,7 @@
 
   // A02 is read-only. Scenario editing belongs to later milestones.
   function SimulationInfo(props) {
-    return 'Lila · Szenarioformat v1 · BPMN-ID: ' + props.element.id +
-      ' · Parameterbearbeitung folgt in A03.';
+    return 'Lila-Szenarioformat: Version 1. BPMN-ID: ' + props.element.id + '.';
   }
 
   function SimulationPropertiesProvider(propertiesPanel) {
