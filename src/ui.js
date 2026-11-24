@@ -2,6 +2,7 @@
   'use strict';
   const T = window.CaMundetTiming;
   const P = window.CaMundetProject;
+  const C = window.CaMundetCalendars;
   const h = window.vendor.propertiesPanel.preact.root.createElement;
   const { useState, useEffect, useRef } = window.vendor.propertiesPanel.preact.hooks;
   const paths = {
@@ -11,6 +12,7 @@
     monitor: [ 'M3 3h18v14H3z', 'M12 17v4M8 21h8' ],
     save: [ 'M4 3h13l4 4v14H3V3z', 'M7 3v6h9V3M7 21v-8h10v8' ],
     folder: [ 'M3 5h7l2 3h9v12H3z' ],
+    calendar: [ 'M3 5h18v16H3z', 'M7 3v4M17 3v4M3 11h18' ],
     plus: [ 'M12 5v14M5 12h14' ],
     minus: [ 'M5 12h14' ],
     info: [ 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0', 'M12 11v6M12 7v.1' ],
@@ -128,6 +130,22 @@
     return h(Modal, { id: 'camundet-profile', title: store.resources[id].name || 'Neue Ressource', store, onClose: () => { store.profileId = ''; store.changed(); } },
       h(ProfileEditor, { store, resourceId: id, prefix: 'popover' }));
   }
+  function ResourceCalendar({ store, resource }) {
+    const shifts = Array.isArray(resource.capacity);
+    const ids = shifts ? [...new Set(resource.capacity.map(slice => slice.calendar))] : [resource.calendar || (store.calendars.default ? 'default' : '')];
+    return h('div', { class: 'cm-resource-calendars' }, ids.map((id, index) => {
+      const calendar = store.calendars[id];
+      const name = store.calendarNames?.[id] || id;
+      const total = calendar && C.days.reduce((sum, [day]) => sum + C.merged(calendar, day).reduce((time, [from, to]) => time + to - from, 0), 0);
+      const always = !shifts && !id;
+      const hours = always ? '168 Std. pro Woche' : !calendar ? 'Verfügbarkeit nicht bestimmbar' : total === 0 && calendar.intervals.some(interval => !C.weekly(interval)) ? 'Arbeitszeit nach Kalenderdatum' : 'Regulär ' + C.duration(total) + ' pro Woche';
+      return h('div', { class: 'cm-resource-calendar', key: id || index },
+        h(Icon, { name: 'calendar' }),
+        calendar ? h('button', { type: 'button', class: 'cm-calendar-link', disabled: store.busy, title: name + (id === 'default' && !resource.calendar && !shifts ? ' (Standardkalender)' : '') + '. Kalender bearbeiten.', onClick: () => store.openCalendar(id) }, name) :
+          h('span', { class: always ? '' : 'cm-error' }, always ? 'Immer verfügbar (24/7)' : id ? 'Kalender „' + name + '“ fehlt' : 'Kein Schichtkalender zugeordnet'),
+        h('span', { class: 'cm-hint', title: calendar ? 'Reguläre Wochenarbeitszeit. Feiertage und zusätzliche Datumsregeln können die tatsächliche Verfügbarkeit verändern.' : undefined }, hours));
+    }));
+  }
   function ResourceManager({ store }) {
     const [ search, setSearch ] = useState('');
     const ids = Object.keys(store.resources).filter(id => (store.resources[id].name || id).toLocaleLowerCase('de').includes(search.toLocaleLowerCase('de')));
@@ -138,7 +156,8 @@
         const resource = store.resources[id];
         return h('article', { key: id, class: 'cm-card', 'data-profile': id },
           h('div', { class: 'cm-section-heading' }, h(Chip, { store, id }), h(Button, { icon: 'pencil', title: 'Ressource bearbeiten', onClick: () => store.openProfile(id) })),
-          h('div', { class: 'cm-resource-facts' }, h('span', null, P.kinds[store.visual(id).kind]?.[0]), h('strong', null, resource.capacity === undefined ? 'Kapazität offen' : Array.isArray(resource.capacity) ? 'Kapazität nach Schicht' : resource.capacity + ' ' + unitName(store.visual(id).kind, resource.capacity) + ' verfügbar')));
+          h('div', { class: 'cm-resource-facts' }, h('span', null, P.kinds[store.visual(id).kind]?.[0]), h('strong', null, resource.capacity === undefined ? 'Kapazität offen' : Array.isArray(resource.capacity) ? 'Kapazität nach Schicht' : resource.capacity + ' ' + unitName(store.visual(id).kind, resource.capacity) + ' verfügbar')),
+          h(ResourceCalendar, { store, resource }));
       }));
   }
   function Inheritance({ store, element, field, label, allowNone = false }) {
