@@ -19,12 +19,15 @@ test('arrival, routing and timer edits round-trip without changing other scenari
   store.io = { async readFile(path) { if (!files.has(path)) throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' }); return { contents: files.get(path) }; }, async writeFile(path, { contents }) { files.set(path, contents); } };
   store.attach({ on() {}, get: () => ({ getAll: () => elements }) });
   await store.load('/work/model.scenario.json');
+  assert.equal(store.probabilityWedges, true);
+  assert.equal(store.probabilityIndicators, false);
   store.edit('Start', { type: 'exponential', mean: 300 });
   store.setElement('Start', 'triggerCount', 100);
   store.edit('Timer', { type: 'constant', value: 1800 });
   store.setRun('duration', 14400);
   store.setProbabilities(gateway, A.distribute([1 / 3, 1 / 3, 1 / 3], 0, 0.6));
   store.probabilityIndicators = false;
+  store.probabilityWedges = false;
   assert.equal(store.validateProject(), '');
   await store.save();
   assert.equal(store.isDirty(), false, store.message);
@@ -42,6 +45,7 @@ test('arrival, routing and timer edits round-trip without changing other scenari
   assert.equal(store.runValue('duration'), 14400);
   assert.equal(store.runValue('seed'), 42);
   assert.equal(store.probabilityIndicators, false);
+  assert.equal(store.probabilityWedges, false);
   assert.deepEqual(store.effective.resources, base.resources);
   assert.deepEqual(store.effective.calendars, base.calendars);
   assert.deepEqual(store.elementValue('A', 'conditions'), base.elements.A.conditions);

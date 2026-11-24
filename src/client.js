@@ -87,7 +87,8 @@
       if (path) await store.save(path);
     }) })));
     children.push(h('label', { class: 'cm-toggle', title: 'Ressourcen im Diagramm anzeigen' }, h('input', { id: 'cm-indicators', type: 'checkbox', checked: store.indicators, disabled: !store.ready || store.busy, onChange: event => { store.indicators = event.target.checked; store.markDirty(); } }), ' Ressourcenindikatoren'));
-    children.push(h(UI.Toggle, { id: 'cm-global-probability-indicators', label: 'Prozentindikatoren', checked: store.probabilityIndicators, disabled: !store.ready || store.busy, onChange: checked => { store.probabilityIndicators = checked; store.markDirty(); } }));
+    children.push(h(UI.Toggle, { id: 'cm-global-probability-wedges', label: 'Wahrscheinlichkeitskeile', checked: store.probabilityWedges, disabled: !store.ready || store.busy, onChange: checked => { store.probabilityWedges = checked; store.markDirty(); } }));
+    children.push(h(UI.Toggle, { id: 'cm-global-probability-indicators', label: 'Prozentwerte', checked: store.probabilityIndicators, disabled: !store.ready || store.busy, onChange: checked => { store.probabilityIndicators = checked; store.markDirty(); } }));
     if (!store.modelPath) children.push(h(UI.Note, null, 'Bitte speichern Sie zuerst das BPMN-Modell als Arbeitskopie.'));
     if (store.isDirty()) children.push(h('span', { class: 'cm-hint', role: 'status' }, 'Ungespeichert'));
     if (store.message) children.push(h('div', { role: 'status' }, h(UI.Note, null, store.message)));

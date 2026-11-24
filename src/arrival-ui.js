@@ -76,7 +76,7 @@
   function drawProbabilityIndicators(store) {
     const overlays = store.modeler.get('overlays');
     overlays.remove({ type: 'camundet-probabilities' });
-    if (!store.ready || !store.probabilityIndicators) return;
+    if (!store.ready || (!store.probabilityIndicators && !store.probabilityWedges)) return;
     for (const element of store.nodes.values()) {
       if (!A.gateway(element) || A.outgoing(element).length < 2) continue;
       const state = A.probabilities(store, element);
@@ -90,6 +90,8 @@
         const y = segment.from.y + (segment.to.y - segment.from.y) * 0.35;
         const html = document.createElement('button');
         html.type = 'button'; html.className = 'cm-overlay cm-probability-overlay';
+        const color = P.colors[index % P.colors.length];
+        html.style.color = color;
         const panel = document.querySelector('.bio-properties-panel');
         if (panel) {
           const style = getComputedStyle(panel);
@@ -99,10 +101,39 @@
           }
         }
         html.textContent = percent(state.values[index]) + (state.conditional ? '*' : '');
-        html.title = A.flowName(flow) + (state.conditional ? ': Grundwahrscheinlichkeit, kann durch Bedingungen abweichen.' : ': Wahrscheinlichkeit bearbeiten.');
+        const exact = String(state.values[index] * 100).replace('.', ',') + ' %';
+        html.title = A.flowName(flow) + ': ' + exact + (state.conditional ? '. Grundwahrscheinlichkeit, kann durch Bedingungen abweichen.' : '. Wahrscheinlichkeit bearbeiten.');
         html.setAttribute('aria-label', A.flowName(flow) + ': ' + html.textContent + '. Wahrscheinlichkeit bearbeiten.');
         html.onclick = event => { event.stopPropagation(); store.ensureProperties?.(); store.modeler.get('selection').select(element); requestAnimationFrame(() => { const group = document.querySelector('[data-group-id="group-camundet-probabilities"]'); if (group && !group.querySelector('.bio-properties-panel-group-entries').offsetHeight) group.querySelector('button').click(); group?.scrollIntoView({ block: 'nearest' }); }); };
-        overlays.add(flow, 'camundet-probabilities', { position: { left: x - Math.min(...points.map(point => point.x)) + 4, top: y - Math.min(...points.map(point => point.y)) - 24 }, html });
+        const minX = Math.min(...points.map(point => point.x));
+        const minY = Math.min(...points.map(point => point.y));
+        if (store.probabilityIndicators) overlays.add(flow, 'camundet-probabilities', { position: { left: x - minX + 4, top: y - minY - 24 }, html });
+        if (store.probabilityWedges) {
+          const first = segments.find(part => part.length > 0);
+          if (!first) return;
+          const probability = state.values[index];
+          const size = Math.min(6 + 12 * probability, Math.max(2, first.length - 4));
+          const distance = Math.min(first.length / 2, size / 2 + 4);
+          const angle = Math.atan2(first.to.y - first.from.y, first.to.x - first.from.x);
+          const wedge = html.cloneNode(false);
+          wedge.className = 'cm-probability-wedge';
+          wedge.onclick = html.onclick;
+          wedge.dataset.probability = probability;
+          wedge.dataset.size = size;
+          wedge.dataset.angle = angle;
+          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          svg.setAttribute('viewBox', '-12 -12 24 24');
+          svg.setAttribute('width', '24'); svg.setAttribute('height', '24');
+          svg.setAttribute('aria-hidden', 'true');
+          const path = document.createElementNS(svg.namespaceURI, 'path');
+          path.setAttribute('d', probability === 0 ? 'M4 0a4 4 0 1 1-8 0 4 4 0 0 1 8 0M-3 3 3-3' : 'M' + (-size / 2) + ' ' + (-size / 3) + 'L' + (size / 2) + ' 0L' + (-size / 2) + ' ' + (size / 3) + 'Z');
+          path.setAttribute('fill', probability === 0 ? 'none' : 'currentColor');
+          path.setAttribute('stroke', 'currentColor');
+          path.setAttribute('stroke-width', probability === 0 ? '1.3' : '0');
+          path.setAttribute('transform', 'rotate(' + angle * 180 / Math.PI + ')');
+          svg.appendChild(path); wedge.appendChild(svg);
+          overlays.add(flow, 'camundet-probabilities', { position: { left: first.from.x + Math.cos(angle) * distance - minX - 12, top: first.from.y + Math.sin(angle) * distance - minY - 12 }, html: wedge });
+        }
       });
     }
   }

@@ -12,6 +12,8 @@ Stand: 24. November 2026. Die Umbenennung erhält die vorhandene Commit-Historie
 
 Die bisherigen A04-Abnahmeschritte stehen in [Benutzerführung und Wochenplanung](BEDIENUNG.md). Die vorherigen Funktionsprüfungen bleiben in [Ressourcen und Vererbung](RESSOURCEN.md) dokumentiert. Die Implementierung bleibt lokal; für einen Push ist eine neue Freigabe nötig.
 
+A05.1 überarbeitet ausschließlich die Wahrscheinlichkeitsdarstellung. Zweigfarben gelten für Zahlenfelder, Regler, Verteilungsbalken und Diagrammindikatoren. Temporäre Keile folgen dem ersten Flusssegment und skalieren von 6 bis 18 px bei 100 Prozent Zoom. Ressourcenindikatoren, Keile und zusätzliche Prozentwerte sind unabhängig schaltbar. Die visuelle Abnahme steht aus; A06 wurde nicht begonnen.
+
 ## Geplante Meilensteine
 
 - **A06:** Kompatible Lila-Projekte importieren und exportieren. Szenarioketten erhalten, fehlende und geänderte BPMN-IDs ausdrücklich behandeln und die gemeinsam benötigten Dateien zuverlässig zuordnen. Die derzeitige Einschränkung beim Speichern geerbter Szenarien unter einem anderen Pfad auflösen. Noch nicht begonnen.

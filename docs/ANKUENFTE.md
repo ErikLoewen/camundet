@@ -28,6 +28,14 @@ Bei OR gilt jeder Pfad unabhängig. Eine Summe von 100 Prozent ist weder erforde
 
 **Prozentindikatoren** in den Simulationseinstellungen blendet die Werte an den Sequenzflüssen ein oder aus. Ein Klick auf einen Indikator öffnet die zugehörige Gruppe. Bei bedingten Wahrscheinlichkeiten markiert ein Stern die dargestellte Grundwahrscheinlichkeit. Die Darstellung verändert weder BPMN-XML noch Layout. Die Schalterstellung steht ausschließlich in der CaMundet-Editordatei.
 
+## Darstellung ab A05.1
+
+Zweigfarben verbinden Prozentwerte, Regler, Verteilungsbalken und Diagrammindikatoren. Direkt hinter dem Gateway zeigen kleine Keile die Verlaufsrichtung des ersten nicht leeren Flusssegments. Ihre Länge beträgt bei 100 Prozent Zoom `6 + 12 × Wahrscheinlichkeit` px, höchstens 18 px. Sehr kurze erste Segmente begrenzen die Länge zusätzlich, damit der Keil nicht über den nächsten Knick ragt. Bei 0 Prozent erscheint statt eines gefüllten Keils ein durchgestrichener Kreis. Tooltips nennen den ungekürzten Prozentwert; bei bedingten Wahrscheinlichkeiten bleibt die Kennzeichnung als Grundwahrscheinlichkeit erhalten.
+
+Ressourcenindikatoren, Wahrscheinlichkeitskeile und Prozentwerte lassen sich unabhängig schalten. Keile sind standardmäßig sichtbar, zusätzliche Prozentwerte zunächst ausgeblendet. Bereits gespeicherte Einstellungen für Prozentwerte bleiben erhalten. Alle Schalter stehen ausschließlich in der Editordatei. Zoom und Verschiebungen folgen der nativen Overlay-Transformation; Layoutänderungen berechnen die Position und Richtung neu. BPMN-Pfeile, Flussfarben und Strichstärken bleiben unverändert.
+
+Die Abnahmekopie liegt unter `work/a051/ankuenfte.bpmn`. Geprüft wurden 70, 20 und 10 Prozent mit Keillängen von 14,4, 8,4 und 7,2 px, Richtungen nach oben, rechts und unten, Live-Aktualisierung, Nullsymbol und unabhängig schaltbare Anzeigen. Die visuelle Abnahme steht aus.
+
 ## Timer
 
 Zwischenereignisse mit Timerdefinition und angeheftete Timer erhalten die Gruppe **Simulationszeiten**. Die Zeitverteilung wird nativ als `processingTime` am Ereignis gespeichert. Ein eigener Kalender ist optional; ohne Zuordnung läuft die Zeit 24/7, ohne automatische Übernahme des Ressourcen-Standardkalenders.

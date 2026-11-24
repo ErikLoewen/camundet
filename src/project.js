@@ -36,7 +36,8 @@
       this.activeProcessId = '';
       this.elementChanges = new Map();
       this.runChanges = new Map();
-      this.probabilityIndicators = true;
+      this.probabilityIndicators = false;
+      this.probabilityWedges = true;
     }
     attach(modeler) {
       this.modeler = modeler;
@@ -191,7 +192,8 @@
       this.calendarNames = copy(meta?.calendarNames || {});
       this.materialized = copy(meta?.materialized || {});
       this.indicators = meta?.indicators !== false;
-      this.probabilityIndicators = meta?.probabilityIndicators !== false;
+      this.probabilityIndicators = meta?.probabilityIndicators === true;
+      this.probabilityWedges = meta?.probabilityWedges !== false;
       this.elementChanges.clear(); this.runChanges.clear();
       this.resources = copy(this.effective.resources || {});
       this.calendars = copy(this.effective.calendars || {});
@@ -376,7 +378,7 @@
     async writeScenario(path, contents) {
       const settingsPath = metaPath(path);
       const settings = JSON.stringify({ version: 1, scenario: T.basename(path), scopes: this.scopes,
-        appearance: this.appearance, calendarNames: this.calendarNames || {}, indicators: this.indicators, probabilityIndicators: this.probabilityIndicators, materialized: this.nextMaterialized }, null, 2) + '\n';
+        appearance: this.appearance, calendarNames: this.calendarNames || {}, indicators: this.indicators, probabilityIndicators: this.probabilityIndicators, probabilityWedges: this.probabilityWedges, materialized: this.nextMaterialized }, null, 2) + '\n';
       if (!this.snapshots.has(settingsPath)) {
         try { await this.io.readFile(settingsPath); throw new Error('Zu diesem Ziel existieren bereits CaMundet-Einstellungen. Laden Sie das Szenario zuerst.'); }
         catch (error) { if (!String(error.code || error.message || error).includes('ENOENT')) throw error; }

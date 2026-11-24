@@ -93,6 +93,11 @@ textarea.cm-input { height: auto; }
 .cm-probability-bar > span { min-width: 0; flex-basis: 0; }
 .cm-probability-row .cm-field { display: grid; grid-template-columns: minmax(0, 1fr) 88px; align-items: center; gap: var(--cm-s2); margin-bottom: var(--cm-s1); }
 .cm-probability-row .cm-label { border-left: 3px solid var(--cm-flow-color); padding-left: var(--cm-s1); overflow-wrap: anywhere; }
+.cm-probability-row .cm-input-affix .cm-input, .cm-probability-row .cm-input-affix > span { color: var(--cm-flow-color); }
+.cm-probability-row .cm-input-affix { min-width: 0; }
+.cm-probability-wedge { display: block; width: 24px; height: 24px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.cm-probability-wedge svg { display: block; overflow: visible; }
+.cm-probability-wedge:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
 .cm-probability-row input[type=range] { width: 100%; margin: var(--cm-s1) 0 var(--cm-s2); accent-color: var(--cm-flow-color); }
 .cm-probability-row input[type=range]:focus-visible { outline: 2px solid var(--cm-primary); outline-offset: 1px; }
 .cm-probability-overlay { font: inherit; font-size: 11px; cursor: pointer; }
