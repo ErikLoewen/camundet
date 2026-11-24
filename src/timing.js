@@ -99,7 +99,7 @@
   function assertScenario(data) {
     if (!object(data) || (data.version !== undefined && data.version !== 1) ||
         (!data.extends && (data.version !== 1 || typeof data.name !== 'string')) ||
-        (data.elements !== undefined && !object(data.elements))) {
+        (data.elements !== undefined && data.elements !== null && !object(data.elements))) {
       throw new Error('Die Datei ist kein Lila-Szenario der Version 1 mit gültigem Namen und gültigen Elementdaten.');
     }
     for (const entry of Object.values(data.elements || {})) if (entry !== null && !object(entry)) throw new Error('Die Elementdaten müssen JSON-Objekte sein.');
@@ -180,6 +180,7 @@
         this.drafts.clear();
         this.displayUnits.clear();
         this.message = '';
+        if (this.afterLoad) await this.afterLoad(path);
       } catch (error) {
         this.message = 'Das Szenario konnte nicht geladen werden. ' + (error.message || String(error));
       } finally {
@@ -224,13 +225,16 @@
           } else if (inherited) data.elements[id].processingTime = null;
           else delete data.elements[id].processingTime;
         }
+        if (this.prepareSave) this.prepareSave(data);
         const contents = JSON.stringify(data, null, 2) + '\n';
-        await this.io.writeFile(path, { contents });
+        if (this.writeScenario) await this.writeScenario(path, contents);
+        else await this.io.writeFile(path, { contents });
         this.raw = data;
         this.effective = merge(this.inherited, data);
         this.path = path;
         this.snapshots.set(path, contents);
         this.drafts.clear();
+        if (this.afterSave) this.afterSave();
         this.message = 'Szenario gespeichert.';
       } catch (error) {
         this.message = 'Das Szenario konnte nicht gespeichert werden. ' + (error.message || String(error));
@@ -241,7 +245,7 @@
     }
   }
 
-  const api = { types, units, timeKeys, validate, convert, clone, normalize, basename, dirname, ScenarioStore };
+  const api = { types, units, timeKeys, validate, convert, clone, normalize, basename, dirname, ScenarioStore, merge, own, object };
   if (typeof module !== 'undefined') module.exports = api;
-  else root.LilaTiming = api;
+  else root.CaMundetTiming = api;
 })(typeof window === 'undefined' ? globalThis : window);

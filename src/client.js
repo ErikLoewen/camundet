@@ -1,6 +1,8 @@
 (function() {
   'use strict';
-  const T = window.LilaTiming;
+  const T = window.CaMundetTiming;
+  const P = window.CaMundetProject;
+  const UI = window.CaMundetUI;
   const vendor = window.vendor.propertiesPanel;
   const h = vendor.preact.root.createElement;
   const { SelectEntry, NumberFieldEntry } = vendor.common;
@@ -17,73 +19,111 @@
     k: 'Anzahl der Phasen. Der Mittelwert beschreibt die gesamte Dauer.',
     p: 'Wahrscheinlichkeit pro Versuch zwischen 0 und 1.'
   };
-  function LilaScenario(eventBus) {
-    return new T.ScenarioStore(() => eventBus.fire('propertiesPanel.providersChanged'));
+  function CaMundetScenario(eventBus) {
+    const store = new P.ProjectStore(() => {
+      eventBus.fire('propertiesPanel.providersChanged');
+      if (!store.overlayPending && store.modeler && !store.destroyed) {
+        store.overlayPending = true;
+        requestAnimationFrame(() => { store.overlayPending = false; if (!store.destroyed) drawIndicators(store); });
+      }
+    });
+    eventBus.on('diagram.destroy', () => { store.destroyed = true; });
+    return store;
   }
-  LilaScenario.$inject = [ 'eventBus' ];
+  CaMundetScenario.$inject = [ 'eventBus' ];
+
+  function drawIndicators(store) {
+    const overlays = store.modeler.get('overlays');
+    overlays.remove({ type: 'camundet-resources' });
+    if (!store.indicators || !store.ready) return;
+    for (const element of store.nodes.values()) {
+      if (!P.is(element, 'Task') && !P.is(element, 'Lane')) continue;
+      const items = store.resolved(element.id, 'resources').value?.items || [];
+      if (!items.length) continue;
+      const html = document.createElement('div');
+      html.className = 'cm-overlay';
+      const panel = document.querySelector('.bio-properties-panel');
+      if (panel) {
+        const style = getComputedStyle(panel);
+        for (const [ key, token ] of [ [ 'surface', 'surface' ], [ 'subtle', 'surface-subtle' ], [ 'text', 'text' ], [ 'muted', 'text-subtle' ], [ 'border', 'border-subtle' ] ]) {
+          const value = style.getPropertyValue('--bio-' + token).trim();
+          if (value) html.style.setProperty('--cm-' + key, value);
+        }
+      }
+      html.title = items.map(item => (store.resources[item.ref]?.name || item.ref) + ': ' + (item.quantity ?? 1)).join(', ');
+      const chip = item => h(UI.Chip, { store, id: item.ref, suffix: item.quantity > 1 ? '×' + item.quantity : undefined });
+      vendor.preact.root.render(h('div', { class: 'cm-actions' },
+        items.slice(0, 2).map(chip), items.length > 2 && h('details', { class: 'cm-overlay-more' }, h('summary', { title: 'Weitere Ressourcen' }, '+' + (items.length - 2)), h('div', { class: 'cm-overlay-list' }, items.slice(2).map(chip)))), html);
+      overlays.add(element, 'camundet-resources', { position: P.is(element, 'Lane') ? { top: 4, left: 38 } : { bottom: -6, left: 0 }, html });
+    }
+  }
 
   // A02 is read-only. Scenario editing belongs to later milestones.
   function SimulationInfo(props) {
     const { store, element } = props;
-    const children = [ h('div', { class: 'bio-properties-panel-description' }, 'BPMN-ID: ' + element.id) ];
-    const button = (id, text, action, disabled) => h('div', { class: 'bio-properties-panel-description' }, h('button', {
-      id, type: 'button', class: 'btn btn-secondary', disabled,
-      onClick: () => Promise.resolve().then(action).catch(error => {
+    const run = action => () => Promise.resolve().then(action).catch(error => {
         store.message = 'Die Aktion konnte nicht ausgeführt werden. ' + (error.message || String(error));
         store.changed();
-      })
-    }, text));
-    children.push(h('div', { class: 'bio-properties-panel-description' },
-      store.path ? 'Szenariodatei: ' + store.path : 'Bitte speichern Sie zuerst das BPMN-Modell als Arbeitskopie.'));
-    children.push(button('lila-open', 'Szenario laden', async () => {
-      if (store.drafts.size && !await store.confirmDiscard()) return;
-      const paths = await store.dialog.showOpenFilesDialog({ title: 'Lila-Szenario laden', filters: [ { name: 'Lila-Szenario', extensions: [ 'json' ] } ], properties: [ 'openFile' ] });
+    });
+    const children = [ h('div', { class: 'cm-section-heading' }, h('span', { class: 'cm-brand' }, 'CaMundet'), h('span', { class: 'cm-hint', title: store.path }, store.path ? T.basename(store.path) : 'Szenario')) ];
+    if (P.is(element, 'Collaboration') && store.processes?.length > 1) children.push(h(UI.Field, { id: 'cm-process', label: 'Prozess', value: store.activeProcessId, options: store.processes.map(p => ({ value: p.id, label: p.name || p.id })), onChange: value => { store.activeProcessId = value; store.changed(); } }));
+    children.push(h(UI.Note, null, store.label(store.scopeId(element))));
+    children.push(h(UI.ProfilePopover, { store }));
+    children.push(h('div', { class: 'cm-actions' },
+      h(UI.Button, { id: 'cm-save', icon: 'save', text: 'Speichern', title: 'Szenario und CaMundet-Einstellungen speichern', primary: true, disabled: !store.ready || store.busy, onClick: run(() => store.save()) }),
+      h(UI.Button, { id: 'cm-open', icon: 'folder', title: 'Szenario laden', disabled: store.busy || !store.io, onClick: run(async () => {
+      if (store.isDirty() && !await store.confirmDiscard()) return;
+      const paths = await store.dialog.showOpenFilesDialog({ title: 'Szenario laden', filters: [ { name: 'Lila-Szenario', extensions: [ 'json' ] } ], properties: [ 'openFile' ] });
       if (paths.length) await store.load(paths[0]);
-    }, store.busy || !store.io));
-    children.push(button('lila-save', 'Szenario speichern', () => store.save(), !store.ready || store.busy));
-    children.push(button('lila-save-as', 'Szenario speichern unter', async () => {
-      const path = await store.dialog.showSaveFileDialog({ title: 'Lila-Szenario speichern', file: { name: T.basename(store.path) || 'simulation.scenario.json' }, defaultPath: T.dirname(store.path || store.modelPath), filters: [ { name: 'JSON', extensions: [ 'json' ] } ] });
+    }) }),
+      h(UI.Button, { id: 'cm-save-as', icon: 'copy', title: 'Szenario speichern unter', disabled: !store.ready || store.busy, onClick: run(async () => {
+      const path = await store.dialog.showSaveFileDialog({ title: 'Szenario speichern', file: { name: T.basename(store.path) || 'simulation.scenario.json' }, defaultPath: T.dirname(store.path || store.modelPath), filters: [ { name: 'JSON', extensions: [ 'json' ] } ] });
       if (path) await store.save(path);
-    }, !store.ready || store.busy));
-    if (store.drafts.size) children.push(h('div', { class: 'bio-properties-panel-description', role: 'status' }, 'Ungespeicherte Änderungen. Speichern Sie das Szenario vor dem Schließen.'));
-    if (store.message) children.push(h('div', { class: 'bio-properties-panel-description', role: 'status' }, store.message));
-    return h('div', { class: 'bio-properties-panel-entry', 'data-entry-id': props.id }, children);
+    }) })));
+    children.push(h('label', { class: 'cm-note' }, h('input', { id: 'cm-indicators', type: 'checkbox', checked: store.indicators, disabled: !store.ready || store.busy, onChange: event => { store.indicators = event.target.checked; store.markDirty(); } }), ' Ressourcen im Diagramm anzeigen'));
+    if (!store.modelPath) children.push(h(UI.Note, null, 'Bitte speichern Sie zuerst das BPMN-Modell als Arbeitskopie.'));
+    if (store.isDirty()) children.push(h(UI.Note, null, 'Ungespeicherte Änderungen. Speichern Sie das Szenario vor dem Schließen.'));
+    if (store.message) children.push(h('div', { role: 'status' }, h(UI.Note, null, store.message)));
+    return h('div', { class: 'bio-properties-panel-entry cm-panel', 'data-entry-id': props.id }, children);
   }
   function DistributionEntry(props) {
     const { store, element } = props;
-    const dist = store.distribution(element.id);
+    const id = store.scopeId(element);
+    const dist = store.distribution(id);
     const current = dist?.type || '';
     const options = [ { value: '', label: 'Nicht festgelegt' }, ...Object.entries(T.types).map(([ value, spec ]) => ({ value, label: spec[0] })) ];
     if (current && !T.types[current]) options.push({ value: current, label: 'Nicht unterstützt: ' + current });
     return h(SelectEntry, { ...props, label: 'Zeitverteilung', disabled: !store.ready || store.busy,
       getValue: () => current, getOptions: () => options,
-      setValue: value => store.edit(element.id, value ? { type: value } : undefined)
+      setValue: value => store.edit(id, value ? { type: value } : undefined)
     });
   }
   function UnitEntry(props) {
     const { store, element } = props;
-    const binomial = store.distribution(element.id)?.type === 'binomial';
+    const id = store.scopeId(element);
+    const binomial = store.distribution(id)?.type === 'binomial';
     return h(SelectEntry, { ...props, label: 'Zeiteinheit',
       description: binomial ? 'Lila liefert bei der Binomialverteilung ganzzahlige Sekunden. Anzahl und Wahrscheinlichkeit sind dimensionslos.' : 'Zeitwerte werden in der Szenariodatei in Sekunden gespeichert.',
       disabled: !store.ready || store.busy || binomial,
-      getValue: () => store.unit(element.id),
+      getValue: () => store.unit(id),
       getOptions: () => [ { value: 's', label: 'Sekunden' }, { value: 'min', label: 'Minuten' }, { value: 'h', label: 'Stunden' } ],
-      setValue: value => { store.displayUnits.set(element.id, value); store.changed(); }
+      setValue: value => { store.displayUnits.set(id, value); store.changed(); }
     });
   }
   function ParameterEntry(props) {
     const { store, element, parameter, pointIndex } = props;
-    const dist = store.distribution(element.id);
-    const factor = T.units[store.unit(element.id)];
+    const id = store.scopeId(element);
+    const dist = store.distribution(id);
+    const factor = T.units[store.unit(id)];
     const isTime = T.timeKeys.includes(parameter);
     const source = pointIndex === undefined ? dist : dist.points[pointIndex];
     const setValue = value => {
-      const next = T.clone(store.distribution(element.id));
+      const next = T.clone(store.distribution(id));
       if (pointIndex !== undefined && (!next.points[pointIndex] || typeof next.points[pointIndex] !== 'object')) next.points[pointIndex] = {};
       const target = pointIndex === undefined ? next : next.points[pointIndex];
       if (value === undefined) delete target[parameter];
       else target[parameter] = value * (isTime ? factor : 1);
-      store.edit(element.id, next);
+      store.edit(id, next);
     };
     return h('div', { onInputCapture: event => { if (event.target.validity?.badInput) setValue(undefined); } }, h(NumberFieldEntry, { ...props,
       label: pointIndex === undefined ? labels[parameter] : (parameter === 'value' ? 'Zeitwert ' : 'Wahrscheinlichkeit ') + (pointIndex + 1),
@@ -96,48 +136,78 @@
   }
   function PointsEntry(props) {
     const { store, element } = props;
-    const points = Array.isArray(store.distribution(element.id).points) ? store.distribution(element.id).points : [];
+    const id = store.scopeId(element);
+    const points = Array.isArray(store.distribution(id).points) ? store.distribution(id).points : [];
     const children = [];
     points.forEach((point, index) => {
       for (const parameter of [ 'value', 'probability' ]) children.push(h(ParameterEntry, {
-        ...props, key: index + parameter, id: 'lila-point-' + index + '-' + parameter, parameter, pointIndex: index
+        ...props, key: index + parameter, id: 'cm-point-' + index + '-' + parameter, parameter, pointIndex: index
       }));
       children.push(h('div', { class: 'bio-properties-panel-description' }, h('button', { type: 'button', class: 'btn btn-secondary', disabled: store.busy,
-        onClick: () => { const next = T.clone(store.distribution(element.id)); next.points.splice(index, 1); store.edit(element.id, next); }
+        onClick: () => { const next = T.clone(store.distribution(id)); next.points.splice(index, 1); store.edit(id, next); }
       }, 'Stützpunkt ' + (index + 1) + ' entfernen')));
     });
-    children.push(h('div', { class: 'bio-properties-panel-description' }, h('button', { id: 'lila-add-point', type: 'button', class: 'btn btn-secondary', disabled: store.busy,
-      onClick: () => { const next = T.clone(store.distribution(element.id)); next.points = Array.isArray(next.points) ? next.points : []; next.points.push({}); store.edit(element.id, next); }
+    children.push(h('div', { class: 'bio-properties-panel-description' }, h('button', { id: 'cm-add-point', type: 'button', class: 'btn btn-secondary', disabled: store.busy,
+      onClick: () => { const next = T.clone(store.distribution(id)); next.points = Array.isArray(next.points) ? next.points : []; next.points.push({}); store.edit(id, next); }
     }, 'Stützpunkt hinzufügen')));
     return h('div', { class: 'bio-properties-panel-entry', 'data-entry-id': props.id }, children);
   }
   function ValidationEntry(props) {
-    const dist = props.store.distribution(props.element.id);
+    const dist = props.store.distribution(props.store.scopeId(props.element));
     let text = T.validate(dist);
     if (!text && dist?.type === 'user' && Math.abs(dist.points.reduce((sum, point) => sum + point.probability, 0) - 1) > 1e-9) text = 'Lila normiert die Wahrscheinlichkeiten beim Simulieren auf eine Summe von 1.';
     if (!text && dist?.type === 'normal') text = 'Lila begrenzt negative Stichproben dieser Normalverteilung auf 0.';
     return text ? h('div', { class: 'bio-properties-panel-entry', 'data-entry-id': props.id },
       h('div', { class: T.validate(dist) ? 'bio-properties-panel-error' : 'bio-properties-panel-description', role: 'status' }, text)) : null;
   }
-  function SimulationPropertiesProvider(propertiesPanel, lilaScenario) {
-    this.store = lilaScenario;
+  function PanelEntry(props) {
+    return h('div', { class: 'cm-panel', 'data-entry-id': props.id }, h(props.view, props));
+  }
+  function TimeModeEntry(props) {
+    return h(UI.Section, { title: 'Bearbeitungszeit' }, h(UI.Inheritance, { ...props, field: 'processingTime', label: 'Bearbeitungszeit festlegen' }));
+  }
+  function InheritedTimeEntry({ store, element }) {
+    const dist = store.distribution(store.scopeId(element));
+    if (!dist) return h(UI.Note, null, 'Keine Bearbeitungszeit vorgegeben.');
+    return h('div', null, h(UI.Note, null, T.types[dist.type]?.[0] || dist.type),
+      Object.entries(dist).filter(([ key ]) => key !== 'type').map(([ key, value ]) => h(UI.Note, null,
+        (labels[key] || key) + ': ' + (Array.isArray(value) ? value.map(point => point.value + ' s (' + point.probability + ')').join(', ') : value + (T.timeKeys.includes(key) ? ' s' : '')))));
+  }
+  function ProjectValidation({ store }) {
+    return store.isDirty() && store.validateProject() ? h(UI.Note, { error: true }, store.validateProject()) : null;
+  }
+  function SimulationPropertiesProvider(propertiesPanel, camundetScenario) {
+    this.store = camundetScenario;
     propertiesPanel.registerProvider(500, this);
   }
-  SimulationPropertiesProvider.$inject = [ 'propertiesPanel', 'lilaScenario' ];
+  SimulationPropertiesProvider.$inject = [ 'propertiesPanel', 'camundetScenario' ];
   SimulationPropertiesProvider.prototype.getGroups = function(element) {
     return groups => {
       if (!element?.businessObject || element.labelTarget || !element.businessObject.$instanceOf('bpmn:BaseElement')) return groups;
       const store = this.store;
-      const entry = (id, component, extra = {}) => ({ id, component, element, store, ...extra, isEdited: () => false });
-      const entries = [ entry('lila-simulation-info', SimulationInfo) ];
-      if (element.businessObject.$instanceOf('bpmn:Task')) {
-        entries.push(entry('lila-distribution', DistributionEntry), entry('lila-unit', UnitEntry));
-        const dist = store.distribution(element.id);
-        const fields = T.types[dist?.type]?.[1] || [];
-        for (const parameter of fields) entries.push(parameter === 'points' ? entry('lila-points', PointsEntry) : entry('lila-' + parameter, ParameterEntry, { parameter }));
-        entries.push(entry('lila-validation', ValidationEntry));
+      const scopedElement = { ...element, id: store.scopeId(element) };
+      const entry = (id, component, extra = {}) => ({ id, component, element: scopedElement, store, ...extra, isEdited: () => false });
+      const panel = (id, view) => entry(id, PanelEntry, { view });
+      const entries = [ entry('cm-simulation-info', SimulationInfo, { element }) ];
+      const general = P.is(element, 'Participant') || P.is(element, 'Process') || P.is(element, 'Collaboration');
+      if (general) entries.push(panel('cm-resource-manager', UI.ResourceManager));
+      if (general || P.is(element, 'Task') || P.is(element, 'Lane')) {
+        entries.push(panel('cm-assignments', UI.Assignments));
+        entries.push(panel('cm-time-mode', TimeModeEntry));
+        if (store.mode(scopedElement.id, 'processingTime') === 'own') {
+          entries.push(entry('cm-distribution', DistributionEntry), entry('cm-unit', UnitEntry));
+          const dist = store.distribution(scopedElement.id);
+          const fields = T.types[dist?.type]?.[1] || [];
+          for (const parameter of fields) entries.push(parameter === 'points' ? entry('cm-points', PointsEntry) : entry('cm-' + parameter, ParameterEntry, { parameter }));
+          entries.push(entry('cm-validation', ValidationEntry));
+        } else {
+          entries.push(panel('cm-inherited-time', InheritedTimeEntry));
+        }
+        entries.push(panel('cm-fixed-cost', UI.FixedCost));
+        if (general) entries.push(panel('cm-calendars', UI.Calendars));
+        entries.push(panel('cm-project-validation', ProjectValidation));
       }
-      return groups.concat([ { id: 'lila-simulation', label: 'Simulation', entries } ]);
+      return groups.concat([ { id: 'camundet-simulation', label: 'Simulation', entries } ]);
     };
   };
 
@@ -145,11 +215,12 @@
     window.react.useEffect(() => {
       const stores = new Map();
       const created = props.subscribe('bpmn.modeler.created', ({ modeler, tab }) => {
-        const store = modeler.get('lilaScenario');
+        const store = modeler.get('camundetScenario');
         stores.set(tab.id, store);
         store.io = props._getGlobal('fileSystem');
         store.dialog = props._getGlobal('dialog');
         store.modelPath = tab.file?.path || '';
+        store.attach(modeler);
         store.confirmDiscard = async () => {
           const answer = await store.dialog.show({ type: 'question', title: 'Ungespeicherte Szenarioänderungen', message: 'Möchten Sie die ungespeicherten Änderungen am Szenario verwerfen?', buttons: [ { id: 'discard', label: 'Änderungen verwerfen' }, { id: 'cancel', label: 'Abbrechen' } ] });
           return answer === 'discard';
@@ -164,7 +235,8 @@
           store.load(store.modelPath.replace(/\.bpmn$/i, '') + '.scenario.json', true);
         }
       });
-      return () => { created.cancel(); saved.cancel(); };
+      const focused = props.subscribe('app.focused', () => { for (const store of stores.values()) store.checkExternal(); });
+      return () => { created.cancel(); saved.cancel(); focused.cancel(); };
     }, []);
     return null;
   }
@@ -172,9 +244,9 @@
   // Native Desktop Modeler registration contract, shared by Camunda 7 and 8.
   const plugins = window.plugins = window.plugins || [];
   plugins.push({ type: 'bpmn.modeler.additionalModules', plugin: {
-    __init__: [ 'lilaSimulationPropertiesProvider' ],
-    lilaScenario: [ 'type', LilaScenario ],
-    lilaSimulationPropertiesProvider: [ 'type', SimulationPropertiesProvider ]
+    __init__: [ 'camundetSimulationPropertiesProvider' ],
+    camundetScenario: [ 'type', CaMundetScenario ],
+    camundetSimulationPropertiesProvider: [ 'type', SimulationPropertiesProvider ]
   } });
   plugins.push({ type: 'client', plugin: ScenarioFiles });
 })();

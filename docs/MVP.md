@@ -1,25 +1,29 @@
-# MVP: Entwicklungsplan
+# CaMundet: Entwicklungsplanung
 
-Stand: 24. November 2026.
+Stand: 24. November 2026. Die Umbenennung erhält die vorhandene Commit-Historie. Repository und lokales Projekt heißen `camundet`; das Produkt heißt CaMundet.
 
-## Abgeschlossene und laufende Meilensteine
+## Bisherige Meilensteine
 
-- **A01 ist abgeschlossen.** Das private Repository ist eingerichtet. Die Referenzdateien wurden geprüft und der erste Commit auf GitHub übertragen.
-- **A02 ist abgeschlossen.** Das native Plugin ist in Camunda Desktop Modeler 5.51.0 geladen. Die Gruppe „Simulation“ ergänzt den Eigenschaftenbereich.
-- **A03 ist lokal implementiert und praktisch geprüft.** Bearbeitungszeiten für Aufgaben sind über alle 14 nativen Lila-Verteilungen bearbeitbar. Die Eingabe unterstützt Zeiteinheiten und verteilungsspezifische Validierung. Native Szenariodateien lassen sich speichern und erneut laden. Aufgabenwechsel, Sekundenumrechnung und der Erhalt vorhandener Szenariodaten wurden geprüft. Die visuelle Abnahme steht noch aus. Details stehen in [Bearbeitungszeiten und Szenariodateien](BEARBEITUNGSZEITEN.md).
+- **A01 ist abgeschlossen.** Privates Repository eingerichtet und Referenzdateien geprüft.
+- **A02 ist abgeschlossen.** Natives Plugin mit der Gruppe „Simulation“ in Camunda Desktop Modeler 5.51.0 geladen.
+- **A03 ist implementiert und praktisch geprüft.** Alle 14 nativen Zeitverteilungen, Einheitenumrechnung, Validierung sowie Speicherung und erneutes Laden von Bearbeitungszeiten.
+- **A04 ist lokal implementiert und praktisch geprüft.** Zentrale Ressourcenprofile, Kapazitäten, Kosten, Arbeitszeitkalender, hierarchische Vorgaben, individuelle Abweichungen, Zurücksetzen, Chips und schaltbare Diagrammindikatoren. Die A03-Zeiteinstellungen sind in dieselbe Vererbung eingebunden. Native Szenariodaten und Editorzustand werden getrennt gespeichert. Die visuelle Abnahme steht noch aus.
+
+Die acht praktischen A04-Abnahmeschritte sind in [Ressourcen und Vererbung](RESSOURCEN.md) dokumentiert. Die Implementierung bleibt lokal; für einen Push ist eine neue Freigabe nötig.
 
 ## Geplante Meilensteine
 
-- **A04:** Bearbeitung von Fixkosten, Ressourcenverweisen, Kapazitäten, Stundensätzen und Kalendern.
-- **A05:** Bearbeitung von Ankunftsparametern und Verzweigungswahrscheinlichkeiten. Eingaben validieren.
-- **A06:** Das in A03 eingeführte Speichern und Laden nativer Szenariodateien zum vollständigen Projektexport erweitern. `.lila`-Archive mit der ursprünglichen Manifeststruktur exportieren. Fehlende oder geänderte BPMN-IDs ausdrücklich behandeln. Nicht betroffene Felder und die Szenariovererbung erhalten.
-- **A07:** Ein exportiertes Projekt über die tatsächliche Lila-MCP-Anbindung und die Lila-Engine aus OpenCode ausführen. Echte Kennzahlen ausgeben. Weder eine manuelle Konvertierung noch die Lila-Oberfläche soll dafür erforderlich sein.
-- **A08:** Die Erweiterung paketieren und die Installation unter Linux und Windows dokumentieren. Nur tatsächlich geprüfte Plattformen als getestet ausweisen.
+- **A05:** Ankunftsparameter und Verzweigungswahrscheinlichkeiten bearbeiten und validieren. Noch nicht begonnen.
+- **A06:** Kompatible Lila-Projekte importieren und exportieren. Szenarioketten erhalten, fehlende und geänderte BPMN-IDs ausdrücklich behandeln und die gemeinsam benötigten Dateien zuverlässig zuordnen. Die derzeitige Einschränkung beim Speichern geerbter Szenarien unter einem anderen Pfad auflösen.
+- **A07:** Das offizielle Paket `@lila-modeler/engine` lokal anbinden. Eine zentrale Simulationsansicht mit Laufkonfiguration, Fortschritt und Abbruch bereitstellen. Die Berechnung vom Editor entkoppeln. Kein MCP-Server, keine zusätzliche Lila-Anwendung und kein KI-Zugang als Voraussetzung. Nur tatsächliche Engine-Ergebnisse ausgeben.
+- **A08:** Eine separate Ergebnisansicht und interaktive Heatmaps ergänzen. Ressourcenauslastung und Engpässe anhand der echten Ergebnisse darstellen. Diagrammdarstellungen temporär halten und Originalfarben sowie Layout erhalten.
+- **A09:** Szenarien verwalten und IST-SOLL-Vergleiche mit nachvollziehbaren Eingabeständen und echten Ergebnissen ermöglichen. Die optionale MCP-Anbindung für agentisches Arbeiten berücksichtigen.
+- **A10:** Paketierung und Installation unter Linux und Windows dokumentieren. Tatsächlich getestete Plattformen ausweisen. Engine-Lizenz, NOTICE-Dateien und Rechte an Beispieldaten vor einer Veröffentlichung prüfen.
 
-A04 wurde noch nicht begonnen.
+Diese späteren Funktionen sind in A04 nur architektonisch berücksichtigt, nicht implementiert. Einzelheiten stehen in [Architektur](ARCHITEKTUR.md).
 
-## Abnahmekriterien für den MVP
+## Gesamtabnahme nach den späteren Meilensteinen
 
-Das BPMN-Beispiel in Camunda öffnen, die Dauer einer Aufgabe ändern, speichern und erneut öffnen. Anschließend das Projekt exportieren und eine echte Lila-Simulation ausführen. Prüfen, ob die Simulation den geänderten Parameter verwendet, und die Szenarien vergleichen.
+Ein BPMN-Modell in Camunda öffnen, Parameter auf allgemeiner, Swimlane- und Aufgabenebene bearbeiten, speichern und erneut laden. Ein kompatibles Projekt exportieren und einen echten lokalen Simulationslauf ausführen. Prüfen, ob die Engine die effektiven Parameter verwendet. Ergebnisse anzeigen und Szenarien vergleichen.
 
-Das ursprüngliche BPMN-Modell muss auch ohne Plugin bearbeitbar bleiben. Bei knapper Zeit haben A02, A03, A06 und A07 Vorrang. Andere Meilensteine dürfen deshalb nicht als abgeschlossen ausgewiesen werden.
+Das BPMN-Modell muss ohne Plugin bearbeitbar bleiben. Ein erfolgreicher Konfigurationstest ersetzt keinen Simulationslauf. Nicht implementierte Meilensteine dürfen nicht als abgeschlossen ausgewiesen werden.

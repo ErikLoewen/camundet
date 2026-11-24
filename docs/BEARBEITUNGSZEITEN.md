@@ -2,9 +2,9 @@
 
 ## Bearbeitung in Camunda
 
-Eine Aufgabe auswählen und die Gruppe **Simulation** im Eigenschaftenbereich öffnen. Die Zeitverteilung bestimmt, welche Parameterfelder angezeigt werden. Neue Felder bleiben leer, bis Werte eingegeben werden. Ein Wechsel der Verteilung übernimmt keine Parameter der vorherigen Verteilung. **Nicht festgelegt** entfernt eine zuvor angegebene Bearbeitungszeit beim Speichern.
+Die Gruppe **Simulation** auf allgemeiner, Swimlane- oder Aufgabenebene öffnen. Unter **Bearbeitungszeit festlegen** eine eigene Vorgabe wählen oder die übergeordnete Einstellung übernehmen. Bei eigenen Angaben bestimmt die Zeitverteilung, welche Parameterfelder angezeigt werden. Neue Felder bleiben leer, bis Werte eingegeben werden. Ein Wechsel der Verteilung übernimmt keine Parameter der vorherigen Verteilung. **Nicht festgelegt** in der Verteilungsauswahl entfernt eine zuvor angegebene eigene Bearbeitungszeit beim Speichern. **Übergeordnete Einstellung verwenden** stellt stattdessen die Vererbung wieder her.
 
-Sekunden, Minuten und Stunden dienen der Eingabe und Anzeige. Die Szenariodatei enthält Zeitwerte stets in Sekunden. Ein Wechsel der Anzeigeeinheit verändert die gespeicherte Dauer nicht. Die Einheitenwahl gilt pro Aufgabe während der Sitzung; nach erneutem Laden werden Werte in Sekunden angezeigt. `run.baseTimeUnit` wird nicht verändert, da dieses Lila-Feld nur die Ergebnisdarstellung steuert.
+Sekunden, Minuten und Stunden dienen der Eingabe und Anzeige. Die Szenariodatei enthält Zeitwerte stets in Sekunden. Ein Wechsel der Anzeigeeinheit verändert die gespeicherte Dauer nicht. Die Einheitenwahl gilt pro Ebene während der Sitzung; nach erneutem Laden werden Werte in Sekunden angezeigt. `run.baseTimeUnit` wird nicht verändert, da dieses Lila-Feld nur die Ergebnisdarstellung steuert.
 
 Formparameter, Phasenzahlen und Wahrscheinlichkeiten sind dimensionslos und werden nicht umgerechnet. Bei der Binomialverteilung erzeugt die Lila-Engine ganzzahlige Ergebnisse, die als Sekunden verwendet werden. Deshalb bleibt die Zeiteinheit dort auf Sekunden festgelegt; `n` und `p` werden unverändert gespeichert.
 
@@ -37,7 +37,7 @@ Beim Öffnen eines gespeicherten BPMN-Modells sucht das Plugin im selben Verzeic
 
 Mit **Szenario laden** lässt sich eine andere native Lila-Szenariodatei öffnen. Diese Zuordnung gilt für den geöffneten Diagrammreiter. Nach erneutem Öffnen des BPMN-Modells wird wieder die gleichnamige Szenariodatei gesucht. Abweichend benannte Szenarien müssen dann erneut über **Szenario laden** ausgewählt werden. Das Plugin schreibt keine Dateiverknüpfung in das BPMN-XML.
 
-**Szenario speichern** sichert sämtliche gültigen Änderungen des geöffneten Szenarios. **Szenario speichern unter** legt eine neue Datei an. Bereits vorhandene Zieldateien müssen vor der Bearbeitung geladen werden, damit ihre Daten nicht versehentlich ersetzt werden. Das Speichern des BPMN-Modells, auch mit der üblichen Tastenkombination, speichert das Szenario nicht mit. Vor dem Schließen müssen Szenarioänderungen ausdrücklich gespeichert werden.
+**Speichern** sichert sämtliche gültigen Änderungen des geöffneten Szenarios und die zugehörigen CaMundet-Einstellungen. Das Symbol mit dem Tooltip **Szenario speichern unter** legt eine neue Datei an. Bereits vorhandene Zieldateien müssen vor der Bearbeitung geladen werden, damit ihre Daten nicht versehentlich ersetzt werden. Das Speichern des BPMN-Modells, auch mit der üblichen Tastenkombination, speichert das Szenario nicht mit. Vor dem Schließen müssen Szenarioänderungen ausdrücklich gespeichert werden.
 
 Die Zuordnung erfolgt über `elements[<BPMN-ID>].processingTime`, nicht über den Aufgabennamen. Alle anderen Felder bleiben inhaltlich erhalten, auch unbekannte Felder. Das Plugin ergänzt keine proprietären Daten. Die JSON-Formatierung kann sich beim Speichern ändern.
 
@@ -54,7 +54,7 @@ In Camunda Desktop Modeler 5.51.0 unter Linux wurden folgende Schritte geprüft:
 1. Die Bearbeitungszeit von „Take order“ in Minuten geändert und die Umrechnung zwischen Sekunden, Minuten und Stunden geprüft.
 2. Von der Dreiecksverteilung zur Gleichverteilung gewechselt. Leere Parameter und ein Maximum unterhalb des Minimums wurden erkannt.
 3. „Prepare food“ ausgewählt und dessen eigene Werte angezeigt. Beim Rückwechsel blieben die Änderungen für „Take order“ erhalten.
-4. Mit **Szenario speichern** gespeichert, den Diagrammreiter geschlossen und die Arbeitskopie erneut geöffnet. Die Gleichverteilung mit 60 bis 240 Sekunden wurde wieder geladen.
+4. Über die Szenario-Speicherfunktion gespeichert, den Diagrammreiter geschlossen und die Arbeitskopie erneut geöffnet. Die Gleichverteilung mit 60 bis 240 Sekunden wurde wieder geladen.
 5. Die erzeugte Verteilung mit den erforderlichen Feldern und Zahlenregeln des offiziellen Lila-Schemas verglichen. Die übrigen Szenariodaten und das BPMN-XML waren unverändert.
 
 Ein kurzer automatisierter Test prüft ergänzend die Szenariovererbung beim Verteilungswechsel und beim Entfernen einer Bearbeitungszeit. Ein echter Lila-Simulationslauf ist nicht Teil von A03 und wurde nicht durchgeführt.

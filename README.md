@@ -1,28 +1,39 @@
 # CaMundet
 
-Native Erweiterung für den Camunda Desktop Modeler mit dem Ziel, quantitative Simulationsparameter direkt am Geschäftsprozess zu bearbeiten und Szenarien im Lila-Dateiformat zu exportieren. Camunda bleibt der visuelle Editor, Lila übernimmt die Simulation. OpenCode dient als agentische Arbeitsumgebung für die Anbindung über Lila MCP.
+CaMundet ist ein eigenständiges Plugin für den Camunda Desktop Modeler zur quantitativen Simulation, Analyse und Optimierung von Geschäftsprozessen. Derzeit lassen sich Bearbeitungszeiten, Ressourcen und Kosten konfigurieren. Die Simulationsausführung ist noch nicht integriert.
 
 ## Entwicklungsstand
 
-Stand vom 24. November 2026: A01 und A02 sind abgeschlossen. A03 ist lokal implementiert und in Camunda Desktop Modeler **5.51.0** unter Linux praktisch geprüft. Die visuelle Abnahme von A03 steht noch aus.
+Stand: 24. November 2026. A01 bis A03 sind abgeschlossen. A04 ist lokal implementiert und praktisch geprüft; die visuelle Abnahme steht noch aus. A05 wurde nicht begonnen. Geprüfte Anwendung: **Camunda Desktop Modeler 5.51.0 unter Linux**.
 
-Die Gruppe **Simulation** bietet für Aufgaben die Auswahl einer Zeitverteilung, passende Parameterfelder und eine Zeiteinheit. Bearbeitungszeiten lassen sich in nativen Lila-Szenario-JSON-Dateien speichern und erneut laden. Unterstützt werden alle 14 Verteilungen des geprüften Lila-Schemas und der zugehörigen Engine. Eingaben werden auf Vollständigkeit und die jeweiligen Parameterregeln geprüft. Einzelheiten stehen in [Bearbeitungszeiten und Szenariodateien](docs/BEARBEITUNGSZEITEN.md).
+Die Gruppe **Simulation** bietet:
 
-Ressourcen, Kosten und Ankunftsparameter sind noch nicht bearbeitbar. Der Export von `.lila`-Projekten ist noch nicht implementiert. Ein Simulationslauf mit Lila wurde noch nicht durchgeführt. A04 wurde nicht begonnen.
+- Zentrale Ressourcenprofile mit Name, Ressourcentyp, Farbe, Symbol, Kapazität, Kosten und optionalem Arbeitszeitkalender.
+- Allgemeine Vorgaben für Ressourcen, Bearbeitungszeiten und Fixkosten sowie abweichende Einstellungen für Swimlanes und Aufgaben.
+- Alle 14 Zeitverteilungen des geprüften Lila-Schemas mit passenden Eingabefeldern, Zeiteinheiten und Validierung.
+- Anklickbare Ressourcen-Chips und einblendbare Diagrammindikatoren, die direkt zum Ressourcenprofil führen.
+- Das Speichern und erneute Laden nativer Szenariodateien mit getrennten CaMundet-Einstellungen.
 
-Die Erweiterung verwendet einen nativen BPMN-Eigenschaftsanbieter, der für Camunda 7 und 8 registriert wird. Die praktische Prüfung erfolgte mit einer Arbeitskopie der Beispieldatei als Camunda-7-Diagramm. Bestehende Gruppen und das Erscheinungsbild von Camunda bleiben erhalten. Die Erweiterung schreibt keine Simulationsdaten in das BPMN-Modell. Sie verwendet die von Camunda bereitgestellten Eingabekomponenten und Dateidialoge und benötigt keine zusätzlichen Laufzeit- oder Build-Abhängigkeiten.
+Individuelle Werte bleiben bei Änderungen übergeordneter Vorgaben erhalten. Sie lassen sich ausdrücklich zurücksetzen. Aufgaben ohne Swimlane übernehmen die allgemeinen Einstellungen ihres Prozesses. Mehrere Ressourcen und ihr jeweiliger Einheitenbedarf sind konfigurierbar. Eine Aufgabe kann auch ausdrücklich ohne Ressourcen arbeiten.
 
-## Geplante Funktionen
+Die Ressourcenverwaltung verwendet wiederverwendbare Cards, Chips, Eingabefelder und Profilansichten. Symbole und Farben kennzeichnen Ressourcen durchgehend. Die Komponenten übernehmen die Farbvariablen des Properties Panels. Diagrammindikatoren sind temporäre Overlays; BPMN-Farben, XML und Layout bleiben unverändert.
 
-Geplant sind weitere quantitative Simulationsparameter und der Export gültiger `.lila`-Projektdateien. Quantitative Simulationen sollen anschließend über OpenCode und Lila MCP ausgeführt werden. Die BPMN-2.0-Modelle bleiben unabhängig von der Erweiterung nutzbar.
+## Bedienung und Speicherung
 
-Das Projekt entwickelt keine eigene Simulationsengine und keinen Camunda-Fork. BPMN Kit wird nicht verwendet.
+Für die allgemeinen Einstellungen den Prozess, seinen Pool oder die freie Diagrammfläche auswählen. Bei mehreren Prozessen lässt sich der gewünschte Prozess in CaMundet auswählen. Ein Klick auf eine Swimlane oder Aufgabe öffnet die entsprechenden Einstellungen. Die Herkunft übernommener Werte wird angezeigt.
 
-Die einzelnen Meilensteine stehen in [docs/MVP.md](docs/MVP.md). Für die Entwicklung gelten die [Anweisungen für Agenten](AGENTS.md).
+**Speichern** sichert das Szenario und die zugehörigen CaMundet-Einstellungen. Das Speichern des BPMN-Modells allein sichert keine Szenarioänderungen. Für die Arbeit werden zwei Dateien verwendet:
+
+- `<Name>.scenario.json`: Native Lila-Simulationsdaten. Die Hierarchie ist in die effektiven Parameter der einzelnen Aufgaben aufgelöst. Farben, Symbole und CaMundet-Schlüssel werden nicht eingefügt.
+- `<Name>.scenario.camundet.json`: Editorzustand mit Darstellungsoptionen, Hierarchievorgaben und Vererbungszuständen. Die Simulationsengine benötigt diese Datei nicht. Sie ist erforderlich, um die Bearbeitungshierarchie einschließlich derzeit nicht angewendeter Standards wiederherzustellen.
+
+Beide Dateien sollten gemeinsam gesichert werden. Bestehende Lila-Szenariovererbung über `extends` bleibt erhalten. Nicht betroffene und unbekannte Szenariofelder werden inhaltlich bewahrt. Externe Änderungen, etwa durch einen MCP-Client, werden beim erneuten Laden oder beim Aktivieren des Fensters berücksichtigt. Bei gleichzeitig ungespeicherten Änderungen verhindert der Dateiabgleich ein ungeprüftes Überschreiben. Eine automatische Zusammenführung konkurrierender Änderungen ist nicht implementiert.
+
+Mehr zur Bedienung steht in [Ressourcen und Vererbung](docs/RESSOURCEN.md) und [Bearbeitungszeiten](docs/BEARBEITUNGSZEITEN.md).
 
 ## Lokale Installation
 
-Unter Linux lässt sich das Verzeichnis `plugin/` mit dem benutzerspezifischen Plugin-Verzeichnis des Modelers verknüpfen:
+Das bereits gebaute Plugin liegt unter `plugin/`. Unter Linux kann es mit dem Plugin-Verzeichnis des Modelers verknüpft werden:
 
 ```sh
 mkdir -p ~/.config/camunda-modeler/resources/plugins
@@ -30,36 +41,34 @@ ln -s /mnt/hdd/projects/camundet/plugin \
   ~/.config/camunda-modeler/resources/plugins/camundet
 ```
 
-Ein vorhandenes Plugin-Verzeichnis darf dabei nicht überschrieben werden. Wenn die Verknüpfung bereits besteht, ist keine erneute Installation nötig. `plugin/client.js` ist bereits enthalten. Nach Änderungen unter `src/` erzeugt `npm run build` diese Datei mit Node.js neu; externe Werkzeuge werden dafür nicht benötigt.
+Ein bestehendes Verzeichnis darf nicht überschrieben werden. Die lokale Verknüpfung wurde bei der Umbenennung aktualisiert. Camunda muss nach Plugin-Änderungen neu geladen werden.
 
-Camunda Desktop Modeler anschließend neu starten und eine Arbeitskopie von `fixtures/model.bpmn` öffnen. Für die lokale Abnahme liegt diese unter `work/a03/model.bpmn`, zusammen mit der Szenariodatei `work/a03/model.scenario.json`. Das Verzeichnis `work/` wird nicht in Git aufgenommen.
+Nach Änderungen unter `src/` erzeugt `npm run build` die Datei `plugin/client.js` neu. Dafür genügt Node.js ab Version 18. Zusätzliche Laufzeit- oder Build-Abhängigkeiten sind derzeit nicht erforderlich. `npm test` führt zwei gezielte Prüfungen zu Speicherung, Vererbung und externen Änderungen aus.
 
-Die Aufgabe **Take order** auswählen und rechts im Eigenschaftenbereich die Gruppe **Simulation** aufklappen. Der englische Aufgabenname stammt aus der unveränderten Originaldatei. Änderungen mit **Szenario speichern** sichern. Das Speichern des BPMN-Modells allein speichert keine Szenarioänderungen.
+## Beispiel und praktische Abnahme
 
-## Kurze Funktionsprüfung
+`examples/ressourcen.bpmn` enthält einen Beispielprozess mit zwei Swimlanes. Das zugehörige Szenario enthält zunächst keine quantitativen Vorgaben und keine Laufkonfiguration. Es dient der Konfiguration, nicht als bereits ausführbares Simulationsprojekt.
 
-```sh
-npm test
-```
+Die Arbeitskopie für die visuelle Abnahme liegt unter `work/a04/ressourcen.bpmn`. Die dort ausdrücklich eingegebenen Zahlen sind reine Bedienbeispiele, keine erhobenen Prozessdaten und keine Simulationsergebnisse. `work/` wird nicht in Git aufgenommen.
 
-Der kurze Test prüft das Speichern und erneute Laden von Bearbeitungszeiten einschließlich Einheitenumrechnung, Erhalt vorhandener Daten und Szenariovererbung.
+Die acht Abnahmeschritte zu Profilen, allgemeinen Vorgaben, Swimlane- und Aufgabenabweichungen, Zurücksetzen, Profilaufruf, Speicherung und Formatprüfung wurden praktisch durchgeführt. Die erzeugte native Szenariodatei wurde gegen das offizielle JSON-Schema geprüft. BPMN-XML und Originalreferenzen blieben unverändert.
 
-In Camunda wurden die fünf praktischen Abnahmeschritte durchgeführt: Bearbeitungszeit ändern, Verteilung wechseln, eine andere Aufgabe auswählen, das Szenario speichern und die Datei erneut öffnen sowie die erzeugte Verteilung mit dem Originalschema abgleichen. Dabei wurden auch leere Parameter und eine unzulässige Reihenfolge von Minimum und Maximum geprüft. Die übrigen Szenariodaten und die BPMN-Arbeitskopie blieben unverändert.
+## Weitere Entwicklung
 
-## Lila-Referenzformat
+Geplant ist die lokale Integration des offiziellen Pakets `@lila-modeler/engine`. Die spätere Simulation innerhalb von Camunda soll weder eine zusätzliche Lila-Anwendung noch einen laufenden MCP-Server oder einen KI-Zugang benötigen. Lila MCP bleibt eine optionale Schnittstelle für OpenCode und andere kompatible Clients.
 
-Die unveränderten Referenzdateien verwenden die Lila-Projektversion **1**, die Szenarioversion **1** und die Engine-Version **1.0.1**. Als Grundlage wurde das offizielle Schema `docs/scenario.schema.json` im Repository `AlambritoDito/lila-modeler` beim Commit `d5f6f69a294a7a7725d92382da9b0d20521c09fd` eingesehen.
+Eine zentrale Simulationsansicht, eine eigene Ergebnisansicht, interaktive Heatmaps, Auslastungs- und Engpassanalysen, Szenariovergleiche sowie Import und Export kompatibler Lila-Projekte sind noch nicht implementiert. CaMundet entwickelt keine eigene Simulationsengine, keinen Camunda-Fork und kein BPMN Kit.
 
-Zusätzlich wurden `packages/engine/src/core/distributions.ts` und `packages/engine/src/scenario.ts` desselben Commits geprüft. Der Abgleich der erzeugten Verteilung umfasst die erforderlichen Felder, deren Datentypen und die Parameterregeln. Er ersetzt weder eine vollständige Validierung beliebiger Szenariodateien durch Lila noch einen echten Simulationslauf. Die Exportkompatibilität von `.lila`-Archiven ist ebenfalls noch nicht geprüft.
+Details stehen in [Entwicklungsplanung](docs/MVP.md) und [Architektur](docs/ARCHITEKTUR.md). Für Beiträge gelten die [Anweisungen für Agenten](AGENTS.md).
 
-Die Originaldateien unter `fixtures/` dienen der privaten Entwicklung. Vor einer Veröffentlichung müssen die Weitergaberechte geklärt werden.
+## Kompatibilität und Referenzen
 
-## Bekannte Hinweise beim Start
+Die Referenzdateien verwenden die Lila-Projekt- und Szenarioversion **1** und nennen die Engine-Version **1.0.1**. Geprüfte Schemas und Engine-Quellen: `AlambritoDito/lila-modeler`, Commit `d5f6f69a294a7a7725d92382da9b0d20521c09fd`. Das Engine-Paket dieses Quellstands weist Version **1.0.2**, Apache-2.0 und Node.js ab Version 22 aus. Es ist noch keine Abhängigkeit von CaMundet.
 
-Die portable BPMN-Beispieldatei wird als Camunda-7-Diagramm geöffnet. Der Camunda-8-Dateiindexer protokolliert dafür `Not a Camunda 8 BPMN file`. Das Diagramm und die Gruppe **Simulation** werden trotzdem angezeigt. Beim Start trat außerdem ein Hinweis zur Unverträglichkeit von Wayland und Vulkan auf.
+Die Originaldateien unter `fixtures/` dienen der privaten Entwicklung. Ihre Weitergaberechte müssen vor einer Veröffentlichung geklärt werden. Bei einer späteren Engine-Integration sind deren Lizenz- und NOTICE-Dateien einzubeziehen.
 
-## Referenzen
+Camunda protokolliert beim portablen Camunda-7-Beispiel `Not a Camunda 8 BPMN file` im Camunda-8-Dateiindexer. Außerdem traten Wayland-/Vulkan-Hinweise und Verbindungsfehler zum lokalen Zeebe-Gateway auf. Diese Meldungen stammen nicht von der CaMundet-Simulationsausführung; eine solche ist noch nicht vorhanden.
 
-- [Lila Modeler](https://github.com/AlambritoDito/lila-modeler)
-- [Beispiel für ein Camunda-Modeler-Plugin](https://github.com/camunda/camunda-modeler-plugin-example)
-- [Hilfsfunktionen für Camunda-Modeler-Plugins](https://github.com/camunda/camunda-modeler-plugin-helpers)
+- [Repository](https://github.com/ErikLoewen/camundet)
+- [Lila-Engine und Dateiformat](https://github.com/AlambritoDito/lila-modeler)
+- [Native Plugin-Architektur des Camunda Modelers](https://github.com/camunda/camunda-modeler-plugin-example)

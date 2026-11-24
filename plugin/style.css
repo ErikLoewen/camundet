@@ -1,0 +1,56 @@
+.cm-panel, .cm-overlay {
+  --cm-surface: var(--bio-surface, #fff);
+  --cm-subtle: var(--bio-surface-subtle, #f5f6f8);
+  --cm-text: var(--bio-text, #242832);
+  --cm-muted: var(--bio-text-subtle, #596170);
+  --cm-border: var(--bio-border-subtle, #dce0e7);
+  --cm-primary: var(--bio-primary, #176eb8);
+  color: var(--cm-text);
+  font-size: 12px;
+  line-height: 1.5;
+  min-width: 0;
+}
+.cm-panel { padding: 10px 12px; }
+.cm-panel *, .cm-overlay * { box-sizing: border-box; }
+.cm-section { margin: 14px 0; padding-top: 12px; border-top: 1px solid var(--cm-border); }
+.cm-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px; }
+.cm-section-heading h3 { font-size: 12px; font-weight: 650; margin: 0; }
+.cm-brand { font-weight: 700; letter-spacing: .01em; }
+.cm-note { color: var(--cm-muted); margin: 6px 0; overflow-wrap: anywhere; }
+.cm-error { color: var(--bio-danger, #bb2437); }
+.cm-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; margin: 8px 0; }
+.cm-label { font-weight: 550; font-size: 12px; }
+.cm-input { width: 100%; min-width: 0; padding: 7px 8px; border: 1px solid var(--bio-border-input, #aeb5c1); border-radius: 4px; color: var(--cm-text); background: var(--cm-surface); font: inherit; }
+.cm-input:focus-visible, .cm-button:focus-visible, .cm-chip:focus-visible { outline: 2px solid var(--bio-focus, #1684ce); outline-offset: 2px; }
+.cm-input:disabled { opacity: .65; background: var(--cm-subtle); }
+.cm-input[aria-invalid=true] { border-color: var(--bio-danger, #bb2437); }
+.cm-input[type=color] { height: 34px; padding: 3px; }
+.cm-hint { font-size: 11px; color: var(--cm-muted); font-weight: normal; }
+.cm-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 8px; }
+.cm-card { border: 1px solid var(--cm-border); border-radius: 6px; padding: 10px; margin: 8px 0; background: var(--cm-subtle); }
+.cm-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; max-width: 100%; padding: 6px 8px; border-radius: 4px; border: 1px solid var(--cm-border); color: var(--cm-text); background: var(--cm-surface); font: inherit; cursor: pointer; white-space: normal; }
+.cm-button:hover:not(:disabled) { border-color: var(--cm-primary); }
+.cm-button:disabled { opacity: .5; cursor: default; }
+.cm-button-primary { background: var(--cm-primary); color: var(--bio-text-on-primary, white); border-color: var(--cm-primary); }
+.cm-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.cm-chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-width: 0; padding: 4px 7px; border-radius: 20px; border: 1px solid var(--cm-resource); background: var(--cm-surface); color: var(--cm-text); font: inherit; cursor: pointer; }
+.cm-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cm-resource-icon { display: inline-flex; flex: 0 0 auto; color: var(--cm-resource); }
+.cm-chip-count { font-size: 10px; font-weight: 700; }
+.cm-popover { position: relative; z-index: 4; border: 1px solid var(--cm-border); border-radius: 6px; padding: 10px; margin: 10px 0; background: var(--cm-surface); box-shadow: 0 4px 18px var(--bio-shadow-subtle, #0002); max-height: 65vh; overflow: auto; }
+.cm-task-list { margin: 4px 0; padding-left: 16px; }
+.cm-task-list button { background: none; border: none; color: var(--cm-primary); font: inherit; text-align: left; cursor: pointer; }
+.cm-assignment { border-bottom: 1px solid var(--cm-border); padding: 8px 0; }
+.cm-days { display: flex; flex-wrap: wrap; gap: 6px; border: none; padding: 0; }
+.cm-days label { display: inline-flex; align-items: center; gap: 2px; }
+.cm-days input { accent-color: var(--cm-primary); }
+.cm-overlay { display: flex; gap: 3px; width: max-content; max-width: 150px; padding: 2px; border-radius: 14px; background: var(--cm-surface); box-shadow: 0 1px 5px #0002; }
+.cm-overlay .cm-chip { font-size: 10px; padding: 2px 4px; }
+.cm-overlay .cm-chip-name { display: none; }
+.cm-overlay-more { position: relative; }
+.cm-overlay-more summary { cursor: pointer; font-size: 11px; }
+.cm-overlay-list { position: absolute; top: 100%; left: 0; padding: 6px; background: var(--cm-surface); border: 1px solid var(--cm-border); border-radius: 6px; display: grid; gap: 5px; min-width: 140px; }
+.cm-overlay-list .cm-chip-name { display: inline; }
+@media (prefers-color-scheme: dark) {
+  .cm-panel, .cm-overlay { --cm-surface: var(--bio-surface, #252933); --cm-subtle: var(--bio-surface-subtle, #303541); --cm-text: var(--bio-text, #eef0f5); --cm-muted: var(--bio-text-subtle, #b9c0ce); --cm-border: var(--bio-border-subtle, #535c70); }
+}
