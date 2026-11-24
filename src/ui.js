@@ -29,9 +29,9 @@
   function Button({ text, icon, title, onClick, disabled, id, primary = false }) {
     return h('button', { id, type: 'button', class: 'cm-button' + (primary ? ' cm-button-primary' : ''), title: title || text, onClick, disabled, 'aria-label': title || text }, icon && h(Icon, { name: icon }), text);
   }
-  function Field({ label, value, onChange, type = 'text', options, help, disabled, id, placeholder, min, step, rows, invalid, suffix }) {
+  function Field({ label, value, onChange, type = 'text', options, help, disabled, id, placeholder, min, max, step, rows, invalid, suffix }) {
     const error = type === 'number' && value !== undefined && (!Number.isFinite(value) || (min !== undefined && value < min) || (step === 1 && !Number.isInteger(value))) ? step === 1 ? 'Bitte eine ganze Zahl ab ' + (min ?? 1) + ' eingeben.' : 'Bitte eine Zahl ab ' + (min ?? 0) + ' eingeben.' : '';
-    const props = { id, name: id, value: value === undefined ? '' : value, disabled, placeholder, min, step: step || 'any', class: 'cm-input', 'aria-invalid': invalid || Boolean(error) || undefined,
+    const props = { id, name: id, value: value === undefined ? '' : value, disabled, placeholder, min, max, step: step || 'any', class: 'cm-input', 'aria-invalid': invalid || Boolean(error) || undefined,
       onInput: event => onChange(type === 'number' ? (event.target.value === '' || event.target.validity.badInput ? undefined : Number(event.target.value)) : event.target.value) };
     const control = options ? h('select', props, options.map(option => h('option', { key: option.value, value: option.value }, option.label))) :
       type === 'textarea' ? h('textarea', { ...props, rows: rows || 3 }) : h('input', { ...props, type });

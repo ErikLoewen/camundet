@@ -2,6 +2,7 @@
   'use strict';
   const T = window.CaMundetTiming;
   const P = window.CaMundetProject;
+  const A = window.CaMundetArrivals;
   const UI = window.CaMundetUI;
   const vendor = window.vendor.propertiesPanel;
   const h = vendor.preact.root.createElement;
@@ -13,12 +14,12 @@
     beta: 'Formparameter Beta', n: 'Anzahl der Versuche', p: 'Wahrscheinlichkeit'
   };
   const tooltips = {
-    mean: 'Erwartete durchschnittliche Bearbeitungszeit.',
-    mode: 'Am häufigsten auftretende Bearbeitungszeit.',
+    mean: 'Erwartete durchschnittliche Dauer.',
+    mode: 'Am häufigsten auftretende Dauer.',
     alpha: 'Positiver, dimensionsloser Formparameter der Betaverteilung.',
     beta: 'Zweiter positiver, dimensionsloser Formparameter der Betaverteilung.',
     n: 'Anzahl unabhängiger Versuche bei der Binomialverteilung.',
-    sd: 'Maß für die Streuung der Bearbeitungszeit um den Mittelwert.',
+    sd: 'Maß für die Streuung der Dauer um den Mittelwert.',
     shape: 'Dimensionsloser Parameter für die Form der Verteilung.',
     scale: 'Zeitlicher Skalenparameter der Verteilung.',
     k: 'Anzahl der Phasen. Der Mittelwert beschreibt die gesamte Dauer.',
@@ -39,6 +40,7 @@
   CaMundetScenario.$inject = [ 'eventBus' ];
 
   function drawIndicators(store) {
+    UI.drawProbabilityIndicators(store);
     const overlays = store.modeler.get('overlays');
     overlays.remove({ type: 'camundet-resources' });
     if (!store.indicators || !store.ready) return;
@@ -85,6 +87,7 @@
       if (path) await store.save(path);
     }) })));
     children.push(h('label', { class: 'cm-toggle', title: 'Ressourcen im Diagramm anzeigen' }, h('input', { id: 'cm-indicators', type: 'checkbox', checked: store.indicators, disabled: !store.ready || store.busy, onChange: event => { store.indicators = event.target.checked; store.markDirty(); } }), ' Ressourcenindikatoren'));
+    children.push(h(UI.Toggle, { id: 'cm-global-probability-indicators', label: 'Prozentindikatoren', checked: store.probabilityIndicators, disabled: !store.ready || store.busy, onChange: checked => { store.probabilityIndicators = checked; store.markDirty(); } }));
     if (!store.modelPath) children.push(h(UI.Note, null, 'Bitte speichern Sie zuerst das BPMN-Modell als Arbeitskopie.'));
     if (store.isDirty()) children.push(h('span', { class: 'cm-hint', role: 'status' }, 'Ungespeichert'));
     if (store.message) children.push(h('div', { role: 'status' }, h(UI.Note, null, store.message)));
@@ -196,6 +199,7 @@
   function ProjectValidation({ store }) {
     return store.isDirty() && store.validateProject() ? h(UI.Note, { error: true }, store.validateProject()) : null;
   }
+  UI.TimeFields = TimeFields;
   function SimulationPropertiesProvider(propertiesPanel, camundetScenario) {
     this.store = camundetScenario;
     propertiesPanel.registerProvider(500, this);
@@ -210,6 +214,11 @@
       const panel = (id, view) => entry(id, PanelEntry, { view });
       const general = P.is(element, 'Participant') || P.is(element, 'Process') || P.is(element, 'Collaboration');
       const result = [ { id: 'camundet-settings', label: 'Simulationseinstellungen', entries: [ entry('cm-simulation-info', SimulationInfo, { element }), panel('cm-project-validation', ProjectValidation) ] } ];
+      if (general) result[0].entries.push(panel('cm-run-settings', UI.RunSettings));
+      if (A.start(element)) result.push({ id: 'camundet-arrivals', label: 'Simulationsankünfte', entries: [panel('cm-arrivals', UI.Arrivals)] });
+      if (A.timer(element)) result.push({ id: 'camundet-timers', label: 'Simulationszeiten', entries: [panel('cm-timer-settings', UI.TimerSettings)] });
+      const gateway = P.is(element, 'SequenceFlow') ? element.source : element;
+      if (A.gateway(gateway) && A.outgoing(gateway).length > 1) result.push({ id: 'camundet-probabilities', label: 'Verzweigungswahrscheinlichkeiten', entries: [entry('cm-probabilities', PanelEntry, { view: UI.GatewayProbabilities, element: gateway })] });
       if (general || P.is(element, 'Task') || P.is(element, 'Lane')) {
         const resources = general ? [ panel('cm-resource-manager', UI.ResourceManager), panel('cm-default-assignments', DefaultAssignments) ] : [ panel('cm-assignments', UI.Assignments) ];
         result.push({ id: 'camundet-resources', label: 'Simulationsressourcen', entries: resources });

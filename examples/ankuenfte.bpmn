@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_Ankuenfte" targetNamespace="https://camundet.local/examples">
+  <bpmn:collaboration id="Collaboration_Service"><bpmn:participant id="Participant_Service" name="Anfragen bearbeiten" processRef="Process_Service" /></bpmn:collaboration>
+  <bpmn:process id="Process_Service" name="Anfragen bearbeiten" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_Service">
+      <bpmn:lane id="Lane_Service" name="Servicebereich"><bpmn:flowNodeRef>StartEvent_Anfrage</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_Pruefen</bpmn:flowNodeRef><bpmn:flowNodeRef>Gateway_Auswahl</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_Automatisch</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_Bearbeiten</bpmn:flowNodeRef><bpmn:flowNodeRef>Gateway_Zusammen</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_Dokumentieren</bpmn:flowNodeRef><bpmn:flowNodeRef>EndEvent_Abschluss</bpmn:flowNodeRef></bpmn:lane>
+      <bpmn:lane id="Lane_Fachteam" name="Fachteam"><bpmn:flowNodeRef>Timer_Rueckmeldung</bpmn:flowNodeRef><bpmn:flowNodeRef>Task_Klaeren</bpmn:flowNodeRef></bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="StartEvent_Anfrage" name="Anfrage eingegangen"><bpmn:outgoing>Flow_Start_Pruefen</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:task id="Task_Pruefen" name="Anfrage prüfen"><bpmn:incoming>Flow_Start_Pruefen</bpmn:incoming><bpmn:outgoing>Flow_Pruefen_Auswahl</bpmn:outgoing></bpmn:task>
+    <bpmn:exclusiveGateway id="Gateway_Auswahl" name="Bearbeitungsweg" gatewayDirection="Diverging"><bpmn:incoming>Flow_Pruefen_Auswahl</bpmn:incoming><bpmn:outgoing>Flow_Automatisch</bpmn:outgoing><bpmn:outgoing>Flow_Manuell</bpmn:outgoing><bpmn:outgoing>Flow_Rueckfrage</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:task id="Task_Automatisch" name="Automatisch bearbeiten"><bpmn:incoming>Flow_Automatisch</bpmn:incoming><bpmn:outgoing>Flow_Automatisch_Zusammen</bpmn:outgoing></bpmn:task>
+    <bpmn:task id="Task_Bearbeiten" name="Manuell bearbeiten"><bpmn:incoming>Flow_Manuell</bpmn:incoming><bpmn:outgoing>Flow_Manuell_Zusammen</bpmn:outgoing></bpmn:task>
+    <bpmn:intermediateCatchEvent id="Timer_Rueckmeldung" name="Auf Rückmeldung warten"><bpmn:incoming>Flow_Rueckfrage</bpmn:incoming><bpmn:outgoing>Flow_Timer_Klaeren</bpmn:outgoing><bpmn:timerEventDefinition id="TimerDefinition_Rueckmeldung"><bpmn:timeDuration>PT30M</bpmn:timeDuration></bpmn:timerEventDefinition></bpmn:intermediateCatchEvent>
+    <bpmn:task id="Task_Klaeren" name="Rückfrage klären"><bpmn:incoming>Flow_Timer_Klaeren</bpmn:incoming><bpmn:outgoing>Flow_Klaeren_Zusammen</bpmn:outgoing></bpmn:task>
+    <bpmn:exclusiveGateway id="Gateway_Zusammen" gatewayDirection="Converging"><bpmn:incoming>Flow_Automatisch_Zusammen</bpmn:incoming><bpmn:incoming>Flow_Manuell_Zusammen</bpmn:incoming><bpmn:incoming>Flow_Klaeren_Zusammen</bpmn:incoming><bpmn:outgoing>Flow_Zusammen_Dokumentieren</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:task id="Task_Dokumentieren" name="Ergebnis dokumentieren"><bpmn:incoming>Flow_Zusammen_Dokumentieren</bpmn:incoming><bpmn:outgoing>Flow_Dokumentieren_Ende</bpmn:outgoing></bpmn:task>
+    <bpmn:endEvent id="EndEvent_Abschluss" name="Anfrage abgeschlossen"><bpmn:incoming>Flow_Dokumentieren_Ende</bpmn:incoming></bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_Start_Pruefen" sourceRef="StartEvent_Anfrage" targetRef="Task_Pruefen" />
+    <bpmn:sequenceFlow id="Flow_Pruefen_Auswahl" sourceRef="Task_Pruefen" targetRef="Gateway_Auswahl" />
+    <bpmn:sequenceFlow id="Flow_Automatisch" name="Automatisch" sourceRef="Gateway_Auswahl" targetRef="Task_Automatisch" />
+    <bpmn:sequenceFlow id="Flow_Manuell" name="Manuell" sourceRef="Gateway_Auswahl" targetRef="Task_Bearbeiten" />
+    <bpmn:sequenceFlow id="Flow_Rueckfrage" name="Rückfrage" sourceRef="Gateway_Auswahl" targetRef="Timer_Rueckmeldung" />
+    <bpmn:sequenceFlow id="Flow_Automatisch_Zusammen" sourceRef="Task_Automatisch" targetRef="Gateway_Zusammen" />
+    <bpmn:sequenceFlow id="Flow_Manuell_Zusammen" sourceRef="Task_Bearbeiten" targetRef="Gateway_Zusammen" />
+    <bpmn:sequenceFlow id="Flow_Timer_Klaeren" sourceRef="Timer_Rueckmeldung" targetRef="Task_Klaeren" />
+    <bpmn:sequenceFlow id="Flow_Klaeren_Zusammen" sourceRef="Task_Klaeren" targetRef="Gateway_Zusammen" />
+    <bpmn:sequenceFlow id="Flow_Zusammen_Dokumentieren" sourceRef="Gateway_Zusammen" targetRef="Task_Dokumentieren" />
+    <bpmn:sequenceFlow id="Flow_Dokumentieren_Ende" sourceRef="Task_Dokumentieren" targetRef="EndEvent_Abschluss" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_Ankuenfte"><bpmndi:BPMNPlane id="Plane_Ankuenfte" bpmnElement="Collaboration_Service">
+    <bpmndi:BPMNShape id="Participant_Service_di" bpmnElement="Participant_Service" isHorizontal="true"><dc:Bounds x="100" y="80" width="1300" height="500" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Lane_Service_di" bpmnElement="Lane_Service" isHorizontal="true"><dc:Bounds x="130" y="80" width="1270" height="250" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Lane_Fachteam_di" bpmnElement="Lane_Fachteam" isHorizontal="true"><dc:Bounds x="130" y="330" width="1270" height="250" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="StartEvent_Anfrage_di" bpmnElement="StartEvent_Anfrage"><dc:Bounds x="180" y="212" width="36" height="36" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Task_Pruefen_di" bpmnElement="Task_Pruefen"><dc:Bounds x="265" y="190" width="120" height="80" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Gateway_Auswahl_di" bpmnElement="Gateway_Auswahl" isMarkerVisible="true"><dc:Bounds x="450" y="205" width="50" height="50" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Task_Automatisch_di" bpmnElement="Task_Automatisch"><dc:Bounds x="600" y="105" width="120" height="80" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Task_Bearbeiten_di" bpmnElement="Task_Bearbeiten"><dc:Bounds x="600" y="255" width="120" height="60" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Timer_Rueckmeldung_di" bpmnElement="Timer_Rueckmeldung"><dc:Bounds x="642" y="437" width="36" height="36" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Task_Klaeren_di" bpmnElement="Task_Klaeren"><dc:Bounds x="755" y="415" width="120" height="80" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Gateway_Zusammen_di" bpmnElement="Gateway_Zusammen" isMarkerVisible="true"><dc:Bounds x="960" y="205" width="50" height="50" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Task_Dokumentieren_di" bpmnElement="Task_Dokumentieren"><dc:Bounds x="1090" y="190" width="120" height="80" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="EndEvent_Abschluss_di" bpmnElement="EndEvent_Abschluss"><dc:Bounds x="1290" y="212" width="36" height="36" /></bpmndi:BPMNShape>
+    <bpmndi:BPMNEdge id="Flow_Start_Pruefen_di" bpmnElement="Flow_Start_Pruefen"><di:waypoint x="216" y="230"/><di:waypoint x="265" y="230"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flow_Pruefen_Auswahl_di" bpmnElement="Flow_Pruefen_Auswahl"><di:waypoint x="385" y="230"/><di:waypoint x="450" y="230"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flow_Automatisch_di" bpmnElement="Flow_Automatisch"><di:waypoint x="475" y="205"/><di:waypoint x="475" y="145"/><di:waypoint x="600" y="145"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flow_Manuell_di" bpmnElement="Flow_Manuell"><di:waypoint x="500" y="230"/><di:waypoint x="550" y="230"/><di:waypoint x="550" y="285"/><di:waypoint x="600" y="285"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flow_Rueckfrage_di" bpmnElement="Flow_Rueckfrage"><di:waypoint x="475" y="255"/><di:waypoint x="475" y="455"/><di:waypoint x="642" y="455"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flow_Automatisch_Zusammen_di" bpmnElement="Flow_Automatisch_Zusammen"><di:waypoint x="720" y="145"/><di:waypoint x="985" y="145"/><di:waypoint x="985" y="205"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flow_Manuell_Zusammen_di" bpmnElement="Flow_Manuell_Zusammen"><di:waypoint x="720" y="285"/><di:waypoint x="985" y="285"/><di:waypoint x="985" y="255"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flow_Timer_Klaeren_di" bpmnElement="Flow_Timer_Klaeren"><di:waypoint x="678" y="455"/><di:waypoint x="755" y="455"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flow_Klaeren_Zusammen_di" bpmnElement="Flow_Klaeren_Zusammen"><di:waypoint x="875" y="455"/><di:waypoint x="985" y="455"/><di:waypoint x="985" y="255"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flow_Zusammen_Dokumentieren_di" bpmnElement="Flow_Zusammen_Dokumentieren"><di:waypoint x="1010" y="230"/><di:waypoint x="1090" y="230"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flow_Dokumentieren_Ende_di" bpmnElement="Flow_Dokumentieren_Ende"><di:waypoint x="1210" y="230"/><di:waypoint x="1290" y="230"/></bpmndi:BPMNEdge>
+  </bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+</bpmn:definitions>

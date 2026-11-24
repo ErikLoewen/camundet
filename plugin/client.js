@@ -300,6 +300,103 @@
 (function(root) {
   'use strict';
   const T = typeof module === 'undefined' ? root.CaMundetTiming : require('./timing.js');
+  const is = (element, type) => Boolean(element?.businessObject?.$instanceOf('bpmn:' + type));
+  const definitions = element => element?.businessObject?.eventDefinitions || [];
+  const hasDefinition = (element, type) => definitions(element).some(def => def.$type === 'bpmn:' + type);
+  function start(element) {
+    return is(element, 'StartEvent') && !element.businessObject.$parent?.triggeredByEvent &&
+      (is({ businessObject: element.businessObject.$parent }, 'Process')) &&
+      definitions(element).every(def => [ 'bpmn:TimerEventDefinition', 'bpmn:MessageEventDefinition' ].includes(def.$type));
+  }
+  function timer(element) {
+    return (is(element, 'IntermediateCatchEvent') || is(element, 'BoundaryEvent')) && hasDefinition(element, 'TimerEventDefinition');
+  }
+  const outgoing = element => (element?.outgoing || []).filter(flow => is(flow, 'SequenceFlow'));
+  const gateway = element => is(element, 'ExclusiveGateway') || is(element, 'InclusiveGateway');
+  const flowName = flow => flow.businessObject.name || flow.target?.businessObject?.name || flow.businessObject.targetRef?.name || flow.id;
+  function probabilities(store, element) {
+    const flows = outgoing(element);
+    const inclusive = is(element, 'InclusiveGateway');
+    const declared = flows.map(flow => store.elementValue(flow.id, 'probability'));
+    const missing = declared.filter(value => value === undefined).length;
+    const sum = declared.reduce((total, value) => total + (value ?? 0), 0);
+    const remainder = missing === flows.length ? 1 / flows.length : Math.max(0, 1 - sum) / missing;
+    const values = declared.map(value => value ?? (inclusive ? 1 : remainder));
+    const total = values.reduce((a, b) => a + b, 0);
+    const error = values.some(value => !Number.isFinite(value) || value < 0 || value > 1) ? 'Jede Wahrscheinlichkeit muss zwischen 0 und 100 Prozent liegen.' :
+      !inclusive && Math.abs(total - 1) > 1e-9 ? 'Die Summe muss 100 Prozent ergeben.' : '';
+    return { flows, values, total, error, inclusive, conditional: flows.some(flow => store.elementValue(flow.id, 'conditions')?.length) };
+  }
+  function distribute(values, index, value) {
+    const clean = values.map(number => Number.isFinite(number) && number > 0 ? number : 0);
+    if (index === undefined) {
+      const total = clean.reduce((a, b) => a + b, 0);
+      return clean.map(number => total ? number / total : 1 / clean.length);
+    }
+    const others = clean.reduce((sum, number, i) => sum + (i === index ? 0 : number), 0);
+    return clean.map((number, i) => i === index ? value : (1 - value) * (others ? number / others : 1 / (clean.length - 1)));
+  }
+  function normalCdf(value) {
+    const x = Math.abs(value) / Math.SQRT2;
+    const t = 1 / (1 + 0.3275911 * x);
+    const erf = 1 - t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) * Math.exp(-x * x);
+    return (1 + Math.sign(value) * erf) / 2;
+  }
+  const normalDensity = value => Math.exp(-value * value / 2) / Math.sqrt(2 * Math.PI);
+  function logGamma(value) {
+    const coefficients = [676.5203681218851, -1259.1392167224028, 771.3234287776531, -176.6150291621406, 12.507343278686905, -0.13857109526572012, 9.984369578019572e-6, 1.5056327351493116e-7];
+    if (value < 0.5) return Math.log(Math.PI) - Math.log(Math.sin(Math.PI * value)) - logGamma(1 - value);
+    const z = value - 1;
+    const sum = coefficients.reduce((total, coefficient, index) => total + coefficient / (z + index + 1), 0.9999999999998099);
+    const t = z + 7.5;
+    return Math.log(2 * Math.PI) / 2 + (z + 0.5) * Math.log(t) - t + Math.log(sum);
+  }
+  // Analytical expectations only. No sampling or simulation takes place here.
+  function expectedInterval(dist) {
+    if (!dist || T.validate(dist)) return undefined;
+    switch (dist.type) {
+    case 'constant': return dist.value;
+    case 'uniform': return (dist.min + dist.max) / 2;
+    case 'triangular': return (dist.min + dist.mode + dist.max) / 3;
+    case 'exponential': case 'lognormal': case 'erlang': case 'poisson': return dist.mean;
+    case 'gamma': return dist.shape * dist.scale;
+    case 'beta': return Math.max(0, dist.min) === dist.min ? dist.min + (dist.max - dist.min) * dist.alpha / (dist.alpha + dist.beta) : undefined;
+    case 'binomial': return dist.n * dist.p;
+    case 'user': return dist.points.reduce((sum, point) => sum + Math.max(0, point.value) * point.probability, 0) / dist.points.reduce((sum, point) => sum + point.probability, 0);
+    case 'normal': return dist.sd === 0 ? Math.max(0, dist.mean) : dist.mean * normalCdf(dist.mean / dist.sd) + dist.sd * normalDensity(dist.mean / dist.sd);
+    case 'truncatedNormal': {
+      const fallback = Math.max(0, Math.min(dist.max, Math.max(dist.min, dist.mean)));
+      if (dist.sd === 0 || dist.min === dist.max) return fallback;
+      const lower = (dist.min - dist.mean) / dist.sd;
+      const upper = (dist.max - dist.mean) / dist.sd;
+      const mass = normalCdf(upper) - normalCdf(lower);
+      if (mass <= 1e-15 || dist.max <= 0) return fallback;
+      const positiveLower = (Math.max(0, dist.min) - dist.mean) / dist.sd;
+      const mean = (dist.mean * (normalCdf(upper) - normalCdf(positiveLower)) + dist.sd * (normalDensity(positiveLower) - normalDensity(upper))) / mass;
+      // The pinned engine falls back after 1000 rejected samples.
+      const rejected = Math.pow(1 - mass, 1000);
+      return Math.max(0, mean * (1 - rejected) + fallback * rejected);
+    }
+    case 'weibull': return dist.scale * Math.exp(logGamma(1 + 1 / dist.shape));
+    default: return undefined;
+    }
+  }
+  function validStart(value) {
+    if (typeof value !== 'string') return false;
+    const match = /^(\d{4})-(\d{2})-(\d{2})T([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d)(?:\.\d+)?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.exec(value);
+    if (!match || !Number.isFinite(Date.parse(value))) return false;
+    const date = new Date(match[1] + '-' + match[2] + '-' + match[3] + 'T00:00:00Z');
+    return date.getUTCFullYear() === Number(match[1]) && date.getUTCMonth() + 1 === Number(match[2]) && date.getUTCDate() === Number(match[3]);
+  }
+  const api = { start, timer, gateway, outgoing, flowName, probabilities, distribute, expectedInterval, validStart };
+  if (typeof module !== 'undefined') module.exports = api;
+  else root.CaMundetArrivals = api;
+})(typeof window === 'undefined' ? globalThis : window);
+
+(function(root) {
+  'use strict';
+  const T = typeof module === 'undefined' ? root.CaMundetTiming : require('./timing.js');
+  const A = typeof module === 'undefined' ? root.CaMundetArrivals : require('./arrivals.js');
   const copy = value => value === undefined ? undefined : T.clone(value);
   const fields = [ 'processingTime', 'resources', 'fixedCost' ];
   const safeId = id => typeof id === 'string' && id && ![ '__proto__', 'constructor', 'prototype' ].includes(id);
@@ -332,6 +429,9 @@
       this.expandedResourceId = '';
       this.reconciled = new Set();
       this.activeProcessId = '';
+      this.elementChanges = new Map();
+      this.runChanges = new Map();
+      this.probabilityIndicators = true;
     }
     attach(modeler) {
       this.modeler = modeler;
@@ -350,7 +450,7 @@
     topology() {
       if (!this.modeler) return;
       this.nodes = new Map(this.modeler.get('elementRegistry').getAll()
-        .filter(e => !e.labelTarget && (is(e, 'Task') || is(e, 'Lane') || is(e, 'Process') || is(e, 'Participant')))
+        .filter(e => !e.labelTarget && (is(e, 'Task') || is(e, 'Lane') || is(e, 'Process') || is(e, 'Participant') || is(e, 'Event') || is(e, 'Gateway') || is(e, 'SequenceFlow')))
         .map(e => [ e.id, e ]));
       const processes = [];
       for (const e of this.nodes.values()) {
@@ -381,7 +481,7 @@
     }
     scopeId(element) {
       if (is(element, 'Participant')) return element.businessObject.processRef?.id || '';
-      if (is(element, 'Task') || is(element, 'Lane') || is(element, 'Process')) return element.id;
+      if (is(element, 'Task') || is(element, 'Lane') || is(element, 'Process') || is(element, 'Event') || is(element, 'Gateway') || is(element, 'SequenceFlow')) return element.id;
       return this.activeProcessId;
     }
     label(id) {
@@ -414,8 +514,30 @@
     }
     markDirty() { this.dirty = true; this.message = ''; this.changed(); }
     isDirty() { return this.dirty || this.drafts.size > 0 || Boolean(this.calendarDraftPending); }
-    distribution(id) { return this.resolved(id, 'processingTime').value; }
-    edit(id, dist) { this.setBinding(id, 'processingTime', 'own', dist); }
+    distribution(id) {
+      const element = this.nodes.get(id);
+      return A.start(element) ? this.elementValue(id, 'interTriggerTimer') : A.timer(element) ? this.elementValue(id, 'processingTime') : this.resolved(id, 'processingTime').value;
+    }
+    edit(id, dist) {
+      const element = this.nodes.get(id);
+      if (A.start(element) || A.timer(element)) this.setElement(id, A.start(element) ? 'interTriggerTimer' : 'processingTime', dist);
+      else this.setBinding(id, 'processingTime', 'own', dist);
+    }
+    elementValue(id, field) { return this.elementChanges.get(id)?.has(field) ? this.elementChanges.get(id).get(field) : this.effective?.elements?.[id]?.[field]; }
+    setElement(id, field, value) {
+      if (!this.ready || this.busy || !safeId(id)) return;
+      if (!this.elementChanges.has(id)) this.elementChanges.set(id, new Map());
+      this.elementChanges.get(id).set(field, copy(value)); this.markDirty();
+    }
+    runValue(field) { return this.runChanges.has(field) ? this.runChanges.get(field) : this.effective?.run?.[field]; }
+    setRun(field, value) {
+      if (!this.ready || this.busy) return;
+      this.runChanges.set(field, copy(value)); this.markDirty();
+    }
+    setProbabilities(element, values) {
+      if (!this.ready || this.busy) return;
+      A.outgoing(element).forEach((flow, index) => this.setElement(flow.id, 'probability', values[index]));
+    }
     nativeValues(id) {
       const entry = this.effective?.elements?.[id] || {};
       return {
@@ -464,6 +586,8 @@
       this.calendarNames = copy(meta?.calendarNames || {});
       this.materialized = copy(meta?.materialized || {});
       this.indicators = meta?.indicators !== false;
+      this.probabilityIndicators = meta?.probabilityIndicators !== false;
+      this.elementChanges.clear(); this.runChanges.clear();
       this.resources = copy(this.effective.resources || {});
       this.calendars = copy(this.effective.calendars || {});
       this.resourceChanges.clear(); this.resourceFields.clear(); this.calendarChanges.clear(); this.reconciled.clear();
@@ -529,6 +653,8 @@
       }));
     }
     validateProject() {
+      const simulationError = this.validateSimulation();
+      if (simulationError) return simulationError;
       if (this.calendarDraftPending) return 'Bitte übernehmen oder verwerfen Sie zuerst die Zeiten für die ausgewählten Wochentage.';
       if (this.ambiguous?.length) return 'Eine Aufgabe gehört zu mehreren gleichrangigen Swimlanes. Bitte ordnen Sie sie eindeutig zu: ' + this.ambiguous.join(', ');
       for (const [ scope, bindings ] of Object.entries(this.scopes)) {
@@ -576,6 +702,27 @@
       }
       return '';
     }
+    validateSimulation() {
+      for (const [id, changes] of this.elementChanges) {
+        for (const field of ['interTriggerTimer', 'processingTime']) if (changes.has(field) && T.validate(changes.get(field))) return this.label(id) + ': ' + T.validate(changes.get(field));
+        const count = this.elementValue(id, 'triggerCount');
+        if (changes.has('triggerCount') && count !== undefined && (!Number.isSafeInteger(count) || count < 1)) return 'Die maximale Instanzanzahl muss eine ganze Zahl ab 1 sein.';
+        const calendar = this.elementValue(id, 'calendar');
+        if (changes.has('calendar') && calendar && !this.calendars[calendar]) return 'Der zugeordnete Arbeitszeitkalender fehlt.';
+      }
+      for (const element of this.nodes.values()) if (A.gateway(element) && A.outgoing(element).some(flow => this.elementChanges.get(flow.id)?.has('probability'))) {
+        const state = A.probabilities(this, element);
+        if (state.error) return (element.businessObject.name || element.id) + ': ' + state.error;
+      }
+      const arrivalsChanged = Array.from(this.elementChanges).some(([id, changes]) => A.start(this.nodes.get(id)) && (changes.has('triggerCount') || changes.has('interTriggerTimer')));
+      if (this.runChanges.size || arrivalsChanged) {
+        if (!A.validStart(this.runValue('start'))) return 'Bitte geben Sie den Simulationsbeginn als Datum und Uhrzeit mit Zeitzonenoffset ein.';
+        const duration = this.runValue('duration');
+        if (duration !== undefined && (!Number.isFinite(duration) || duration <= 0)) return 'Die Simulationsdauer muss größer als 0 sein.';
+        if (duration === undefined && !Array.from(this.nodes.values()).some(element => A.start(element) && this.elementValue(element.id, 'triggerCount') >= 1)) return 'Begrenzen Sie die Simulation durch eine Dauer oder eine maximale Instanzanzahl am Startereignis.';
+      }
+      return '';
+    }
     prepareSave(data) {
       const error = this.validateProject();
       if (error) throw new Error(error);
@@ -586,6 +733,15 @@
           if (T.object(value)) for (const field of Object.keys(base?.[key] || {})) if (!T.own(value, field)) target[key][field] = null;
         }
       };
+      if (this.runChanges.size) {
+        data.run = T.object(data.run) ? data.run : {};
+        for (const [field, value] of this.runChanges) put(data.run, field, value, this.inherited?.run);
+      }
+      for (const [id, changes] of this.elementChanges) {
+        data.elements = data.elements || {};
+        data.elements[id] = T.object(data.elements[id]) ? data.elements[id] : {};
+        for (const [field, value] of changes) put(data.elements[id], field, value, this.inherited?.elements?.[id]);
+      }
       for (const [ collection, changed ] of [ [ 'resources', this.resourceChanges ], [ 'calendars', this.calendarChanges ] ]) for (const id of changed) {
         data[collection] = data[collection] || {};
         data[collection][id] = T.object(data[collection][id]) ? data[collection][id] : {};
@@ -615,7 +771,7 @@
     async writeScenario(path, contents) {
       const settingsPath = metaPath(path);
       const settings = JSON.stringify({ version: 1, scenario: T.basename(path), scopes: this.scopes,
-        appearance: this.appearance, calendarNames: this.calendarNames || {}, indicators: this.indicators, materialized: this.nextMaterialized }, null, 2) + '\n';
+        appearance: this.appearance, calendarNames: this.calendarNames || {}, indicators: this.indicators, probabilityIndicators: this.probabilityIndicators, materialized: this.nextMaterialized }, null, 2) + '\n';
       if (!this.snapshots.has(settingsPath)) {
         try { await this.io.readFile(settingsPath); throw new Error('Zu diesem Ziel existieren bereits CaMundet-Einstellungen. Laden Sie das Szenario zuerst.'); }
         catch (error) { if (!String(error.code || error.message || error).includes('ENOENT')) throw error; }
@@ -632,6 +788,7 @@
     afterSave() {
       this.materialized = copy(this.nextMaterialized);
       this.savedMetadata = true; this.dirty = false;
+      this.elementChanges.clear(); this.runChanges.clear();
       this.resourceChanges.clear(); this.resourceFields.clear(); this.calendarChanges.clear();
       this.resources = copy(this.effective.resources || {});
       this.calendars = copy(this.effective.calendars || {});
@@ -685,9 +842,9 @@
   function Button({ text, icon, title, onClick, disabled, id, primary = false }) {
     return h('button', { id, type: 'button', class: 'cm-button' + (primary ? ' cm-button-primary' : ''), title: title || text, onClick, disabled, 'aria-label': title || text }, icon && h(Icon, { name: icon }), text);
   }
-  function Field({ label, value, onChange, type = 'text', options, help, disabled, id, placeholder, min, step, rows, invalid, suffix }) {
+  function Field({ label, value, onChange, type = 'text', options, help, disabled, id, placeholder, min, max, step, rows, invalid, suffix }) {
     const error = type === 'number' && value !== undefined && (!Number.isFinite(value) || (min !== undefined && value < min) || (step === 1 && !Number.isInteger(value))) ? step === 1 ? 'Bitte eine ganze Zahl ab ' + (min ?? 1) + ' eingeben.' : 'Bitte eine Zahl ab ' + (min ?? 0) + ' eingeben.' : '';
-    const props = { id, name: id, value: value === undefined ? '' : value, disabled, placeholder, min, step: step || 'any', class: 'cm-input', 'aria-invalid': invalid || Boolean(error) || undefined,
+    const props = { id, name: id, value: value === undefined ? '' : value, disabled, placeholder, min, max, step: step || 'any', class: 'cm-input', 'aria-invalid': invalid || Boolean(error) || undefined,
       onInput: event => onChange(type === 'number' ? (event.target.value === '' || event.target.validity.badInput ? undefined : Number(event.target.value)) : event.target.value) };
     const control = options ? h('select', props, options.map(option => h('option', { key: option.value, value: option.value }, option.label))) :
       type === 'textarea' ? h('textarea', { ...props, rows: rows || 3 }) : h('input', { ...props, type });
@@ -980,8 +1137,120 @@
 
 (function() {
   'use strict';
+  const UI = window.CaMundetUI;
+  const A = window.CaMundetArrivals;
+  const P = window.CaMundetProject;
+  const T = window.CaMundetTiming;
+  const { h, Field, Note, Info, Button, Toggle } = UI;
+  const { useState } = window.vendor.propertiesPanel.preact.hooks;
+  const percent = value => (value * 100).toLocaleString('de-DE', { maximumFractionDigits: 2 }) + ' %';
+  function EventCalendar({ store, element }) {
+    return h(UI.CalendarPicker, { store, id: 'cm-event-calendar', label: 'Arbeitszeitkalender', value: store.elementValue(element.id, 'calendar'),
+      placeholder: 'Immer verfügbar (24/7)', disabled: !store.ready || store.busy, onChange: value => store.setElement(element.id, 'calendar', value || undefined) });
+  }
+  function Arrivals(props) {
+    const { store, element } = props;
+    const dist = store.distribution(element.id);
+    const mean = A.expectedInterval(dist);
+    const rate = mean > 0 ? 3600 / mean : undefined;
+    const count = store.elementValue(element.id, 'triggerCount');
+    return h('div', null, h(UI.TimeFields, props),
+      Number.isFinite(rate) && rate > 0 && h('div', { class: 'cm-arrival-rate' }, 'Ca. ' + rate.toLocaleString('de-DE', { maximumSignificantDigits: 5 }) + ' Ankünfte pro Stunde ', h(Info, { text: 'Aus dem mittleren Ankunftsintervall berechnet. Kalender, Instanzgrenzen und Simulationsdauer können die tatsächliche Anzahl verringern. Die erste Ankunft liegt am Simulationsbeginn.' })),
+      (mean === 0 || (!dist && count !== undefined)) && h(Note, null, 'Die Ankünfte erfolgen gleichzeitig.'),
+      !dist && count === undefined && h(Note, null, 'Keine Ankünfte konfiguriert.'),
+      h(Field, { id: 'cm-trigger-count', label: 'Maximale Prozessinstanzen', type: 'number', min: 1, step: 1, value: count, placeholder: 'Ohne Begrenzung', disabled: !store.ready || store.busy, onChange: value => store.setElement(element.id, 'triggerCount', value) }),
+      h(EventCalendar, props));
+  }
+  function TimerSettings(props) {
+    const boundary = P.is(props.element, 'BoundaryEvent');
+    return h('div', null,
+      h('div', { class: 'cm-section-heading' }, h('span', { class: 'cm-label' }, boundary ? 'Frist bis zur Auslösung' : 'Simulierte Wartezeit'),
+        h(Info, { text: boundary ? 'Die Frist gilt nur für die Simulation. Ob der Timer unterbricht, bestimmt das unveränderte BPMN-Modell. Ohne Zeitvorgabe löst ein angehefteter Timer nicht aus.' : 'Diese Zeit gilt nur für die Simulation. Die Timerdefinition im BPMN-Modell bleibt unverändert.' })),
+      h(UI.TimeFields, props), h(EventCalendar, props));
+  }
+  function RunSettings({ store }) {
+    const [unit, setUnit] = useState('h');
+    const factor = T.units[unit];
+    const duration = store.runValue('duration');
+    const starts = Array.from(store.nodes.values()).filter(A.start);
+    const start = store.runValue('start');
+    return h(UI.Section, { title: 'Simulationszeitraum' },
+      h(Field, { id: 'cm-run-start', label: 'Beginn mit Zeitzonenoffset', value: start, placeholder: '2026-11-24T08:00:00+01:00', disabled: !store.ready || store.busy, invalid: start !== undefined && !A.validStart(start), onChange: value => store.setRun('start', value || undefined) }),
+      start !== undefined && !A.validStart(start) && h(Note, { error: true }, 'Bitte geben Sie ein gültiges Datum mit Uhrzeit und Zeitzonenoffset ein.'),
+      h('div', { class: 'cm-time-pair' },
+        h(Field, { id: 'cm-run-duration', label: 'Simulationsdauer', type: 'number', min: 0, value: duration === undefined ? undefined : duration / factor, placeholder: 'Bis alle Fälle enden', disabled: !store.ready || store.busy, invalid: duration !== undefined && duration <= 0, onChange: value => store.setRun('duration', value === undefined ? undefined : value * factor) }),
+        h(Field, { id: 'cm-run-unit', label: 'Zeiteinheit', value: unit, options: [{ value: 's', label: 'Sekunden' }, { value: 'min', label: 'Minuten' }, { value: 'h', label: 'Stunden' }], onChange: setUnit })),
+      duration !== undefined && duration <= 0 && h(Note, { error: true }, 'Die Simulationsdauer muss größer als 0 sein.'),
+      starts.map(element => h(Field, { key: element.id, id: 'cm-run-count-' + element.id, label: starts.length === 1 ? 'Maximale Prozessinstanzen' : 'Instanzen: ' + (element.businessObject.name || element.id), type: 'number', min: 1, step: 1,
+        value: store.elementValue(element.id, 'triggerCount'), placeholder: 'Ohne Begrenzung', disabled: !store.ready || store.busy, onChange: value => store.setElement(element.id, 'triggerCount', value) })),
+      h(Info, { text: 'Die Instanzgrenze gilt je Startereignis. Eine begrenzte Dauer beendet die Simulation auch mit noch laufenden Fällen. Ohne Dauer endet sie, sobald alle erzeugten Fälle abgearbeitet sind.' }));
+  }
+  function GatewayProbabilities({ store, element }) {
+    const [automatic, setAutomatic] = useState(true);
+    const state = A.probabilities(store, element);
+    const disabled = !store.ready || store.busy;
+    const write = values => store.setProbabilities(element, values);
+    const setValue = (index, value) => {
+      const probability = value === undefined ? NaN : value / 100;
+      if (!state.inclusive && automatic && Number.isFinite(probability) && probability >= 0 && probability <= 1) write(A.distribute(state.values, index, probability));
+      else store.setElement(state.flows[index].id, 'probability', value === undefined ? undefined : probability);
+    };
+    return h('div', null,
+      h('div', { class: 'cm-section-heading' },
+        h('span', { class: 'cm-label' }, state.inclusive ? 'Unabhängige Pfade' : 'Summe: ' + percent(state.total)),
+        h(Info, { text: state.inclusive ? 'Lila prüft jeden Pfad unabhängig. Die Summe muss nicht 100 Prozent ergeben. Ohne Vorgabe gilt ein Pfad als sicher. Falls kein Pfad gewählt wird, gilt der BPMN-Standardpfad, sonst der wahrscheinlichste Pfad.' : 'Ein exklusives Gateway wählt genau einen Pfad. Nicht festgelegte Pfade teilen sich den verbleibenden Anteil. Namen stammen vom Sequenzfluss oder seinem Ziel.' })),
+      state.conditional && h(Note, null, 'Bedingte Wahrscheinlichkeiten bleiben erhalten. Angezeigt und bearbeitet werden die Grundwahrscheinlichkeiten.'),
+      !state.inclusive && h('div', { class: 'cm-probability-bar', role: 'img', 'aria-label': state.flows.map((flow, index) => A.flowName(flow) + ': ' + percent(state.values[index])).join(', ') }, state.flows.map((flow, index) => h('span', { key: flow.id, title: A.flowName(flow) + ': ' + percent(state.values[index]), style: { flexGrow: Math.max(0, state.values[index]) || 0, background: P.colors[index % P.colors.length] } }))),
+      state.flows.map((flow, index) => h('div', { class: 'cm-probability-row', key: flow.id, style: { '--cm-flow-color': P.colors[index % P.colors.length] } },
+        h(Field, { id: 'cm-probability-' + flow.id, label: A.flowName(flow), type: 'number', min: 0, max: 100, step: 'any', value: Number.isFinite(state.values[index]) ? Number((state.values[index] * 100).toPrecision(15)) : undefined, suffix: '%', disabled, invalid: !Number.isFinite(state.values[index]) || state.values[index] < 0 || state.values[index] > 1, onChange: value => setValue(index, value) }),
+        h('input', { type: 'range', min: 0, max: 100, step: 0.1, value: Number.isFinite(state.values[index]) ? state.values[index] * 100 : 0, disabled, 'aria-label': A.flowName(flow) + ' in Prozent', onInput: event => setValue(index, Number(event.target.value)) }))),
+      state.error && h(Note, { error: true }, state.error),
+      !state.inclusive && h('div', null,
+        h(Toggle, { id: 'cm-probability-auto', label: 'Rest automatisch verteilen', checked: automatic, disabled, onChange: setAutomatic }),
+        h('div', { class: 'cm-actions' }, h(Button, { text: 'Gleichmäßig', disabled, onClick: () => write(state.flows.map(() => 1 / state.flows.length)) }),
+          state.error && h(Button, { text: 'Auf 100 % verteilen', disabled, onClick: () => write(A.distribute(state.values)) }))));
+  }
+  function drawProbabilityIndicators(store) {
+    const overlays = store.modeler.get('overlays');
+    overlays.remove({ type: 'camundet-probabilities' });
+    if (!store.ready || !store.probabilityIndicators) return;
+    for (const element of store.nodes.values()) {
+      if (!A.gateway(element) || A.outgoing(element).length < 2) continue;
+      const state = A.probabilities(store, element);
+      if (state.error) continue;
+      state.flows.forEach((flow, index) => {
+        const points = flow.waypoints;
+        if (!points || points.length < 2) return;
+        const segments = points.slice(1).map((to, i) => ({ from: points[i], to, length: Math.hypot(to.x - points[i].x, to.y - points[i].y) }));
+        const segment = segments.reduce((a, b) => a.length >= b.length ? a : b);
+        const x = segment.from.x + (segment.to.x - segment.from.x) * 0.35;
+        const y = segment.from.y + (segment.to.y - segment.from.y) * 0.35;
+        const html = document.createElement('button');
+        html.type = 'button'; html.className = 'cm-overlay cm-probability-overlay';
+        const panel = document.querySelector('.bio-properties-panel');
+        if (panel) {
+          const style = getComputedStyle(panel);
+          for (const [key, token] of [['surface', 'surface'], ['subtle', 'surface-subtle'], ['text', 'text'], ['muted', 'text-subtle'], ['border', 'border-subtle']]) {
+            const value = style.getPropertyValue('--bio-' + token).trim();
+            if (value) html.style.setProperty('--cm-' + key, value);
+          }
+        }
+        html.textContent = percent(state.values[index]) + (state.conditional ? '*' : '');
+        html.title = A.flowName(flow) + (state.conditional ? ': Grundwahrscheinlichkeit, kann durch Bedingungen abweichen.' : ': Wahrscheinlichkeit bearbeiten.');
+        html.setAttribute('aria-label', A.flowName(flow) + ': ' + html.textContent + '. Wahrscheinlichkeit bearbeiten.');
+        html.onclick = event => { event.stopPropagation(); store.ensureProperties?.(); store.modeler.get('selection').select(element); requestAnimationFrame(() => { const group = document.querySelector('[data-group-id="group-camundet-probabilities"]'); if (group && !group.querySelector('.bio-properties-panel-group-entries').offsetHeight) group.querySelector('button').click(); group?.scrollIntoView({ block: 'nearest' }); }); };
+        overlays.add(flow, 'camundet-probabilities', { position: { left: x - Math.min(...points.map(point => point.x)) + 4, top: y - Math.min(...points.map(point => point.y)) - 24 }, html });
+      });
+    }
+  }
+  Object.assign(UI, { Arrivals, TimerSettings, RunSettings, GatewayProbabilities, drawProbabilityIndicators });
+})();
+
+(function() {
+  'use strict';
   const T = window.CaMundetTiming;
   const P = window.CaMundetProject;
+  const A = window.CaMundetArrivals;
   const UI = window.CaMundetUI;
   const vendor = window.vendor.propertiesPanel;
   const h = vendor.preact.root.createElement;
@@ -993,12 +1262,12 @@
     beta: 'Formparameter Beta', n: 'Anzahl der Versuche', p: 'Wahrscheinlichkeit'
   };
   const tooltips = {
-    mean: 'Erwartete durchschnittliche Bearbeitungszeit.',
-    mode: 'Am häufigsten auftretende Bearbeitungszeit.',
+    mean: 'Erwartete durchschnittliche Dauer.',
+    mode: 'Am häufigsten auftretende Dauer.',
     alpha: 'Positiver, dimensionsloser Formparameter der Betaverteilung.',
     beta: 'Zweiter positiver, dimensionsloser Formparameter der Betaverteilung.',
     n: 'Anzahl unabhängiger Versuche bei der Binomialverteilung.',
-    sd: 'Maß für die Streuung der Bearbeitungszeit um den Mittelwert.',
+    sd: 'Maß für die Streuung der Dauer um den Mittelwert.',
     shape: 'Dimensionsloser Parameter für die Form der Verteilung.',
     scale: 'Zeitlicher Skalenparameter der Verteilung.',
     k: 'Anzahl der Phasen. Der Mittelwert beschreibt die gesamte Dauer.',
@@ -1019,6 +1288,7 @@
   CaMundetScenario.$inject = [ 'eventBus' ];
 
   function drawIndicators(store) {
+    UI.drawProbabilityIndicators(store);
     const overlays = store.modeler.get('overlays');
     overlays.remove({ type: 'camundet-resources' });
     if (!store.indicators || !store.ready) return;
@@ -1065,6 +1335,7 @@
       if (path) await store.save(path);
     }) })));
     children.push(h('label', { class: 'cm-toggle', title: 'Ressourcen im Diagramm anzeigen' }, h('input', { id: 'cm-indicators', type: 'checkbox', checked: store.indicators, disabled: !store.ready || store.busy, onChange: event => { store.indicators = event.target.checked; store.markDirty(); } }), ' Ressourcenindikatoren'));
+    children.push(h(UI.Toggle, { id: 'cm-global-probability-indicators', label: 'Prozentindikatoren', checked: store.probabilityIndicators, disabled: !store.ready || store.busy, onChange: checked => { store.probabilityIndicators = checked; store.markDirty(); } }));
     if (!store.modelPath) children.push(h(UI.Note, null, 'Bitte speichern Sie zuerst das BPMN-Modell als Arbeitskopie.'));
     if (store.isDirty()) children.push(h('span', { class: 'cm-hint', role: 'status' }, 'Ungespeichert'));
     if (store.message) children.push(h('div', { role: 'status' }, h(UI.Note, null, store.message)));
@@ -1176,6 +1447,7 @@
   function ProjectValidation({ store }) {
     return store.isDirty() && store.validateProject() ? h(UI.Note, { error: true }, store.validateProject()) : null;
   }
+  UI.TimeFields = TimeFields;
   function SimulationPropertiesProvider(propertiesPanel, camundetScenario) {
     this.store = camundetScenario;
     propertiesPanel.registerProvider(500, this);
@@ -1190,6 +1462,11 @@
       const panel = (id, view) => entry(id, PanelEntry, { view });
       const general = P.is(element, 'Participant') || P.is(element, 'Process') || P.is(element, 'Collaboration');
       const result = [ { id: 'camundet-settings', label: 'Simulationseinstellungen', entries: [ entry('cm-simulation-info', SimulationInfo, { element }), panel('cm-project-validation', ProjectValidation) ] } ];
+      if (general) result[0].entries.push(panel('cm-run-settings', UI.RunSettings));
+      if (A.start(element)) result.push({ id: 'camundet-arrivals', label: 'Simulationsankünfte', entries: [panel('cm-arrivals', UI.Arrivals)] });
+      if (A.timer(element)) result.push({ id: 'camundet-timers', label: 'Simulationszeiten', entries: [panel('cm-timer-settings', UI.TimerSettings)] });
+      const gateway = P.is(element, 'SequenceFlow') ? element.source : element;
+      if (A.gateway(gateway) && A.outgoing(gateway).length > 1) result.push({ id: 'camundet-probabilities', label: 'Verzweigungswahrscheinlichkeiten', entries: [entry('cm-probabilities', PanelEntry, { view: UI.GatewayProbabilities, element: gateway })] });
       if (general || P.is(element, 'Task') || P.is(element, 'Lane')) {
         const resources = general ? [ panel('cm-resource-manager', UI.ResourceManager), panel('cm-default-assignments', DefaultAssignments) ] : [ panel('cm-assignments', UI.Assignments) ];
         result.push({ id: 'camundet-resources', label: 'Simulationsressourcen', entries: resources });

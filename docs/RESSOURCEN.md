@@ -54,7 +54,7 @@ Die native Simulationsdatei bleibt auch ohne Editordatei lesbar. Ohne diese Zusa
 
 ## Bisherige Funktionsprüfung von A04
 
-Die damalige Arbeitskopie liegt unter `work/a04/ressourcen.bpmn`. Die aktuelle visuelle Abnahme von A04.1 verwendet `work/a041/ressourcen.bpmn` und ist noch offen. Die Originaldateien unter `fixtures/` wurden nicht verändert.
+Die damalige Arbeitskopie liegt unter `work/a04/ressourcen.bpmn`. A04 ist einschließlich der kompakten Gestaltung und der Kalenderergänzung abgeschlossen. Die letzte A04-Arbeitskopie liegt unter `work/a042/ressourcen.bpmn`. Die Originaldateien unter `fixtures/` wurden nicht verändert.
 
 1. Zwei Profile mit Name, Typ, Farbe, Kapazität und Stundensatz erstellt und bearbeitet. Einen Wochenkalender ergänzt und zugeordnet.
 2. Beide Ressourcen allgemein zugeordnet, den Einheitenbedarf festgelegt und allgemeine Bearbeitungszeit sowie Fixkosten eingetragen.

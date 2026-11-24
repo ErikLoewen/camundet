@@ -1,6 +1,6 @@
 # Benutzerführung und Wochenplanung
 
-Für die aktuelle kompakte Gestaltung aus A04.2 gilt ergänzend das [Designsystem](DESIGNSYSTEM.md). Die folgenden fachlichen Abläufe bleiben erhalten. Die kurze Zustandsauswahl heißt nun „Übergeordnet“, „Individuell“ und „Keine Ressourcen“. Der Einheitenbedarf steht direkt in der jeweiligen Ressourcenzuordnung mit Plus- und Minus-Schaltflächen. Erklärungen zur gemeinsamen oder alternativen Verwendung sind über das Info-Symbol erreichbar.
+Für die aktuelle kompakte Gestaltung aus A04.2 gilt ergänzend das [Designsystem](DESIGNSYSTEM.md). Die folgenden fachlichen Abläufe bleiben erhalten. Die kurze Zustandsauswahl heißt nun „Übergeordnet“, „Individuell“ und „Keine“. Der Einheitenbedarf steht direkt in der jeweiligen Ressourcenzuordnung mit Plus- und Minus-Schaltflächen. Erklärungen zur gemeinsamen oder alternativen Verwendung sind über das Info-Symbol erreichbar. Ankünfte, Verzweigungen und Timer aus A05 beschreibt [Ankünfte und Verzweigungen](ANKUENFTE.md).
 
 ## Die passende Einstellung finden
 
@@ -62,4 +62,4 @@ Die aktuelle Arbeitskopie liegt unter `work/a041/ressourcen.bpmn`. Sie enthält 
 5. Einzelne Tageszeiten, Pausen und gemeinsame Zeiten mehrerer Wochentage bearbeitet. Zeitleiste und Wochenstunden geprüft. Einen zweiten Kalender direkt am Ressourcenprofil erstellt und zugeordnet.
 6. Gespeichert und erneut geöffnet. Vorhandene Zeiten, Kosten, Vererbungszustände und neue Kalenderdaten wurden wiederhergestellt. Die native Szenariodatei bleibt schema-kompatibel; das BPMN-Modell und Originalreferenzen bleiben unverändert.
 
-Die visuelle Abnahme ist weiterhin offen. A05 wurde nicht begonnen. Ein echter Simulationslauf ist nicht Teil dieser Prüfung.
+A04 ist nach Freigabe der kompakten Gestaltung und der letzten Kalenderergänzung abgeschlossen. Die visuelle A05-Abnahme steht aus. Ein echter Simulationslauf ist nicht Teil dieser Prüfung.

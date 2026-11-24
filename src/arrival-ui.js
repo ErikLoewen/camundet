@@ -1,0 +1,110 @@
+(function() {
+  'use strict';
+  const UI = window.CaMundetUI;
+  const A = window.CaMundetArrivals;
+  const P = window.CaMundetProject;
+  const T = window.CaMundetTiming;
+  const { h, Field, Note, Info, Button, Toggle } = UI;
+  const { useState } = window.vendor.propertiesPanel.preact.hooks;
+  const percent = value => (value * 100).toLocaleString('de-DE', { maximumFractionDigits: 2 }) + ' %';
+  function EventCalendar({ store, element }) {
+    return h(UI.CalendarPicker, { store, id: 'cm-event-calendar', label: 'Arbeitszeitkalender', value: store.elementValue(element.id, 'calendar'),
+      placeholder: 'Immer verfügbar (24/7)', disabled: !store.ready || store.busy, onChange: value => store.setElement(element.id, 'calendar', value || undefined) });
+  }
+  function Arrivals(props) {
+    const { store, element } = props;
+    const dist = store.distribution(element.id);
+    const mean = A.expectedInterval(dist);
+    const rate = mean > 0 ? 3600 / mean : undefined;
+    const count = store.elementValue(element.id, 'triggerCount');
+    return h('div', null, h(UI.TimeFields, props),
+      Number.isFinite(rate) && rate > 0 && h('div', { class: 'cm-arrival-rate' }, 'Ca. ' + rate.toLocaleString('de-DE', { maximumSignificantDigits: 5 }) + ' Ankünfte pro Stunde ', h(Info, { text: 'Aus dem mittleren Ankunftsintervall berechnet. Kalender, Instanzgrenzen und Simulationsdauer können die tatsächliche Anzahl verringern. Die erste Ankunft liegt am Simulationsbeginn.' })),
+      (mean === 0 || (!dist && count !== undefined)) && h(Note, null, 'Die Ankünfte erfolgen gleichzeitig.'),
+      !dist && count === undefined && h(Note, null, 'Keine Ankünfte konfiguriert.'),
+      h(Field, { id: 'cm-trigger-count', label: 'Maximale Prozessinstanzen', type: 'number', min: 1, step: 1, value: count, placeholder: 'Ohne Begrenzung', disabled: !store.ready || store.busy, onChange: value => store.setElement(element.id, 'triggerCount', value) }),
+      h(EventCalendar, props));
+  }
+  function TimerSettings(props) {
+    const boundary = P.is(props.element, 'BoundaryEvent');
+    return h('div', null,
+      h('div', { class: 'cm-section-heading' }, h('span', { class: 'cm-label' }, boundary ? 'Frist bis zur Auslösung' : 'Simulierte Wartezeit'),
+        h(Info, { text: boundary ? 'Die Frist gilt nur für die Simulation. Ob der Timer unterbricht, bestimmt das unveränderte BPMN-Modell. Ohne Zeitvorgabe löst ein angehefteter Timer nicht aus.' : 'Diese Zeit gilt nur für die Simulation. Die Timerdefinition im BPMN-Modell bleibt unverändert.' })),
+      h(UI.TimeFields, props), h(EventCalendar, props));
+  }
+  function RunSettings({ store }) {
+    const [unit, setUnit] = useState('h');
+    const factor = T.units[unit];
+    const duration = store.runValue('duration');
+    const starts = Array.from(store.nodes.values()).filter(A.start);
+    const start = store.runValue('start');
+    return h(UI.Section, { title: 'Simulationszeitraum' },
+      h(Field, { id: 'cm-run-start', label: 'Beginn mit Zeitzonenoffset', value: start, placeholder: '2026-11-24T08:00:00+01:00', disabled: !store.ready || store.busy, invalid: start !== undefined && !A.validStart(start), onChange: value => store.setRun('start', value || undefined) }),
+      start !== undefined && !A.validStart(start) && h(Note, { error: true }, 'Bitte geben Sie ein gültiges Datum mit Uhrzeit und Zeitzonenoffset ein.'),
+      h('div', { class: 'cm-time-pair' },
+        h(Field, { id: 'cm-run-duration', label: 'Simulationsdauer', type: 'number', min: 0, value: duration === undefined ? undefined : duration / factor, placeholder: 'Bis alle Fälle enden', disabled: !store.ready || store.busy, invalid: duration !== undefined && duration <= 0, onChange: value => store.setRun('duration', value === undefined ? undefined : value * factor) }),
+        h(Field, { id: 'cm-run-unit', label: 'Zeiteinheit', value: unit, options: [{ value: 's', label: 'Sekunden' }, { value: 'min', label: 'Minuten' }, { value: 'h', label: 'Stunden' }], onChange: setUnit })),
+      duration !== undefined && duration <= 0 && h(Note, { error: true }, 'Die Simulationsdauer muss größer als 0 sein.'),
+      starts.map(element => h(Field, { key: element.id, id: 'cm-run-count-' + element.id, label: starts.length === 1 ? 'Maximale Prozessinstanzen' : 'Instanzen: ' + (element.businessObject.name || element.id), type: 'number', min: 1, step: 1,
+        value: store.elementValue(element.id, 'triggerCount'), placeholder: 'Ohne Begrenzung', disabled: !store.ready || store.busy, onChange: value => store.setElement(element.id, 'triggerCount', value) })),
+      h(Info, { text: 'Die Instanzgrenze gilt je Startereignis. Eine begrenzte Dauer beendet die Simulation auch mit noch laufenden Fällen. Ohne Dauer endet sie, sobald alle erzeugten Fälle abgearbeitet sind.' }));
+  }
+  function GatewayProbabilities({ store, element }) {
+    const [automatic, setAutomatic] = useState(true);
+    const state = A.probabilities(store, element);
+    const disabled = !store.ready || store.busy;
+    const write = values => store.setProbabilities(element, values);
+    const setValue = (index, value) => {
+      const probability = value === undefined ? NaN : value / 100;
+      if (!state.inclusive && automatic && Number.isFinite(probability) && probability >= 0 && probability <= 1) write(A.distribute(state.values, index, probability));
+      else store.setElement(state.flows[index].id, 'probability', value === undefined ? undefined : probability);
+    };
+    return h('div', null,
+      h('div', { class: 'cm-section-heading' },
+        h('span', { class: 'cm-label' }, state.inclusive ? 'Unabhängige Pfade' : 'Summe: ' + percent(state.total)),
+        h(Info, { text: state.inclusive ? 'Lila prüft jeden Pfad unabhängig. Die Summe muss nicht 100 Prozent ergeben. Ohne Vorgabe gilt ein Pfad als sicher. Falls kein Pfad gewählt wird, gilt der BPMN-Standardpfad, sonst der wahrscheinlichste Pfad.' : 'Ein exklusives Gateway wählt genau einen Pfad. Nicht festgelegte Pfade teilen sich den verbleibenden Anteil. Namen stammen vom Sequenzfluss oder seinem Ziel.' })),
+      state.conditional && h(Note, null, 'Bedingte Wahrscheinlichkeiten bleiben erhalten. Angezeigt und bearbeitet werden die Grundwahrscheinlichkeiten.'),
+      !state.inclusive && h('div', { class: 'cm-probability-bar', role: 'img', 'aria-label': state.flows.map((flow, index) => A.flowName(flow) + ': ' + percent(state.values[index])).join(', ') }, state.flows.map((flow, index) => h('span', { key: flow.id, title: A.flowName(flow) + ': ' + percent(state.values[index]), style: { flexGrow: Math.max(0, state.values[index]) || 0, background: P.colors[index % P.colors.length] } }))),
+      state.flows.map((flow, index) => h('div', { class: 'cm-probability-row', key: flow.id, style: { '--cm-flow-color': P.colors[index % P.colors.length] } },
+        h(Field, { id: 'cm-probability-' + flow.id, label: A.flowName(flow), type: 'number', min: 0, max: 100, step: 'any', value: Number.isFinite(state.values[index]) ? Number((state.values[index] * 100).toPrecision(15)) : undefined, suffix: '%', disabled, invalid: !Number.isFinite(state.values[index]) || state.values[index] < 0 || state.values[index] > 1, onChange: value => setValue(index, value) }),
+        h('input', { type: 'range', min: 0, max: 100, step: 0.1, value: Number.isFinite(state.values[index]) ? state.values[index] * 100 : 0, disabled, 'aria-label': A.flowName(flow) + ' in Prozent', onInput: event => setValue(index, Number(event.target.value)) }))),
+      state.error && h(Note, { error: true }, state.error),
+      !state.inclusive && h('div', null,
+        h(Toggle, { id: 'cm-probability-auto', label: 'Rest automatisch verteilen', checked: automatic, disabled, onChange: setAutomatic }),
+        h('div', { class: 'cm-actions' }, h(Button, { text: 'Gleichmäßig', disabled, onClick: () => write(state.flows.map(() => 1 / state.flows.length)) }),
+          state.error && h(Button, { text: 'Auf 100 % verteilen', disabled, onClick: () => write(A.distribute(state.values)) }))));
+  }
+  function drawProbabilityIndicators(store) {
+    const overlays = store.modeler.get('overlays');
+    overlays.remove({ type: 'camundet-probabilities' });
+    if (!store.ready || !store.probabilityIndicators) return;
+    for (const element of store.nodes.values()) {
+      if (!A.gateway(element) || A.outgoing(element).length < 2) continue;
+      const state = A.probabilities(store, element);
+      if (state.error) continue;
+      state.flows.forEach((flow, index) => {
+        const points = flow.waypoints;
+        if (!points || points.length < 2) return;
+        const segments = points.slice(1).map((to, i) => ({ from: points[i], to, length: Math.hypot(to.x - points[i].x, to.y - points[i].y) }));
+        const segment = segments.reduce((a, b) => a.length >= b.length ? a : b);
+        const x = segment.from.x + (segment.to.x - segment.from.x) * 0.35;
+        const y = segment.from.y + (segment.to.y - segment.from.y) * 0.35;
+        const html = document.createElement('button');
+        html.type = 'button'; html.className = 'cm-overlay cm-probability-overlay';
+        const panel = document.querySelector('.bio-properties-panel');
+        if (panel) {
+          const style = getComputedStyle(panel);
+          for (const [key, token] of [['surface', 'surface'], ['subtle', 'surface-subtle'], ['text', 'text'], ['muted', 'text-subtle'], ['border', 'border-subtle']]) {
+            const value = style.getPropertyValue('--bio-' + token).trim();
+            if (value) html.style.setProperty('--cm-' + key, value);
+          }
+        }
+        html.textContent = percent(state.values[index]) + (state.conditional ? '*' : '');
+        html.title = A.flowName(flow) + (state.conditional ? ': Grundwahrscheinlichkeit, kann durch Bedingungen abweichen.' : ': Wahrscheinlichkeit bearbeiten.');
+        html.setAttribute('aria-label', A.flowName(flow) + ': ' + html.textContent + '. Wahrscheinlichkeit bearbeiten.');
+        html.onclick = event => { event.stopPropagation(); store.ensureProperties?.(); store.modeler.get('selection').select(element); requestAnimationFrame(() => { const group = document.querySelector('[data-group-id="group-camundet-probabilities"]'); if (group && !group.querySelector('.bio-properties-panel-group-entries').offsetHeight) group.querySelector('button').click(); group?.scrollIntoView({ block: 'nearest' }); }); };
+        overlays.add(flow, 'camundet-probabilities', { position: { left: x - Math.min(...points.map(point => point.x)) + 4, top: y - Math.min(...points.map(point => point.y)) - 24 }, html });
+      });
+    }
+  }
+  Object.assign(UI, { Arrivals, TimerSettings, RunSettings, GatewayProbabilities, drawProbabilityIndicators });
+})();

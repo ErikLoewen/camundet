@@ -1,6 +1,7 @@
 (function(root) {
   'use strict';
   const T = typeof module === 'undefined' ? root.CaMundetTiming : require('./timing.js');
+  const A = typeof module === 'undefined' ? root.CaMundetArrivals : require('./arrivals.js');
   const copy = value => value === undefined ? undefined : T.clone(value);
   const fields = [ 'processingTime', 'resources', 'fixedCost' ];
   const safeId = id => typeof id === 'string' && id && ![ '__proto__', 'constructor', 'prototype' ].includes(id);
@@ -33,6 +34,9 @@
       this.expandedResourceId = '';
       this.reconciled = new Set();
       this.activeProcessId = '';
+      this.elementChanges = new Map();
+      this.runChanges = new Map();
+      this.probabilityIndicators = true;
     }
     attach(modeler) {
       this.modeler = modeler;
@@ -51,7 +55,7 @@
     topology() {
       if (!this.modeler) return;
       this.nodes = new Map(this.modeler.get('elementRegistry').getAll()
-        .filter(e => !e.labelTarget && (is(e, 'Task') || is(e, 'Lane') || is(e, 'Process') || is(e, 'Participant')))
+        .filter(e => !e.labelTarget && (is(e, 'Task') || is(e, 'Lane') || is(e, 'Process') || is(e, 'Participant') || is(e, 'Event') || is(e, 'Gateway') || is(e, 'SequenceFlow')))
         .map(e => [ e.id, e ]));
       const processes = [];
       for (const e of this.nodes.values()) {
@@ -82,7 +86,7 @@
     }
     scopeId(element) {
       if (is(element, 'Participant')) return element.businessObject.processRef?.id || '';
-      if (is(element, 'Task') || is(element, 'Lane') || is(element, 'Process')) return element.id;
+      if (is(element, 'Task') || is(element, 'Lane') || is(element, 'Process') || is(element, 'Event') || is(element, 'Gateway') || is(element, 'SequenceFlow')) return element.id;
       return this.activeProcessId;
     }
     label(id) {
@@ -115,8 +119,30 @@
     }
     markDirty() { this.dirty = true; this.message = ''; this.changed(); }
     isDirty() { return this.dirty || this.drafts.size > 0 || Boolean(this.calendarDraftPending); }
-    distribution(id) { return this.resolved(id, 'processingTime').value; }
-    edit(id, dist) { this.setBinding(id, 'processingTime', 'own', dist); }
+    distribution(id) {
+      const element = this.nodes.get(id);
+      return A.start(element) ? this.elementValue(id, 'interTriggerTimer') : A.timer(element) ? this.elementValue(id, 'processingTime') : this.resolved(id, 'processingTime').value;
+    }
+    edit(id, dist) {
+      const element = this.nodes.get(id);
+      if (A.start(element) || A.timer(element)) this.setElement(id, A.start(element) ? 'interTriggerTimer' : 'processingTime', dist);
+      else this.setBinding(id, 'processingTime', 'own', dist);
+    }
+    elementValue(id, field) { return this.elementChanges.get(id)?.has(field) ? this.elementChanges.get(id).get(field) : this.effective?.elements?.[id]?.[field]; }
+    setElement(id, field, value) {
+      if (!this.ready || this.busy || !safeId(id)) return;
+      if (!this.elementChanges.has(id)) this.elementChanges.set(id, new Map());
+      this.elementChanges.get(id).set(field, copy(value)); this.markDirty();
+    }
+    runValue(field) { return this.runChanges.has(field) ? this.runChanges.get(field) : this.effective?.run?.[field]; }
+    setRun(field, value) {
+      if (!this.ready || this.busy) return;
+      this.runChanges.set(field, copy(value)); this.markDirty();
+    }
+    setProbabilities(element, values) {
+      if (!this.ready || this.busy) return;
+      A.outgoing(element).forEach((flow, index) => this.setElement(flow.id, 'probability', values[index]));
+    }
     nativeValues(id) {
       const entry = this.effective?.elements?.[id] || {};
       return {
@@ -165,6 +191,8 @@
       this.calendarNames = copy(meta?.calendarNames || {});
       this.materialized = copy(meta?.materialized || {});
       this.indicators = meta?.indicators !== false;
+      this.probabilityIndicators = meta?.probabilityIndicators !== false;
+      this.elementChanges.clear(); this.runChanges.clear();
       this.resources = copy(this.effective.resources || {});
       this.calendars = copy(this.effective.calendars || {});
       this.resourceChanges.clear(); this.resourceFields.clear(); this.calendarChanges.clear(); this.reconciled.clear();
@@ -230,6 +258,8 @@
       }));
     }
     validateProject() {
+      const simulationError = this.validateSimulation();
+      if (simulationError) return simulationError;
       if (this.calendarDraftPending) return 'Bitte übernehmen oder verwerfen Sie zuerst die Zeiten für die ausgewählten Wochentage.';
       if (this.ambiguous?.length) return 'Eine Aufgabe gehört zu mehreren gleichrangigen Swimlanes. Bitte ordnen Sie sie eindeutig zu: ' + this.ambiguous.join(', ');
       for (const [ scope, bindings ] of Object.entries(this.scopes)) {
@@ -277,6 +307,27 @@
       }
       return '';
     }
+    validateSimulation() {
+      for (const [id, changes] of this.elementChanges) {
+        for (const field of ['interTriggerTimer', 'processingTime']) if (changes.has(field) && T.validate(changes.get(field))) return this.label(id) + ': ' + T.validate(changes.get(field));
+        const count = this.elementValue(id, 'triggerCount');
+        if (changes.has('triggerCount') && count !== undefined && (!Number.isSafeInteger(count) || count < 1)) return 'Die maximale Instanzanzahl muss eine ganze Zahl ab 1 sein.';
+        const calendar = this.elementValue(id, 'calendar');
+        if (changes.has('calendar') && calendar && !this.calendars[calendar]) return 'Der zugeordnete Arbeitszeitkalender fehlt.';
+      }
+      for (const element of this.nodes.values()) if (A.gateway(element) && A.outgoing(element).some(flow => this.elementChanges.get(flow.id)?.has('probability'))) {
+        const state = A.probabilities(this, element);
+        if (state.error) return (element.businessObject.name || element.id) + ': ' + state.error;
+      }
+      const arrivalsChanged = Array.from(this.elementChanges).some(([id, changes]) => A.start(this.nodes.get(id)) && (changes.has('triggerCount') || changes.has('interTriggerTimer')));
+      if (this.runChanges.size || arrivalsChanged) {
+        if (!A.validStart(this.runValue('start'))) return 'Bitte geben Sie den Simulationsbeginn als Datum und Uhrzeit mit Zeitzonenoffset ein.';
+        const duration = this.runValue('duration');
+        if (duration !== undefined && (!Number.isFinite(duration) || duration <= 0)) return 'Die Simulationsdauer muss größer als 0 sein.';
+        if (duration === undefined && !Array.from(this.nodes.values()).some(element => A.start(element) && this.elementValue(element.id, 'triggerCount') >= 1)) return 'Begrenzen Sie die Simulation durch eine Dauer oder eine maximale Instanzanzahl am Startereignis.';
+      }
+      return '';
+    }
     prepareSave(data) {
       const error = this.validateProject();
       if (error) throw new Error(error);
@@ -287,6 +338,15 @@
           if (T.object(value)) for (const field of Object.keys(base?.[key] || {})) if (!T.own(value, field)) target[key][field] = null;
         }
       };
+      if (this.runChanges.size) {
+        data.run = T.object(data.run) ? data.run : {};
+        for (const [field, value] of this.runChanges) put(data.run, field, value, this.inherited?.run);
+      }
+      for (const [id, changes] of this.elementChanges) {
+        data.elements = data.elements || {};
+        data.elements[id] = T.object(data.elements[id]) ? data.elements[id] : {};
+        for (const [field, value] of changes) put(data.elements[id], field, value, this.inherited?.elements?.[id]);
+      }
       for (const [ collection, changed ] of [ [ 'resources', this.resourceChanges ], [ 'calendars', this.calendarChanges ] ]) for (const id of changed) {
         data[collection] = data[collection] || {};
         data[collection][id] = T.object(data[collection][id]) ? data[collection][id] : {};
@@ -316,7 +376,7 @@
     async writeScenario(path, contents) {
       const settingsPath = metaPath(path);
       const settings = JSON.stringify({ version: 1, scenario: T.basename(path), scopes: this.scopes,
-        appearance: this.appearance, calendarNames: this.calendarNames || {}, indicators: this.indicators, materialized: this.nextMaterialized }, null, 2) + '\n';
+        appearance: this.appearance, calendarNames: this.calendarNames || {}, indicators: this.indicators, probabilityIndicators: this.probabilityIndicators, materialized: this.nextMaterialized }, null, 2) + '\n';
       if (!this.snapshots.has(settingsPath)) {
         try { await this.io.readFile(settingsPath); throw new Error('Zu diesem Ziel existieren bereits CaMundet-Einstellungen. Laden Sie das Szenario zuerst.'); }
         catch (error) { if (!String(error.code || error.message || error).includes('ENOENT')) throw error; }
@@ -333,6 +393,7 @@
     afterSave() {
       this.materialized = copy(this.nextMaterialized);
       this.savedMetadata = true; this.dirty = false;
+      this.elementChanges.clear(); this.runChanges.clear();
       this.resourceChanges.clear(); this.resourceFields.clear(); this.calendarChanges.clear();
       this.resources = copy(this.effective.resources || {});
       this.calendars = copy(this.effective.calendars || {});

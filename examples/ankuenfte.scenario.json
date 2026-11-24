@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "name": "Ankünfte und Verzweigungen",
+  "model": "ankuenfte.bpmn",
+  "run": {
+    "start": "2026-11-24T08:00:00+01:00",
+    "duration": 28800,
+    "seed": 1
+  },
+  "elements": {
+    "StartEvent_Anfrage": {
+      "interTriggerTimer": { "type": "exponential", "mean": 300 },
+      "triggerCount": 100
+    },
+    "Flow_Automatisch": { "probability": 0.6 },
+    "Flow_Manuell": { "probability": 0.3 },
+    "Flow_Rueckfrage": { "probability": 0.1 },
+    "Timer_Rueckmeldung": { "processingTime": { "type": "constant", "value": 1800 } }
+  }
+}

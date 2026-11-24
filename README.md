@@ -1,20 +1,22 @@
 # CaMundet
 
-CaMundet ist ein eigenständiges Plugin für den Camunda Desktop Modeler zur quantitativen Simulation, Analyse und Optimierung von Geschäftsprozessen. Derzeit lassen sich Bearbeitungszeiten, Ressourcen und Kosten konfigurieren. Die Simulationsausführung ist noch nicht integriert.
+CaMundet ist ein eigenständiges Plugin für den Camunda Desktop Modeler zur quantitativen Simulation, Analyse und Optimierung von Geschäftsprozessen. Derzeit lassen sich Bearbeitungszeiten, Ressourcen, Kosten, Ankünfte, Verzweigungswahrscheinlichkeiten und simulierte Timer konfigurieren. Die Simulationsausführung ist noch nicht integriert.
 
 ## Entwicklungsstand
 
-Stand: 24. November 2026. A01 bis A03 sind abgeschlossen. A04 ist funktional implementiert, aber noch nicht visuell abgenommen. A04.2 verdichtet die in A04.1 eingeführten Gruppen zu einem kompakten Properties Panel. Die visuelle Abnahme steht aus. A05 wurde nicht begonnen. Geprüfte Anwendung: **Camunda Desktop Modeler 5.51.0 unter Linux**.
+Stand: 24. November 2026. A01 bis A04 sind abgeschlossen. Die kompakte Gestaltung bleibt nach der Kalenderergänzung erhalten. A05 ist implementiert und praktisch geprüft; seine visuelle Abnahme steht aus. A06 wurde nicht begonnen. Geprüfte Anwendung: **Camunda Desktop Modeler 5.51.0 unter Linux**.
 
 Die Oberfläche ist in unabhängig aufklappbare Gruppen gegliedert:
 
 | Gruppe | Allgemeine Ebene | Swimlane und Aufgabe |
 | --- | --- | --- |
-| Simulationseinstellungen | Szenario laden, speichern und Diagrammindikatoren schalten | Gleiche Szenarioaktionen |
+| Simulationseinstellungen | Szenarioaktionen, Diagrammindikatoren, Beginn, Dauer und Instanzgrenzen | Szenarioaktionen und Diagrammindikatoren |
 | Simulationsressourcen | Ressourcen verwalten und Standardzuordnung festlegen | Benötigte Ressourcen zuordnen oder übernehmen |
 | Arbeitszeitkalender | Kalender verwalten und Wochenpläne bearbeiten | Direkt aus einem Ressourcenprofil erreichbar |
 | Simulationszeiten | Allgemeine Bearbeitungszeit festlegen | Zeit übernehmen oder individuell festlegen |
 | Simulationskosten | Allgemeine Fixkosten festlegen | Kosten übernehmen oder individuell festlegen |
+
+Startereignisse erhalten die eigenständige Gruppe **Simulationsankünfte** mit Ankunftsintervallen, berechenbarer Stundenrate und maximaler Instanzanzahl. Exklusive und inklusive Verzweigungen zeigen alle ausgehenden Flüsse unter **Verzweigungswahrscheinlichkeiten**. Zahlenfelder, Regler und ein Verteilungsbalken unterstützen die Bearbeitung. XOR-Anteile ergeben 100 Prozent; OR-Pfade gelten unabhängig. **Prozentindikatoren** schaltet temporäre Werte an den Sequenzflüssen. Unterstützte Timer verwenden die Gruppe **Simulationszeiten** mit den bestehenden Zeitfeldern. BPMN-Timerdefinitionen und Ausführungslogik bleiben unverändert. Einzelheiten stehen in [Ankünfte und Verzweigungen](docs/ANKUENFTE.md).
 
 CaMundet bietet:
 
@@ -43,7 +45,7 @@ Ein Stift neben jeder Kalenderauswahl öffnet den gewählten Kalender direkt in 
 
 Beide Dateien sollten gemeinsam gesichert werden. Bestehende Lila-Szenariovererbung über `extends` bleibt erhalten. Nicht betroffene und unbekannte Szenariofelder werden inhaltlich bewahrt. Externe Änderungen, etwa durch einen MCP-Client, werden beim erneuten Laden oder beim Aktivieren des Fensters berücksichtigt. Bei gleichzeitig ungespeicherten Änderungen verhindert der Dateiabgleich ein ungeprüftes Überschreiben. Eine automatische Zusammenführung konkurrierender Änderungen ist nicht implementiert.
 
-Mehr zur Bedienung steht in [Benutzerführung und Wochenplanung](docs/BEDIENUNG.md), [Ressourcen und Vererbung](docs/RESSOURCEN.md) und [Bearbeitungszeiten](docs/BEARBEITUNGSZEITEN.md).
+Mehr zur Bedienung steht in [Benutzerführung und Wochenplanung](docs/BEDIENUNG.md), [Ressourcen und Vererbung](docs/RESSOURCEN.md), [Bearbeitungszeiten](docs/BEARBEITUNGSZEITEN.md) und [Ankünfte und Verzweigungen](docs/ANKUENFTE.md).
 
 ## Lokale Installation
 
@@ -57,13 +59,13 @@ ln -s /mnt/hdd/projects/camundet/plugin \
 
 Ein bestehendes Verzeichnis darf nicht überschrieben werden. Die lokale Verknüpfung wurde bei der Umbenennung aktualisiert. Camunda muss nach Plugin-Änderungen neu geladen werden.
 
-Nach Änderungen unter `src/` erzeugt `npm run build` die Datei `plugin/client.js` neu. Dafür genügt Node.js ab Version 18. Zusätzliche Laufzeit- oder Build-Abhängigkeiten sind derzeit nicht erforderlich. `npm test` führt zwei gezielte Prüfungen zu Speicherung, Vererbung und externen Änderungen aus.
+Nach Änderungen unter `src/` erzeugt `npm run build` die Datei `plugin/client.js` neu. Dafür genügt Node.js ab Version 18. Zusätzliche Laufzeit- oder Build-Abhängigkeiten sind derzeit nicht erforderlich. `npm test` führt drei gezielte Prüfungen zu Speicherung, Vererbung, externen Änderungen und A05-Parametern aus.
 
 ## Beispiel und praktische Abnahme
 
 `examples/ressourcen.bpmn` enthält einen Beispielprozess mit zwei Swimlanes. Das zugehörige Szenario enthält zunächst keine quantitativen Vorgaben und keine Laufkonfiguration. Es dient der Konfiguration, nicht als bereits ausführbares Simulationsprojekt.
 
-Die Arbeitskopie für die aktuelle visuelle Abnahme liegt unter `work/a042/ressourcen.bpmn`. Sie enthält mehrere Ressourcen und unterschiedliche Kalender einschließlich Arbeitsintervallen mit Pausen. Die dort ausdrücklich eingegebenen Zahlen sind reine Bedienbeispiele, keine erhobenen Prozessdaten und keine Simulationsergebnisse. `work/` wird nicht in Git aufgenommen.
+`examples/ankuenfte.bpmn` und das zugehörige native Szenario ergänzen ein konfiguriertes Startereignis, ein exklusives Gateway mit drei Wegen und einen Zwischentimer. Die Arbeitskopie für die aktuelle visuelle Abnahme liegt unter `work/a05/ankuenfte.bpmn`. Sie enthält zusätzlich die bisherigen Ressourcen und Kalender mit Pausen. Die ausdrücklich eingegebenen Zahlen sind reine Bedienbeispiele, keine erhobenen Prozessdaten und keine Simulationsergebnisse. `work/` wird nicht in Git aufgenommen.
 
 A04.2 verwendet gemeinsame Abstands-, Typografie- und Steuerelementvariablen. Ressourcenzuordnungen bündeln Profilzugriff, Kapazität und Mengenfeld mit Plus/Minus in einer kompakten Zeile. Geerbte Zeiten werden ohne Genauigkeitsverlust in passenden Einheiten angezeigt. Erläuterungen stehen bei Bedarf in Info-Tooltips; Validierungsfehler bleiben sichtbar. Details stehen im [Designsystem](docs/DESIGNSYSTEM.md).
 
