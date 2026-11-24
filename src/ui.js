@@ -3,7 +3,7 @@
   const T = window.CaMundetTiming;
   const P = window.CaMundetProject;
   const h = window.vendor.propertiesPanel.preact.root.createElement;
-  const { useState } = window.vendor.propertiesPanel.preact.hooks;
+  const { useState, useEffect, useRef } = window.vendor.propertiesPanel.preact.hooks;
   const paths = {
     user: [ 'M20 21v-2a7 7 0 0 0-14 0v2', 'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0' ],
     users: [ 'M16 21v-2a5 5 0 0 0-10 0v2', 'M14 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0', 'M20 21v-2a5 5 0 0 0-3-4.6', 'M17 3.2a4 4 0 0 1 0 7.6' ],
@@ -15,7 +15,8 @@
     close: [ 'M6 6l12 12M18 6 6 18' ],
     settings: [ 'M4 7h16M4 17h16M8 4v6M16 14v6' ],
     reset: [ 'M4 10a8 8 0 1 1 2 8M4 4v6h6' ],
-    copy: [ 'M9 9h12v12H9z', 'M5 15H3V3h12v2' ]
+    copy: [ 'M9 9h12v12H9z', 'M5 15H3V3h12v2' ],
+    pencil: [ 'M4 16 16 4l4 4L8 20H4z', 'M13 7l4 4' ]
   };
   function Icon({ name = 'user', size = 16 }) {
     return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
@@ -33,12 +34,40 @@
   }
   const Note = ({ children, error = false }) => h('p', { class: error ? 'cm-note cm-error' : 'cm-note', role: error ? 'alert' : undefined }, children);
   function Section({ title, children, action }) { return h('section', { class: 'cm-section' }, h('div', { class: 'cm-section-heading' }, h('h3', null, title), action), children); }
+  function Toggle({ id, label, checked, onChange, disabled }) {
+    return h('label', { class: 'cm-toggle' }, h('input', { id, type: 'checkbox', checked, disabled, onChange: event => onChange(event.target.checked) }), h('span', null, label));
+  }
+  function Modal({ title, id, onClose, children, store }) {
+    const ref = useRef();
+    useEffect(() => {
+      const previous = document.activeElement;
+      const focusable = () => Array.from(ref.current?.querySelectorAll('button,input,select,textarea,[tabindex="0"]') || []).filter(e => !e.disabled && e.offsetParent !== null);
+      focusable().find(e => e.tagName === 'INPUT')?.focus();
+      const keydown = event => {
+        if (Array.from(document.querySelectorAll('.cm-modal')).at(-1) !== ref.current) return;
+        if (event.key === 'Escape') { event.preventDefault(); event.stopImmediatePropagation(); onClose(); }
+        if (event.key === 'Tab') {
+          const list = focusable(); const first = list[0], last = list.at(-1);
+          if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+          else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+        }
+      };
+      document.addEventListener('keydown', keydown, true);
+      return () => { document.removeEventListener('keydown', keydown, true); if (previous?.isConnected) previous.focus(); };
+    }, []);
+    return h('div', { class: 'cm-backdrop' }, h('section', { id, ref, class: 'cm-modal cm-panel', role: 'dialog', 'aria-modal': true, 'aria-labelledby': id + '-title' },
+      h('header', { class: 'cm-modal-header' }, h('h2', { id: id + '-title' }, title), h(Button, { icon: 'close', title: 'Dialog schließen', onClick: onClose, disabled: store?.busy })),
+      h('div', { class: 'cm-modal-body' }, children),
+      h('footer', { class: 'cm-modal-footer' }, store?.message && h('div', { role: 'status' }, h(Note, null, store.message)),
+        h('div', { class: 'cm-actions' }, h(Button, { text: 'Schließen', onClick: onClose, disabled: store?.busy }), store && h(Button, { text: 'Speichern', icon: 'save', primary: true, disabled: !store.ready || store.busy, onClick: () => store.save() })))));
+  }
+  const unitName = (kind, quantity) => kind === 'machine' ? quantity === 1 ? 'Maschine' : 'Maschinen' : kind === 'system' ? quantity === 1 ? 'System' : 'Systeme' : 'Mitarbeiter';
   function Chip({ store, id, suffix }) {
     const resource = store.resources[id];
     const visual = store.visual(id);
     const color = /^#[0-9a-f]{6}$/i.test(visual.color) ? visual.color : P.colors[0];
     return h('button', { type: 'button', class: 'cm-chip', style: { '--cm-resource': color }, 'data-resource': id,
-      title: (resource?.name || id) + '. Ressourcenprofil öffnen.', onClick: event => { event.stopPropagation(); store.openProfile(id); } },
+      title: (resource?.name || id) + '. Ressource bearbeiten.', onClick: event => { event.stopPropagation(); store.openProfile(id); } },
       h('span', { class: 'cm-resource-icon' }, h(Icon, { name: visual.icon || P.kinds[visual.kind]?.[1] })),
       h('span', { class: 'cm-chip-name' }, resource?.name || 'Unbenannte Ressource'), suffix && h('span', { class: 'cm-chip-count' }, suffix));
   }
@@ -47,8 +76,6 @@
     const visual = store.visual(id);
     const changed = (key, value) => store.setResource(id, key, value);
     const field = (key, label, props = {}) => h(Field, { id: 'cm-' + prefix + '-' + key, label, value: resource[key], disabled: store.busy, onChange: value => changed(key, value), ...props });
-    const calendarOptions = [ { value: '', label: 'Standardverfügbarkeit' }, ...Object.keys(store.calendars).map(key => ({ value: key, label: store.calendarNames?.[key] || key })) ];
-    if (resource.calendar && !store.calendars[resource.calendar]) calendarOptions.push({ value: resource.calendar, label: 'Nicht verfügbar: ' + resource.calendar });
     const tasks = store.assigned(id);
     const error = store.resourceChanges.has(id) && (!resource.name?.trim() || (!Array.isArray(resource.capacity) && (!Number.isSafeInteger(resource.capacity) || resource.capacity < 1)));
     return h('div', { class: 'cm-profile-fields' },
@@ -57,37 +84,34 @@
       h('div', { class: 'cm-grid' },
         h(Field, { id: 'cm-' + prefix + '-color', label: 'Farbe', type: 'color', value: visual.color, disabled: store.busy, onChange: value => store.setVisual(id, 'color', value) }),
         h(Field, { id: 'cm-' + prefix + '-icon', label: 'Symbol', value: visual.icon || P.kinds[visual.kind]?.[1], disabled: store.busy, options: Object.entries(P.kinds).map(([, spec ]) => ({ value: spec[1], label: spec[0] })), onChange: value => store.setVisual(id, 'icon', value) })),
-      !Array.isArray(resource.capacity) && field('capacity', 'Verfügbare Kapazität', { type: 'number', min: 1, step: 1, help: 'Gleichzeitig verfügbare Einheiten.', invalid: error }),
+      !Array.isArray(resource.capacity) && field('capacity', 'Verfügbare ' + unitName(visual.kind), { type: 'number', min: 1, step: 1, invalid: error }),
       Array.isArray(resource.capacity) && h(Section, { title: 'Kapazität je Schicht' }, resource.capacity.map((slice, index) => h('div', { class: 'cm-card', key: index },
-        h(Field, { id: 'cm-' + prefix + '-slice-' + index + '-calendar', label: 'Arbeitszeitkalender', value: slice.calendar, disabled: store.busy, options: [ { value: '', label: 'Kalender auswählen' }, ...calendarOptions.slice(1) ], onChange: value => { const next = T.clone(resource.capacity); next[index].calendar = value; changed('capacity', next); } }),
+        h(window.CaMundetUI.CalendarPicker, { store, id: 'cm-' + prefix + '-slice-' + index + '-calendar', label: 'Arbeitszeitkalender', value: slice.calendar, disabled: store.busy, placeholder: 'Kalender auswählen', onChange: value => { const next = T.clone(resource.capacity); next[index].calendar = value; changed('capacity', next); } }),
         h(Field, { id: 'cm-' + prefix + '-slice-' + index + '-capacity', label: 'Kapazität', type: 'number', step: 1, value: slice.capacity, disabled: store.busy, onChange: value => { const next = T.clone(resource.capacity); if (value === undefined) delete next[index].capacity; else next[index].capacity = value; changed('capacity', next); } })))),
-      field('costPerHour', 'Kosten pro Stunde', { type: 'number', min: 0, help: 'Währung: ' + (store.effective?.run?.currency || 'im Szenario nicht festgelegt') }),
-      field('fixedCost', 'Fixkosten je Einsatz', { type: 'number', min: 0 }),
-      !Array.isArray(resource.capacity) && field('calendar', 'Arbeitszeitkalender', { value: resource.calendar || '', options: calendarOptions, help: 'Ohne Auswahl gilt der Kalender default, falls vorhanden, sonst durchgehende Verfügbarkeit.' }),
+      field('costPerHour', 'Kosten pro Stunde', { type: 'number', min: 0, help: store.effective?.run?.currency }),
+      field('fixedCost', 'Fixkosten pro Einsatz', { type: 'number', min: 0 }),
+      !Array.isArray(resource.capacity) && h(window.CaMundetUI.CalendarPicker, { store, id: 'cm-' + prefix + '-calendar', value: resource.calendar, disabled: store.busy, onChange: value => changed('calendar', value) }),
       error && h(Note, { error: true }, 'Bitte geben Sie einen Namen und eine ganze Kapazität ab 1 ein.'),
       h('div', { class: 'cm-label' }, 'Zugeordnete Aufgaben (' + tasks.length + ')'),
-      tasks.length ? h('ul', { class: 'cm-task-list' }, tasks.map(task => h('li', { key: task.id }, h('button', { type: 'button', onClick: () => store.modeler.get('selection').select(task), title: 'Aufgabe im Diagramm auswählen' }, task.businessObject.name || task.id)))) : h(Note, null, 'Noch keiner Aufgabe zugeordnet.'));
+      tasks.length ? h('ul', { class: 'cm-task-list' }, tasks.map(task => h('li', { key: task.id }, h('button', { type: 'button', onClick: () => { store.modeler.get('selection').select(task); store.profileId = ''; store.renderDialogs?.(); requestAnimationFrame(() => store.changed()); }, title: 'Aufgabe im Diagramm auswählen' }, task.businessObject.name || task.id)))) : h(Note, null, 'Noch keiner Aufgabe zugeordnet.'));
   }
   function ProfilePopover({ store }) {
     const id = store.profileId;
     if (!id || !store.resources[id]) return null;
-    return h('aside', { id: 'camundet-profile', class: 'cm-popover', role: 'dialog', 'aria-label': 'Ressourcenprofil', onKeyDown: event => { if (event.key === 'Escape') { event.stopPropagation(); store.profileId = ''; store.changed(); } } },
-      h('div', { class: 'cm-section-heading' }, h(Chip, { store, id }), h(Button, { icon: 'close', title: 'Profil schließen', onClick: () => { store.profileId = ''; store.changed(); } })),
+    return h(Modal, { id: 'camundet-profile', title: store.resources[id].name || 'Neue Ressource', store, onClose: () => { store.profileId = ''; store.changed(); } },
       h(ProfileEditor, { store, resourceId: id, prefix: 'popover' }));
   }
   function ResourceManager({ store }) {
     const [ search, setSearch ] = useState('');
     const ids = Object.keys(store.resources).filter(id => (store.resources[id].name || id).toLocaleLowerCase('de').includes(search.toLocaleLowerCase('de')));
-    return h(Section, { title: 'Ressourcenprofile', action: h(Button, { id: 'cm-add-resource', icon: 'plus', title: 'Ressourcenprofil erstellen', disabled: !store.ready || store.busy, onClick: () => store.newResource() }) },
+    return h(Section, { title: 'Ressourcen verwalten', action: h(Button, { id: 'cm-add-resource', icon: 'plus', text: 'Ressource erstellen', disabled: !store.ready || store.busy, onClick: () => { const id = store.newResource(); if (id) store.openProfile(id); } }) },
       Object.keys(store.resources).length > 5 && h(Field, { id: 'cm-resource-search', label: 'Ressourcen suchen', type: 'search', value: search, onChange: setSearch }),
-      !ids.length && h(Note, null, search ? 'Keine passende Ressource gefunden.' : 'Noch keine Ressourcenprofile vorhanden.'),
+      !ids.length && h(Note, null, search ? 'Keine passende Ressource gefunden.' : 'Noch keine Ressourcen angelegt.'),
       ids.map(id => {
         const resource = store.resources[id];
-        const expanded = store.expandedResourceId === id;
         return h('article', { key: id, class: 'cm-card', 'data-profile': id },
-          h('div', { class: 'cm-section-heading' }, h(Chip, { store, id }), h(Button, { icon: 'settings', title: expanded ? 'Profil zuklappen' : 'Profil bearbeiten', onClick: () => { store.expandedResourceId = expanded ? '' : id; store.changed(); } })),
-          h(Note, null, P.kinds[store.visual(id).kind]?.[0] + '. ' + (resource.capacity === undefined ? 'Kapazität noch offen.' : Array.isArray(resource.capacity) ? 'Kapazität nach Schicht.' : 'Kapazität: ' + resource.capacity + '.')),
-          expanded && h(ProfileEditor, { store, resourceId: id, prefix: id }));
+          h('div', { class: 'cm-section-heading' }, h(Chip, { store, id }), h(Button, { icon: 'pencil', title: 'Ressource bearbeiten', onClick: () => store.openProfile(id) })),
+          h('div', { class: 'cm-resource-facts' }, h('span', null, P.kinds[store.visual(id).kind]?.[0]), h('strong', null, resource.capacity === undefined ? 'Kapazität offen' : Array.isArray(resource.capacity) ? 'Kapazität nach Schicht' : resource.capacity + ' ' + unitName(store.visual(id).kind, resource.capacity) + ' verfügbar')));
       }));
   }
   function Inheritance({ store, element, field, label, allowNone = false }) {
@@ -95,12 +119,18 @@
     const parent = store.parents.get(id);
     const mode = store.mode(id, field);
     const resolved = store.resolved(id, field);
-    const options = [ { value: 'inherit', label: parent ? 'Übernehmen' : 'Nicht festgelegt' }, { value: 'own', label: parent ? 'Individuell festlegen' : 'Standard festlegen' } ];
-    if (allowNone) options.push({ value: 'none', label: 'Keine Ressourcen' });
+    const source = resolved.source;
+    const lane = P.is(store.nodes.get(source), 'Lane');
+    const parentIsLane = P.is(store.nodes.get(parent), 'Lane');
+    const what = field === 'processingTime' ? 'Bearbeitungszeit' : field === 'fixedCost' ? 'Fixkosten' : 'Ressourcen';
+    let origin = mode === 'inherit' ? !source ? 'Keine ' + (field === 'processingTime' ? 'Bearbeitungszeit' : field === 'fixedCost' ? 'Fixkosten' : 'Ressourcen') + ' vorgegeben.' : lane ? 'Aus der Swimlane „' + store.label(source) + '“ übernommen.' : 'Aus den allgemeinen Prozesseinstellungen übernommen.' : '';
+    if (field === 'resources' && mode === 'inherit' && source && store.mode(source, field) === 'none') origin = lane ? 'Die Swimlane „' + store.label(source) + '“ verwendet ausdrücklich keine Ressourcen.' : 'In den allgemeinen Einstellungen sind Ressourcen ausdrücklich deaktiviert.';
+    const options = [ { value: 'inherit', label: parent ? parentIsLane ? 'Ressourcen der Swimlane verwenden' : 'Allgemeine Ressourcen verwenden' : 'Noch keine Vorgabe' }, { value: 'own', label: parent ? 'Ressourcen individuell zuordnen' : 'Ressourcen für Aufgaben vorgeben' }, { value: 'none', label: 'Keine Ressourcen verwenden' } ];
     return h('div', { class: 'cm-inheritance' },
-      h(Field, { id: 'cm-' + field + '-mode', label, options, value: mode, disabled: !store.ready || store.busy, onChange: value => store.setMode(id, field, value) }),
-      h(Note, null, mode === 'inherit' ? (resolved.source ? 'Übernommen aus „' + store.label(resolved.source) + '“.' : 'Keine übergeordnete Vorgabe vorhanden.') : mode === 'none' ? 'Für diese Ebene sind keine Ressourcen vorgesehen.' : parent ? 'Individuelle Einstellung. Übergeordnete Änderungen ersetzen diesen Wert nicht.' : 'Gilt für alle untergeordneten Elemente, die diese Einstellung übernehmen.'),
-      parent && mode !== 'inherit' && h(Button, { id: 'cm-reset-' + field, icon: 'reset', text: 'Übergeordnete Einstellung verwenden', disabled: store.busy, onClick: () => store.setMode(id, field, 'inherit') }));
+      allowNone ? h('fieldset', { class: 'cm-radio-group' }, h('legend', { class: 'cm-label' }, label), options.map(option => h('label', null, h('input', { id: 'cm-' + field + '-' + option.value, type: 'radio', name: 'cm-' + field + '-mode', value: option.value, checked: mode === option.value, disabled: !store.ready || store.busy, onChange: () => store.setMode(id, field, option.value) }), option.label))) :
+        h(Toggle, { id: 'cm-' + field + '-own', label: parent ? what + ' individuell festlegen' : what + ' festlegen', checked: mode === 'own', disabled: !store.ready || store.busy, onChange: checked => store.setMode(id, field, checked ? 'own' : 'inherit') }),
+      origin && h(Note, null, origin),
+      parent && mode !== 'inherit' && h(Button, { id: 'cm-reset-' + field, icon: 'reset', text: field === 'resources' ? parentIsLane ? 'Ressourcen der Swimlane verwenden' : 'Allgemeine Ressourcen verwenden' : parentIsLane ? what + ' der Swimlane verwenden' : 'Allgemeine ' + what + ' verwenden', disabled: store.busy, onClick: () => store.setMode(id, field, 'inherit') }));
   }
   function Assignments({ store, element }) {
     const [ search, setSearch ] = useState('');
@@ -110,45 +140,33 @@
     const editable = store.mode(id, 'resources') === 'own' && !store.busy;
     const available = Object.keys(store.resources).filter(key => !items.some(item => item.ref === key) && (store.resources[key].name || key).toLocaleLowerCase('de').includes(search.toLocaleLowerCase('de')));
     const setItems = next => store.setAssignments(id, { ...assignment, items: next });
-    return h(Section, { title: 'Ressourcenzuordnung' },
+    const create = () => { const resourceId = store.newResource(); if (!resourceId) return; if (editable) setItems([ ...items, { ref: resourceId } ]); store.openProfile(resourceId); };
+    const all = assignment?.selection !== 'or';
+    const first = items[0] && (store.resources[items[0].ref]?.name || 'Ressource 1');
+    const second = items[1] && (store.resources[items[1].ref]?.name || 'Ressource 2');
+    return h('div', null,
       h(Inheritance, { store, element, field: 'resources', label: 'Ressourcen verwenden', allowNone: true }),
       items.length ? items.map((item, index) => h('div', { class: 'cm-assignment', key: item.ref },
         h(Chip, { store, id: item.ref }),
-        h('div', { class: 'cm-grid' }, h(Field, { id: 'cm-quantity-' + index, label: 'Benötigte Einheiten', type: 'number', min: 1, step: 1, placeholder: '1 (Standard)', value: item.quantity, disabled: !editable, onChange: value => { const next = T.clone(items); if (value === undefined) delete next[index].quantity; else next[index].quantity = value; setItems(next); } }),
-          editable && h(Button, { icon: 'close', title: 'Zuordnung entfernen', onClick: () => setItems(items.filter((_, i) => i !== index)) })))) : h(Note, null, 'Keine Ressourcen zugeordnet.'),
+        h('div', { class: 'cm-quantity-row' }, editable ? h(Field, { id: 'cm-quantity-' + index, label: 'Gleichzeitig benötigte ' + unitName(store.visual(item.ref).kind), type: 'number', min: 1, step: 1, placeholder: '1 (Standard)', value: item.quantity, onChange: value => { const next = T.clone(items); if (value === undefined) delete next[index].quantity; else next[index].quantity = value; setItems(next); } }) : h(Note, null, (item.quantity ?? 1) + ' ' + unitName(store.visual(item.ref).kind, item.quantity ?? 1) + ' gleichzeitig'),
+          editable && h(Button, { icon: 'close', title: 'Zuordnung entfernen', onClick: () => setItems(items.filter((_, i) => i !== index)) })),
+        editable && item.quantity > 1 && h(Note, null, 'Die Aufgabe belegt ' + item.quantity + ' ' + unitName(store.visual(item.ref).kind) + ' gleichzeitig.'))) : null,
       editable && Object.keys(store.resources).length > 5 && h(Field, { id: 'cm-assignment-search', label: 'Ressource suchen', type: 'search', value: search, onChange: setSearch }),
-      editable && h(Field, { id: 'cm-add-assignment', label: 'Ressource hinzufügen', value: '', options: [ { value: '', label: available.length ? 'Ressource auswählen' : 'Keine weiteren Ressourcen verfügbar' }, ...available.map(key => ({ value: key, label: store.resources[key].name || 'Unbenannte Ressource' })) ], onChange: ref => { if (ref) setItems([ ...items, { ref } ]); } }),
-      items.length > 1 && h(Field, { id: 'cm-selection', label: 'Mehrere Ressourcen', disabled: !editable, value: assignment.selection || '', options: [ { value: '', label: 'Alle gemeinsam (Standard)' }, { value: 'and', label: 'Alle gemeinsam' }, { value: 'or', label: 'Eine verfügbare Alternative' } ], onChange: value => { const next = { ...assignment }; if (value) next.selection = value; else delete next.selection; store.setAssignments(id, next); } }));
+      editable && available.length > 0 && h(Field, { id: 'cm-add-assignment', label: 'Ressource hinzufügen', value: '', options: [ { value: '', label: 'Ressource auswählen' }, ...available.map(key => ({ value: key, label: store.resources[key].name || 'Unbenannte Ressource' })) ], onChange: ref => { if (ref) setItems([ ...items, { ref } ]); } }),
+      (editable || !Object.keys(store.resources).length) && h(Button, { id: 'cm-create-assignment-resource', icon: 'plus', text: 'Ressource erstellen', disabled: !store.ready || store.busy, onClick: create }),
+      items.length > 1 && h('div', { class: 'cm-resource-selection' }, h(Toggle, { id: 'cm-selection-all', label: 'Alle ausgewählten Ressourcen erforderlich', disabled: !editable, checked: all, onChange: checked => store.setAssignments(id, { ...assignment, selection: checked ? 'and' : 'or' }) }),
+        !all && h('strong', { class: 'cm-label' }, 'Eine der ausgewählten Ressourcen genügt'),
+        h(Note, null, all ? 'Beispiel: „' + first + '“ und „' + second + '“ müssen gleichzeitig verfügbar sein.' : 'Beispiel: Ist „' + first + '“ belegt, kann „' + second + '“ die Aufgabe übernehmen.'),
+        !all && h('span', { class: 'cm-hint', title: 'Bei mehreren freien Alternativen verwendet die Engine die erste Ressource der Liste. Der eingetragene Einheitenbedarf gilt für die jeweils gewählte Ressource.' }, 'Der angegebene Bedarf gilt für die gewählte Alternative.')));
   }
   function FixedCost({ store, element }) {
     const id = store.scopeId(element);
-    return h(Section, { title: 'Fixkosten' }, h(Inheritance, { store, element, field: 'fixedCost', label: 'Fixkosten festlegen' }),
-      h(Field, { id: 'cm-fixed-cost', label: 'Fixkosten je abgeschlossenem Vorgang', type: 'number', min: 0, value: store.resolved(id, 'fixedCost').value,
-        disabled: store.mode(id, 'fixedCost') !== 'own' || store.busy, onChange: value => store.setBinding(id, 'fixedCost', 'own', value), help: 'Währung: ' + (store.effective?.run?.currency || 'im Szenario nicht festgelegt') }));
+    const own = store.mode(id, 'fixedCost') === 'own';
+    const value = store.resolved(id, 'fixedCost').value;
+    return h('div', null, h(Inheritance, { store, element, field: 'fixedCost', label: 'Fixkosten festlegen' }),
+      own ? h(Field, { id: 'cm-fixed-cost', label: 'Fixkosten pro Ausführung', type: 'number', min: 0, value,
+        disabled: store.busy, onChange: number => store.setBinding(id, 'fixedCost', 'own', number), help: store.effective?.run?.currency }) : value !== undefined && h(Note, null, 'Fixkosten pro Ausführung: ' + value.toLocaleString('de-DE') + (store.effective?.run?.currency ? ' ' + store.effective.run.currency : '')));
   }
-  function Calendars({ store }) {
-    const [ current, setCurrent ] = useState('');
-    const calendar = store.calendars[current];
-    const update = next => { store.calendars[current] = next; store.calendarChanges.add(current); store.markDirty(); };
-    const days = [ [ 'MON', 'Mo' ], [ 'TUE', 'Di' ], [ 'WED', 'Mi' ], [ 'THU', 'Do' ], [ 'FRI', 'Fr' ], [ 'SAT', 'Sa' ], [ 'SUN', 'So' ] ];
-    return h('details', { class: 'cm-section' }, h('summary', { class: 'cm-section-heading' }, 'Arbeitszeitkalender'),
-      h(Field, { id: 'cm-calendar-choice', label: 'Kalender bearbeiten', value: current, options: [ { value: '', label: 'Kalender auswählen' }, ...Object.keys(store.calendars).map(id => ({ value: id, label: store.calendarNames?.[id] || id })) ], onChange: setCurrent }),
-      h(Button, { icon: 'plus', text: 'Kalender erstellen', disabled: store.busy || !store.ready, onClick: () => {
-        const id = 'calendar_' + window.crypto.randomUUID().replace(/-/g, '').slice(0, 12);
-        store.calendars[id] = { intervals: [] }; store.calendarChanges.add(id); setCurrent(id); store.markDirty();
-      } }),
-      calendar && h('div', null,
-        h(Field, { id: 'cm-calendar-name', label: 'Bezeichnung', value: store.calendarNames?.[current] || '', disabled: store.busy, onChange: value => { store.calendarNames = store.calendarNames || {}; store.calendarNames[current] = value; store.markDirty(); } }),
-        calendar.intervals.map((interval, index) => {
-          const setInterval = next => { const result = T.clone(calendar); result.intervals[index] = next; update(result); };
-          const complex = interval.monthDays || interval.monthWeekdays || interval.dates;
-          return h('div', { class: 'cm-card', key: index },
-            complex ? h(Note, null, 'Die vorhandene Monats- oder Datumsregel bleibt erhalten.') : h('fieldset', { class: 'cm-days' }, h('legend', { class: 'cm-label' }, 'Wochentage'), days.map(([ value, label ]) => h('label', { title: value }, h('input', { type: 'checkbox', disabled: store.busy, checked: interval.days?.includes(value) || false, onChange: event => setInterval({ ...interval, days: event.target.checked ? [ ...(interval.days || []), value ] : (interval.days || []).filter(day => day !== value) }) }), label))),
-            h('div', { class: 'cm-grid' }, h(Field, { id: 'cm-calendar-from-' + index, label: 'Von', value: interval.from, placeholder: '09:00', disabled: store.busy, onChange: value => setInterval({ ...interval, from: value }) }),
-              h(Field, { id: 'cm-calendar-to-' + index, label: 'Bis', value: interval.to, placeholder: '17:00', disabled: store.busy, onChange: value => setInterval({ ...interval, to: value }) })),
-            h(Button, { text: 'Intervall entfernen', disabled: store.busy, onClick: () => update({ ...calendar, intervals: calendar.intervals.filter((_, i) => i !== index) }) }));
-        }),
-        h(Button, { icon: 'plus', text: 'Zeitintervall hinzufügen', disabled: store.busy, onClick: () => update({ ...calendar, intervals: [ ...calendar.intervals, { days: [], from: '', to: '' } ] }) })));
-  }
-  window.CaMundetUI = { h, Icon, Button, Field, Note, Section, Chip, ProfilePopover, ResourceManager, Inheritance, Assignments, FixedCost, Calendars };
+  function DialogHost({ store }) { return h('div', null, h(ProfilePopover, { store }), h(window.CaMundetUI.CalendarDialog, { store })); }
+  window.CaMundetUI = { h, Icon, Button, Field, Note, Section, Toggle, Modal, Chip, ProfilePopover, ResourceManager, Inheritance, Assignments, FixedCost, DialogHost };
 })();

@@ -22,6 +22,7 @@
   function CaMundetScenario(eventBus) {
     const store = new P.ProjectStore(() => {
       eventBus.fire('propertiesPanel.providersChanged');
+      if (!store.destroyed) store.renderDialogs?.();
       if (!store.overlayPending && store.modeler && !store.destroyed) {
         store.overlayPending = true;
         requestAnimationFrame(() => { store.overlayPending = false; if (!store.destroyed) drawIndicators(store); });
@@ -67,8 +68,6 @@
     });
     const children = [ h('div', { class: 'cm-section-heading' }, h('span', { class: 'cm-brand' }, 'CaMundet'), h('span', { class: 'cm-hint', title: store.path }, store.path ? T.basename(store.path) : 'Szenario')) ];
     if (P.is(element, 'Collaboration') && store.processes?.length > 1) children.push(h(UI.Field, { id: 'cm-process', label: 'Prozess', value: store.activeProcessId, options: store.processes.map(p => ({ value: p.id, label: p.name || p.id })), onChange: value => { store.activeProcessId = value; store.changed(); } }));
-    children.push(h(UI.Note, null, store.label(store.scopeId(element))));
-    children.push(h(UI.ProfilePopover, { store }));
     children.push(h('div', { class: 'cm-actions' },
       h(UI.Button, { id: 'cm-save', icon: 'save', text: 'Speichern', title: 'Szenario und CaMundet-Einstellungen speichern', primary: true, disabled: !store.ready || store.busy, onClick: run(() => store.save()) }),
       h(UI.Button, { id: 'cm-open', icon: 'folder', title: 'Szenario laden', disabled: store.busy || !store.io, onClick: run(async () => {
@@ -103,7 +102,7 @@
     const id = store.scopeId(element);
     const binomial = store.distribution(id)?.type === 'binomial';
     return h(SelectEntry, { ...props, label: 'Zeiteinheit',
-      description: binomial ? 'Lila liefert bei der Binomialverteilung ganzzahlige Sekunden. Anzahl und Wahrscheinlichkeit sind dimensionslos.' : 'Zeitwerte werden in der Szenariodatei in Sekunden gespeichert.',
+      description: binomial ? 'Diese Verteilung liefert ganze Sekunden. Anzahl und Wahrscheinlichkeit haben keine Zeiteinheit.' : undefined,
       disabled: !store.ready || store.busy || binomial,
       getValue: () => store.unit(id),
       getOptions: () => [ { value: 's', label: 'Sekunden' }, { value: 'min', label: 'Minuten' }, { value: 'h', label: 'Stunden' } ],
@@ -155,8 +154,8 @@
   function ValidationEntry(props) {
     const dist = props.store.distribution(props.store.scopeId(props.element));
     let text = T.validate(dist);
-    if (!text && dist?.type === 'user' && Math.abs(dist.points.reduce((sum, point) => sum + point.probability, 0) - 1) > 1e-9) text = 'Lila normiert die Wahrscheinlichkeiten beim Simulieren auf eine Summe von 1.';
-    if (!text && dist?.type === 'normal') text = 'Lila begrenzt negative Stichproben dieser Normalverteilung auf 0.';
+    if (!text && dist?.type === 'user' && Math.abs(dist.points.reduce((sum, point) => sum + point.probability, 0) - 1) > 1e-9) text = 'Die Wahrscheinlichkeiten werden beim Simulieren auf eine Summe von 1 normiert.';
+    if (!text && dist?.type === 'normal') text = 'Negative Zeitwerte werden beim Simulieren auf 0 begrenzt.';
     return text ? h('div', { class: 'bio-properties-panel-entry', 'data-entry-id': props.id },
       h('div', { class: T.validate(dist) ? 'bio-properties-panel-error' : 'bio-properties-panel-description', role: 'status' }, text)) : null;
   }
@@ -164,11 +163,14 @@
     return h('div', { class: 'cm-panel', 'data-entry-id': props.id }, h(props.view, props));
   }
   function TimeModeEntry(props) {
-    return h(UI.Section, { title: 'Bearbeitungszeit' }, h(UI.Inheritance, { ...props, field: 'processingTime', label: 'Bearbeitungszeit festlegen' }));
+    return h(UI.Inheritance, { ...props, field: 'processingTime', label: 'Bearbeitungszeit festlegen' });
+  }
+  function DefaultAssignments(props) {
+    return h(UI.Section, { title: 'Standardzuordnung für Aufgaben' }, h(UI.Assignments, props));
   }
   function InheritedTimeEntry({ store, element }) {
     const dist = store.distribution(store.scopeId(element));
-    if (!dist) return h(UI.Note, null, 'Keine Bearbeitungszeit vorgegeben.');
+    if (!dist) return null;
     return h('div', null, h(UI.Note, null, T.types[dist.type]?.[0] || dist.type),
       Object.entries(dist).filter(([ key ]) => key !== 'type').map(([ key, value ]) => h(UI.Note, null,
         (labels[key] || key) + ': ' + (Array.isArray(value) ? value.map(point => point.value + ' s (' + point.probability + ')').join(', ') : value + (T.timeKeys.includes(key) ? ' s' : '')))));
@@ -188,26 +190,27 @@
       const scopedElement = { ...element, id: store.scopeId(element) };
       const entry = (id, component, extra = {}) => ({ id, component, element: scopedElement, store, ...extra, isEdited: () => false });
       const panel = (id, view) => entry(id, PanelEntry, { view });
-      const entries = [ entry('cm-simulation-info', SimulationInfo, { element }) ];
       const general = P.is(element, 'Participant') || P.is(element, 'Process') || P.is(element, 'Collaboration');
-      if (general) entries.push(panel('cm-resource-manager', UI.ResourceManager));
+      const result = [ { id: 'camundet-settings', label: 'Simulationseinstellungen', entries: [ entry('cm-simulation-info', SimulationInfo, { element }), panel('cm-project-validation', ProjectValidation) ] } ];
       if (general || P.is(element, 'Task') || P.is(element, 'Lane')) {
-        entries.push(panel('cm-assignments', UI.Assignments));
-        entries.push(panel('cm-time-mode', TimeModeEntry));
+        const resources = general ? [ panel('cm-resource-manager', UI.ResourceManager), panel('cm-default-assignments', DefaultAssignments) ] : [ panel('cm-assignments', UI.Assignments) ];
+        result.push({ id: 'camundet-resources', label: 'Simulationsressourcen', entries: resources });
+        if (general) result.push({ id: 'camundet-calendars', label: 'Arbeitszeitkalender', entries: [ panel('cm-calendars', UI.Calendars) ] });
+        const entries = [ panel('cm-time-mode', TimeModeEntry) ];
         if (store.mode(scopedElement.id, 'processingTime') === 'own') {
-          entries.push(entry('cm-distribution', DistributionEntry), entry('cm-unit', UnitEntry));
+          entries.push(entry('cm-distribution', DistributionEntry));
           const dist = store.distribution(scopedElement.id);
+          if (dist) entries.push(entry('cm-unit', UnitEntry));
           const fields = T.types[dist?.type]?.[1] || [];
           for (const parameter of fields) entries.push(parameter === 'points' ? entry('cm-points', PointsEntry) : entry('cm-' + parameter, ParameterEntry, { parameter }));
           entries.push(entry('cm-validation', ValidationEntry));
         } else {
           entries.push(panel('cm-inherited-time', InheritedTimeEntry));
         }
-        entries.push(panel('cm-fixed-cost', UI.FixedCost));
-        if (general) entries.push(panel('cm-calendars', UI.Calendars));
-        entries.push(panel('cm-project-validation', ProjectValidation));
+        result.push({ id: 'camundet-times', label: 'Simulationszeiten', entries });
+        result.push({ id: 'camundet-costs', label: 'Simulationskosten', entries: [ panel('cm-fixed-cost', UI.FixedCost) ] });
       }
-      return groups.concat([ { id: 'camundet-simulation', label: 'Simulation', entries } ]);
+      return groups.concat(result);
     };
   };
 
@@ -221,12 +224,35 @@
         store.dialog = props._getGlobal('dialog');
         store.modelPath = tab.file?.path || '';
         store.attach(modeler);
+        const dialogRoot = document.createElement('div');
+        dialogRoot.className = 'cm-dialog-host';
+        document.body.appendChild(dialogRoot);
+        store.renderDialogs = () => {
+          const panel = document.querySelector('.bio-properties-panel');
+          if (panel) {
+            const style = getComputedStyle(panel);
+            for (const token of [ 'surface', 'surface-subtle', 'text', 'text-subtle', 'border-subtle', 'border-input', 'primary', 'focus', 'danger' ]) {
+              const value = style.getPropertyValue('--bio-' + token).trim();
+              if (value) dialogRoot.style.setProperty('--bio-' + token, value);
+            }
+          }
+          vendor.preact.root.render(h(UI.DialogHost, { store }), dialogRoot);
+        };
+        store.ensureProperties = () => {
+          const panel = document.querySelector('.bio-properties-panel');
+          if (!panel || !panel.getBoundingClientRect().width) props.triggerAction('toggleProperties');
+        };
+        modeler.get('editorActions').register({
+          'camundet-settings': () => store.openGeneral('settings'),
+          'camundet-resources': () => store.openGeneral('resources'),
+          'camundet-calendars': () => store.openGeneral('calendars')
+        });
         store.confirmDiscard = async () => {
           const answer = await store.dialog.show({ type: 'question', title: 'Ungespeicherte Szenarioänderungen', message: 'Möchten Sie die ungespeicherten Änderungen am Szenario verwerfen?', buttons: [ { id: 'discard', label: 'Änderungen verwerfen' }, { id: 'cancel', label: 'Abbrechen' } ] });
           return answer === 'discard';
         };
         if (store.modelPath) store.load(store.modelPath.replace(/\.bpmn$/i, '') + '.scenario.json', true);
-        modeler.on('diagram.destroy', () => stores.delete(tab.id));
+        modeler.on('diagram.destroy', () => { stores.delete(tab.id); vendor.preact.root.render(null, dialogRoot); dialogRoot.remove(); });
       });
       const saved = props.subscribe('tab.saved', ({ tab }) => {
         const store = stores.get(tab.id);

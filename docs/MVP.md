@@ -7,9 +7,10 @@ Stand: 24. November 2026. Die Umbenennung erhält die vorhandene Commit-Historie
 - **A01 ist abgeschlossen.** Privates Repository eingerichtet und Referenzdateien geprüft.
 - **A02 ist abgeschlossen.** Natives Plugin mit der Gruppe „Simulation“ in Camunda Desktop Modeler 5.51.0 geladen.
 - **A03 ist implementiert und praktisch geprüft.** Alle 14 nativen Zeitverteilungen, Einheitenumrechnung, Validierung sowie Speicherung und erneutes Laden von Bearbeitungszeiten.
-- **A04 ist lokal implementiert und praktisch geprüft.** Zentrale Ressourcenprofile, Kapazitäten, Kosten, Arbeitszeitkalender, hierarchische Vorgaben, individuelle Abweichungen, Zurücksetzen, Chips und schaltbare Diagrammindikatoren. Die A03-Zeiteinstellungen sind in dieselbe Vererbung eingebunden. Native Szenariodaten und Editorzustand werden getrennt gespeichert. Die visuelle Abnahme steht noch aus.
+- **A04 ist funktional implementiert, aber nicht visuell abgenommen.** Zentrale Ressourcenprofile, Kapazitäten, Kosten, Arbeitszeitkalender, hierarchische Vorgaben, individuelle Abweichungen, Zurücksetzen, Chips und schaltbare Diagrammindikatoren. Die Benutzerführung wird in A04.1 überarbeitet.
+- **A04.1 ist lokal implementiert und praktisch geprüft.** Fünf eigenständige Gruppen, kontextabhängige Einstellungen, native Menü-Erweiterung unter „Plugins > CaMundet“, direkte Ressourcen- und Kalenderdialoge sowie visuelle Wochenplanung mit individuellen Tageszeiten, Mehrfachbearbeitung, Pausen und Wochenstunden. Alle bisherigen Simulationsparameter und Vererbungsregeln bleiben erhalten. Die visuelle Abnahme steht aus.
 
-Die acht praktischen A04-Abnahmeschritte sind in [Ressourcen und Vererbung](RESSOURCEN.md) dokumentiert. Die Implementierung bleibt lokal; für einen Push ist eine neue Freigabe nötig.
+Die sechs aktuellen Abnahmeschritte stehen in [Benutzerführung und Wochenplanung](BEDIENUNG.md). Die vorherigen Funktionsprüfungen bleiben in [Ressourcen und Vererbung](RESSOURCEN.md) dokumentiert. Die Implementierung bleibt lokal; für einen Push ist eine neue Freigabe nötig.
 
 ## Geplante Meilensteine
 

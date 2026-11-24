@@ -2,21 +2,21 @@
 
 ## Allgemeine Vorgaben
 
-Den Prozess, seinen Pool oder die freie Diagrammfläche auswählen und **Simulation** öffnen. Bei mehreren Prozessen den gewünschten Prozess auswählen. Ressourcenprofile werden zentral im geöffneten Szenario verwaltet. Allgemeine Vorgaben für Ressourcenzuordnungen, Bearbeitungszeit und Fixkosten gelten für alle untergeordneten Elemente, die keine eigenen Angaben besitzen.
+Den Prozess, seinen Pool oder die freie Diagrammfläche auswählen. **Simulationsressourcen** enthält die zentrale Verwaltung und Standardzuordnung. Zeiten und Fixkosten liegen getrennt unter **Simulationszeiten** und **Simulationskosten**. Bei mehreren Prozessen den gewünschten Prozess auswählen. Allgemeine Vorgaben gelten für Elemente ohne eigene Angaben.
 
 Eine Swimlane kann diese Vorgaben übernehmen oder einzelne Bereiche abweichend festlegen. Eine Aufgabe übernimmt die Vorgaben ihrer Swimlane, sonst die allgemeinen Vorgaben ihres Prozesses. Ressourcen, Bearbeitungszeit und Fixkosten werden unabhängig voneinander übernommen. Bei verschachtelten Swimlanes hat die nähere Ebene Vorrang.
 
-Mit **Individuell festlegen** wird der aktuelle Wert als eigener Ausgangspunkt übernommen, sofern bereits ein Wert vorhanden ist. Fehlende Zahlen bleiben leer. Mit **Übergeordnete Einstellung verwenden** wird die individuelle Angabe zurückgesetzt. Die Herkunft übernommener Werte wird unter der Auswahl angezeigt. Änderungen einer übergeordneten Ebene ersetzen keine individuellen Werte.
+Eine individuelle Einstellung übernimmt zunächst den aktuellen Wert als Ausgangspunkt, sofern dieser vorhanden ist. Fehlende Zahlen bleiben leer. Für Zeiten und Kosten wird die individuelle Angabe über eine Checkbox aktiviert. Die Rücksetzoption benennt konkret die allgemeine oder Swimlane-Vorgabe. Die Herkunft übernommener Werte wird angezeigt. Änderungen übergeordneter Vorgaben ersetzen keine individuellen Werte.
 
 Bereits vorhandene Aufgabenparameter aus importierten Szenarien werden zunächst als individuelle Einstellungen behandelt. Sie bleiben unverändert, bis sie bearbeitet oder ausdrücklich zurückgesetzt werden. Ihre bestehende native `extends`-Vererbung wird nicht durch bloßes Laden oder Speichern eingefroren.
 
 ## Ressourcenprofile
 
-Über das Pluszeichen neben **Ressourcenprofile** ein Profil erstellen. Name und verfügbare Kapazität müssen angegeben werden. Kosten bleiben optional; CaMundet ergänzt keine erfundenen Stundensätze oder Fixkosten.
+Unter **Ressourcen verwalten** die Aktion **Ressource erstellen** wählen. Dies ist auch direkt bei einer Ressourcenzuordnung möglich. Name und verfügbare Kapazität müssen angegeben werden. Kosten bleiben optional; CaMundet ergänzt keine erfundenen Stundensätze oder Fixkosten.
 
 Die Typen **Person** und **Personengruppe** entsprechen im nativen Format `role`, **Maschine** und **IT-System** dem Typ `equipment`. Die feinere Darstellung, Farbe und das gewählte Symbol stehen ausschließlich in der Editordatei. Das Profil zeigt außerdem die aktuell zugeordneten Aufgaben. Ein Aufgabenname lässt sich anklicken, um die Aufgabe im Diagramm auszuwählen.
 
-Profile können direkt in ihrer Card bearbeitet oder über einen Ressourcen-Chip geöffnet werden. Farbe, Symbol und Name stimmen in zentraler Verwaltung, Zuordnungen und Diagrammindikatoren überein. Bei mehr als fünf Ressourcen erscheinen Suchfelder.
+Der Stift in einer Card und jeder Ressourcen-Chip öffnen das Profil direkt im Dialog. Farbe, Symbol und Name stimmen in zentraler Verwaltung, Zuordnungen und Diagrammindikatoren überein. Bei mehr als fünf Ressourcen erscheinen Suchfelder.
 
 Die Kapazität ist eine positive ganze Zahl. Bereits vorhandene schichtabhängige Kapazitätslisten bleiben erhalten und sind je Schicht bearbeitbar. In diesem Fall ist kein zusätzlicher Profilkalender zulässig. Das Anlegen neuer Profile verwendet zunächst eine einfache Kapazität, keine automatisch erzeugten Schichten.
 
@@ -30,7 +30,7 @@ Ein Klick auf einen Chip öffnet das zugehörige Profil, ohne die Zuordnung zu v
 
 ## Kalender, Kosten und Zeiten
 
-Unter **Arbeitszeitkalender** lassen sich wiederkehrende Wochenintervalle anlegen und bearbeiten. Name und Darstellung bleiben Editorinformationen; die Intervalle stehen im nativen Szenario. Vorhandene Monats-, Datums-, Feiertags- und weitere Kalenderangaben bleiben erhalten. Der Editor ersetzt diese Regeln nicht durch Wochenvorgaben. Schichtkapazitäten verweisen auf vorhandene Kalender.
+Die eigenständige Gruppe **Arbeitszeitkalender** öffnet die visuelle Wochenplanung. Zusätzlich besitzt jede Kalenderauswahl einen Stift zum direkten Bearbeiten und ein Pluszeichen zum Erstellen. Individuelle Tageszeiten, Mehrfachbearbeitung von Wochentagen und Pausen sind in [Benutzerführung und Wochenplanung](BEDIENUNG.md) beschrieben. Name und Darstellung bleiben Editorinformationen; die Intervalle stehen im nativen Szenario. Vorhandene Monats-, Datums-, Feiertags- und weitere Kalenderangaben bleiben erhalten. Schichtkapazitäten verweisen auf vorhandene Kalender.
 
 Ohne ausdrücklich gewählten Profilkalender verwendet die Engine den Kalender `default`, falls dieser existiert, sonst durchgehende Verfügbarkeit. Die Zeiten beziehen sich auf die Zeitkonventionen des Szenarios. CaMundet ergänzt keine eigene Zeitzonenlogik.
 
@@ -52,9 +52,9 @@ Beim Aktivieren des Fensters prüft CaMundet die geladenen Dateien auf Änderung
 
 Die native Simulationsdatei bleibt auch ohne Editordatei lesbar. Ohne diese Zusatzdatei lassen sich jedoch ursprüngliche Vererbungsabsichten, Farben und Symbole nicht aus bereits aufgelösten Aufgabenwerten rekonstruieren.
 
-## Praktische Abnahme
+## Bisherige Funktionsprüfung von A04
 
-Die Arbeitskopie liegt unter `work/a04/ressourcen.bpmn`. Die Originaldateien unter `fixtures/` wurden nicht verändert.
+Die damalige Arbeitskopie liegt unter `work/a04/ressourcen.bpmn`. Die aktuelle visuelle Abnahme von A04.1 verwendet `work/a041/ressourcen.bpmn` und ist noch offen. Die Originaldateien unter `fixtures/` wurden nicht verändert.
 
 1. Zwei Profile mit Name, Typ, Farbe, Kapazität und Stundensatz erstellt und bearbeitet. Einen Wochenkalender ergänzt und zugeordnet.
 2. Beide Ressourcen allgemein zugeordnet, den Einheitenbedarf festgelegt und allgemeine Bearbeitungszeit sowie Fixkosten eingetragen.

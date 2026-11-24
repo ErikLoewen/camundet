@@ -12,7 +12,8 @@
 }
 .cm-panel { padding: 10px 12px; }
 .cm-panel *, .cm-overlay * { box-sizing: border-box; }
-.cm-section { margin: 14px 0; padding-top: 12px; border-top: 1px solid var(--cm-border); }
+.cm-section { margin: 10px 0; padding-top: 10px; border-top: 1px solid var(--cm-border); }
+.cm-section:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .cm-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px; }
 .cm-section-heading h3 { font-size: 12px; font-weight: 650; margin: 0; }
 .cm-brand { font-weight: 700; letter-spacing: .01em; }
@@ -44,6 +45,44 @@
 .cm-days { display: flex; flex-wrap: wrap; gap: 6px; border: none; padding: 0; }
 .cm-days label { display: inline-flex; align-items: center; gap: 2px; }
 .cm-days input { accent-color: var(--cm-primary); }
+.cm-toggle { display: flex; align-items: flex-start; gap: 7px; margin: 7px 0; cursor: pointer; }
+.cm-toggle input, .cm-radio-group input { accent-color: var(--cm-primary); flex-shrink: 0; margin-top: 3px; }
+.cm-radio-group { border: 0; padding: 0; margin: 0 0 9px; min-width: 0; display: grid; gap: 7px; }
+.cm-radio-group legend { margin-bottom: 7px; }
+.cm-radio-group label { display: flex; align-items: flex-start; gap: 7px; }
+.cm-quantity-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 6px; }
+.cm-quantity-row .cm-button { margin-bottom: 8px; }
+.cm-resource-facts { display: grid; gap: 3px; color: var(--cm-muted); }
+.cm-resource-facts strong { color: var(--cm-text); font-weight: 550; }
+.cm-resource-selection { padding-top: 10px; }
+.cm-calendar-picker { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 6px; }
+.cm-calendar-picker .cm-actions { margin-bottom: 8px; flex-wrap: nowrap; gap: 3px; }
+.cm-calendar-picker .cm-button { padding: 6px; }
+.cm-calendar-card { display: flex; justify-content: space-between; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.cm-backdrop { position: fixed; inset: 0; z-index: 6000; display: grid; place-items: center; padding: 20px; background: #0005; }
+.cm-modal.cm-panel { width: min(700px, 100%); max-height: calc(100vh - 40px); padding: 0; border-radius: 10px; background: var(--cm-surface); box-shadow: 0 12px 50px #0005; display: flex; flex-direction: column; }
+.cm-modal-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--cm-border); }
+.cm-modal-header h2 { font-size: 17px; font-weight: 650; margin: 0; overflow-wrap: anywhere; }
+.cm-modal-body { padding: 10px 20px 18px; overflow: auto; min-height: 0; }
+.cm-modal-footer { border-top: 1px solid var(--cm-border); padding: 12px 20px; }
+.cm-modal-footer .cm-actions { justify-content: flex-end; }
+.cm-profile-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
+.cm-profile-fields > .cm-grid, .cm-profile-fields > .cm-section, .cm-profile-fields > .cm-calendar-picker, .cm-profile-fields > .cm-label, .cm-profile-fields > .cm-task-list, .cm-profile-fields > .cm-note { grid-column: 1 / -1; }
+.cm-week { margin: 16px 0; padding: 12px; border-radius: 7px; background: var(--cm-subtle); }
+.cm-week-axis { display: flex; justify-content: space-between; padding-left: 40px; padding-right: 66px; color: var(--cm-muted); font-size: 10px; }
+.cm-week-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) 64px; align-items: center; gap: 8px; border: 1px solid transparent; border-radius: 4px; width: 100%; padding: 5px 2px; color: var(--cm-text); background: transparent; text-align: left; font: inherit; cursor: pointer; }
+.cm-week-row.is-selected { border-color: var(--cm-primary); }
+.cm-week-track { position: relative; height: 15px; border-radius: 3px; background: repeating-linear-gradient(to right, transparent 0, transparent calc(25% - 1px), var(--cm-border) calc(25% - 1px), var(--cm-border) 25%); }
+.cm-week-period { position: absolute; height: 100%; border-radius: 3px; background: var(--cm-primary); opacity: .85; }
+.cm-week-hours { font-size: 10px; text-align: right; }
+.cm-week-total { margin: 10px 0 0; font-weight: 650; }
+.cm-day-selection { margin: 16px 0; }
+.cm-day-selection label { border: 1px solid var(--cm-border); padding: 5px 7px; border-radius: 4px; }
+.cm-day-editor h3 { font-size: 13px; margin: 14px 0 5px; }
+.cm-interval-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 8px; }
+.cm-interval-row > .cm-button { margin-bottom: 8px; }
+.cm-extra-rules { margin-top: 18px; }
+@media (max-width: 520px) { .cm-backdrop { padding: 8px; } .cm-modal.cm-panel { max-height: calc(100vh - 16px); } .cm-profile-fields { grid-template-columns: minmax(0, 1fr); } }
 .cm-overlay { display: flex; gap: 3px; width: max-content; max-width: 150px; padding: 2px; border-radius: 14px; background: var(--cm-surface); box-shadow: 0 1px 5px #0002; }
 .cm-overlay .cm-chip { font-size: 10px; padding: 2px 4px; }
 .cm-overlay .cm-chip-name { display: none; }

@@ -14,6 +14,8 @@ Löse CaMundets Prozess-, Swimlane- und Aufgabenvererbung für die Simulationsda
 
 Verwende die gemeinsamen UI-Komponenten aus `src/ui.js`. Cards, Chips, Symbole und Farben müssen einen funktionalen Zweck erfüllen und Ressourcen konsistent kennzeichnen. Berücksichtige schmale Panels sowie helle und dunkle Oberflächen. Verwende ausschließlich temporäre Overlays für Diagrammindikatoren.
 
+Erhalte die fünf eigenständigen Gruppen aus A04.1. Zentrale Ressourcen- und Kalenderverwaltung gehören auf die allgemeine Ebene. Binäre Einstellungen verwenden Checkboxen statt Dropdowns. Kalenderauswahlen müssen einen direkten Bearbeiten- und Erstellen-Zugriff behalten. Wochenplanung und Pausen verwenden native Kalenderintervalle; Zeitlinien sind nur eine Darstellung, keine eigene Simulationslogik.
+
 Lade `humanizer-de` für neue deutsche UI-Texte und Dokumentation. Schreibe natürlich und fachlich präzise. Zeige keine internen Entwicklungsinformationen in der Oberfläche. Übersetze keine Codebezeichner, Schemaschlüssel oder Schnittstellen.
 
 Erfinde niemals Simulationsergebnisse. Prüfe die Simulationsanbindung mit einem echten Lila-Lauf, sobald der entsprechende Meilenstein erreicht ist. Beschränke Tests auf gezielte Funktionsprüfungen statt einer umfangreichen Testsuite.

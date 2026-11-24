@@ -114,7 +114,7 @@
       this.setBinding(id, field, mode, mode === 'own' ? previous : undefined);
     }
     markDirty() { this.dirty = true; this.message = ''; this.changed(); }
-    isDirty() { return this.dirty || this.drafts.size > 0; }
+    isDirty() { return this.dirty || this.drafts.size > 0 || Boolean(this.calendarDraftPending); }
     distribution(id) { return this.resolved(id, 'processingTime').value; }
     edit(id, dist) { this.setBinding(id, 'processingTime', 'own', dist); }
     nativeValues(id) {
@@ -207,13 +207,30 @@
     openProfile(id) {
       this.profileId = id; this.changed();
       if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(() => {
-        const group = document.querySelector('[data-group-id="group-camundet-simulation"]');
-        if (group && !group.querySelector('.bio-properties-panel-group-entries').offsetHeight) group.querySelector('button').click();
-        document.getElementById('camundet-profile')?.scrollIntoView({ block: 'nearest' });
         document.getElementById('cm-popover-name')?.focus();
       });
     }
+    openCalendar(id) { this.calendarId = id; this.calendarOpen = true; this.changed(); }
+    openGeneral(group) {
+      if (this.calendarDraftPending) { this.message = 'Bitte übernehmen oder verwerfen Sie zuerst die Zeiten für die ausgewählten Tage.'; this.changed(); return; }
+      this.profileId = ''; this.calendarOpen = false; this.renderDialogs?.();
+      const selected = this.modeler.get('selection').get()[0];
+      let id = selected ? this.scopeId(selected) : this.activeProcessId;
+      const visited = new Set();
+      while (this.parents.has(id) && !visited.has(id)) { visited.add(id); id = this.parents.get(id); }
+      if (this.processes.some(process => process.id === id)) this.activeProcessId = id;
+      const processElement = this.nodes.get(this.activeProcessId) || Array.from(this.nodes.values()).find(element => is(element, 'Participant') && element.businessObject.processRef?.id === this.activeProcessId);
+      this.ensureProperties?.();
+      this.modeler.get('selection').select(processElement || []);
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        this.changed();
+        const target = document.querySelector('[data-group-id="group-camundet-' + group + '"]');
+        if (target && !target.querySelector('.bio-properties-panel-group-entries').offsetHeight) target.querySelector('button').click();
+        target?.scrollIntoView({ block: 'start' });
+      }));
+    }
     validateProject() {
+      if (this.calendarDraftPending) return 'Bitte übernehmen oder verwerfen Sie zuerst die Zeiten für die ausgewählten Wochentage.';
       if (this.ambiguous?.length) return 'Eine Aufgabe gehört zu mehreren gleichrangigen Swimlanes. Bitte ordnen Sie sie eindeutig zu: ' + this.ambiguous.join(', ');
       for (const [ scope, bindings ] of Object.entries(this.scopes)) {
         for (const [ field, binding ] of Object.entries(bindings)) {
@@ -247,9 +264,10 @@
       }
       for (const id of this.calendarChanges) {
         const calendar = this.calendars[id];
+        if (!this.effective?.calendars?.[id] && !this.calendarNames?.[id]?.trim()) return 'Bitte geben Sie dem neuen Arbeitszeitkalender einen Namen.';
         if (!calendar.intervals?.length) return 'Ein Arbeitszeitkalender benötigt mindestens ein Zeitintervall.';
         for (const interval of calendar.intervals) {
-          if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(interval.from) || !/^(([01]\d|2[0-3]):[0-5]\d|24:00)$/.test(interval.to) || interval.from === interval.to) return 'Bitte geben Sie ein gültiges Zeitintervall mit unterschiedlichen Anfangs- und Endzeiten ein.';
+          if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(interval.from) || !/^(([01]\d|2[0-3]):[0-5]\d|24:00)$/.test(interval.to) || interval.from >= interval.to) return 'Bitte geben Sie gültige Uhrzeiten ein. Die Endzeit muss nach der Startzeit liegen.';
           if (interval.days && (!interval.days.length || interval.days.some(d => ![ 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN' ].includes(d)))) return 'Bitte wählen Sie mindestens einen gültigen Wochentag.';
         }
       }

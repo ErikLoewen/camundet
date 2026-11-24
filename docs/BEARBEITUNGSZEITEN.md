@@ -2,7 +2,7 @@
 
 ## Bearbeitung in Camunda
 
-Die Gruppe **Simulation** auf allgemeiner, Swimlane- oder Aufgabenebene öffnen. Unter **Bearbeitungszeit festlegen** eine eigene Vorgabe wählen oder die übergeordnete Einstellung übernehmen. Bei eigenen Angaben bestimmt die Zeitverteilung, welche Parameterfelder angezeigt werden. Neue Felder bleiben leer, bis Werte eingegeben werden. Ein Wechsel der Verteilung übernimmt keine Parameter der vorherigen Verteilung. **Nicht festgelegt** in der Verteilungsauswahl entfernt eine zuvor angegebene eigene Bearbeitungszeit beim Speichern. **Übergeordnete Einstellung verwenden** stellt stattdessen die Vererbung wieder her.
+Die Gruppe **Simulationszeiten** auf allgemeiner, Swimlane- oder Aufgabenebene öffnen. Über die Checkbox eine eigene Bearbeitungszeit aktivieren oder die übergeordnete Einstellung übernehmen. Bei eigenen Angaben zuerst die Zeitverteilung wählen; erst danach erscheinen Zeiteinheit und passende Parameterfelder. Neue Felder bleiben leer, bis Werte eingegeben werden. Ein Wechsel der Verteilung übernimmt keine Parameter der vorherigen Verteilung. **Nicht festgelegt** in der Verteilungsauswahl entfernt eine zuvor angegebene eigene Bearbeitungszeit beim Speichern. Die Rücksetzoption benennt die allgemeine oder Swimlane-Bearbeitungszeit und stellt deren Übernahme wieder her.
 
 Sekunden, Minuten und Stunden dienen der Eingabe und Anzeige. Die Szenariodatei enthält Zeitwerte stets in Sekunden. Ein Wechsel der Anzeigeeinheit verändert die gespeicherte Dauer nicht. Die Einheitenwahl gilt pro Ebene während der Sitzung; nach erneutem Laden werden Werte in Sekunden angezeigt. `run.baseTimeUnit` wird nicht verändert, da dieses Lila-Feld nur die Ergebnisdarstellung steuert.
 

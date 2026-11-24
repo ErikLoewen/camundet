@@ -253,6 +253,52 @@
 
 (function(root) {
   'use strict';
+  const days = [ [ 'MON', 'Montag', 'Mo' ], [ 'TUE', 'Dienstag', 'Di' ], [ 'WED', 'Mittwoch', 'Mi' ], [ 'THU', 'Donnerstag', 'Do' ], [ 'FRI', 'Freitag', 'Fr' ], [ 'SAT', 'Samstag', 'Sa' ], [ 'SUN', 'Sonntag', 'So' ] ];
+  const weekly = interval => Array.isArray(interval.days) && Object.keys(interval).every(key => [ 'days', 'from', 'to' ].includes(key));
+  const minutes = value => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value) ? Number(value.slice(0, 2)) * 60 + Number(value.slice(3)) : value === '24:00' ? 1440 : NaN;
+  function ranges(calendar, day) {
+    return (calendar.intervals || []).filter(interval => weekly(interval) && interval.days.includes(day)).map(({ from, to }) => ({ from, to }));
+  }
+  function merged(calendar, day) {
+    const result = [];
+    const intervals = ranges(calendar, day).map(({ from, to }) => [ minutes(from), minutes(to) ])
+      .filter(([ from, to ]) => Number.isFinite(from) && Number.isFinite(to) && from < to).sort((a, b) => a[0] - b[0]);
+    for (const interval of intervals) {
+      const last = result[result.length - 1];
+      if (last && interval[0] <= last[1]) last[1] = Math.max(last[1], interval[1]);
+      else result.push(interval.slice());
+    }
+    return result;
+  }
+  function replaceDays(calendar, selected, next) {
+    const result = JSON.parse(JSON.stringify(calendar));
+    result.intervals = (result.intervals || []).flatMap(interval => {
+      if (!weekly(interval)) return [ interval ];
+      const remaining = interval.days.filter(day => !selected.includes(day));
+      return remaining.length ? [ { ...interval, days: remaining } ] : [];
+    });
+    for (const interval of next) result.intervals.push({ days: selected.slice(), from: interval.from, to: interval.to });
+    return result;
+  }
+  function validateRanges(intervals) {
+    for (const interval of intervals) {
+      if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(interval.from) || !Number.isFinite(minutes(interval.to))) return 'Bitte geben Sie Uhrzeiten im Format HH:MM ein.';
+      if (minutes(interval.to) <= minutes(interval.from)) return 'Die Endzeit muss nach der Startzeit liegen.';
+    }
+    return '';
+  }
+  const duration = value => {
+    const hours = Math.floor(value / 60), rest = value % 60;
+    return hours + ' Std.' + (rest ? ' ' + rest + ' Min.' : '');
+  };
+  const clock = value => String(Math.floor(value / 60)).padStart(2, '0') + ':' + String(value % 60).padStart(2, '0');
+  const api = { days, weekly, minutes, ranges, merged, replaceDays, validateRanges, duration, clock };
+  if (typeof module !== 'undefined') module.exports = api;
+  else root.CaMundetCalendars = api;
+})(typeof window === 'undefined' ? globalThis : window);
+
+(function(root) {
+  'use strict';
   const T = typeof module === 'undefined' ? root.CaMundetTiming : require('./timing.js');
   const copy = value => value === undefined ? undefined : T.clone(value);
   const fields = [ 'processingTime', 'resources', 'fixedCost' ];
@@ -367,7 +413,7 @@
       this.setBinding(id, field, mode, mode === 'own' ? previous : undefined);
     }
     markDirty() { this.dirty = true; this.message = ''; this.changed(); }
-    isDirty() { return this.dirty || this.drafts.size > 0; }
+    isDirty() { return this.dirty || this.drafts.size > 0 || Boolean(this.calendarDraftPending); }
     distribution(id) { return this.resolved(id, 'processingTime').value; }
     edit(id, dist) { this.setBinding(id, 'processingTime', 'own', dist); }
     nativeValues(id) {
@@ -460,13 +506,30 @@
     openProfile(id) {
       this.profileId = id; this.changed();
       if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(() => {
-        const group = document.querySelector('[data-group-id="group-camundet-simulation"]');
-        if (group && !group.querySelector('.bio-properties-panel-group-entries').offsetHeight) group.querySelector('button').click();
-        document.getElementById('camundet-profile')?.scrollIntoView({ block: 'nearest' });
         document.getElementById('cm-popover-name')?.focus();
       });
     }
+    openCalendar(id) { this.calendarId = id; this.calendarOpen = true; this.changed(); }
+    openGeneral(group) {
+      if (this.calendarDraftPending) { this.message = 'Bitte übernehmen oder verwerfen Sie zuerst die Zeiten für die ausgewählten Tage.'; this.changed(); return; }
+      this.profileId = ''; this.calendarOpen = false; this.renderDialogs?.();
+      const selected = this.modeler.get('selection').get()[0];
+      let id = selected ? this.scopeId(selected) : this.activeProcessId;
+      const visited = new Set();
+      while (this.parents.has(id) && !visited.has(id)) { visited.add(id); id = this.parents.get(id); }
+      if (this.processes.some(process => process.id === id)) this.activeProcessId = id;
+      const processElement = this.nodes.get(this.activeProcessId) || Array.from(this.nodes.values()).find(element => is(element, 'Participant') && element.businessObject.processRef?.id === this.activeProcessId);
+      this.ensureProperties?.();
+      this.modeler.get('selection').select(processElement || []);
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        this.changed();
+        const target = document.querySelector('[data-group-id="group-camundet-' + group + '"]');
+        if (target && !target.querySelector('.bio-properties-panel-group-entries').offsetHeight) target.querySelector('button').click();
+        target?.scrollIntoView({ block: 'start' });
+      }));
+    }
     validateProject() {
+      if (this.calendarDraftPending) return 'Bitte übernehmen oder verwerfen Sie zuerst die Zeiten für die ausgewählten Wochentage.';
       if (this.ambiguous?.length) return 'Eine Aufgabe gehört zu mehreren gleichrangigen Swimlanes. Bitte ordnen Sie sie eindeutig zu: ' + this.ambiguous.join(', ');
       for (const [ scope, bindings ] of Object.entries(this.scopes)) {
         for (const [ field, binding ] of Object.entries(bindings)) {
@@ -500,9 +563,10 @@
       }
       for (const id of this.calendarChanges) {
         const calendar = this.calendars[id];
+        if (!this.effective?.calendars?.[id] && !this.calendarNames?.[id]?.trim()) return 'Bitte geben Sie dem neuen Arbeitszeitkalender einen Namen.';
         if (!calendar.intervals?.length) return 'Ein Arbeitszeitkalender benötigt mindestens ein Zeitintervall.';
         for (const interval of calendar.intervals) {
-          if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(interval.from) || !/^(([01]\d|2[0-3]):[0-5]\d|24:00)$/.test(interval.to) || interval.from === interval.to) return 'Bitte geben Sie ein gültiges Zeitintervall mit unterschiedlichen Anfangs- und Endzeiten ein.';
+          if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(interval.from) || !/^(([01]\d|2[0-3]):[0-5]\d|24:00)$/.test(interval.to) || interval.from >= interval.to) return 'Bitte geben Sie gültige Uhrzeiten ein. Die Endzeit muss nach der Startzeit liegen.';
           if (interval.days && (!interval.days.length || interval.days.some(d => ![ 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN' ].includes(d)))) return 'Bitte wählen Sie mindestens einen gültigen Wochentag.';
         }
       }
@@ -595,7 +659,7 @@
   const T = window.CaMundetTiming;
   const P = window.CaMundetProject;
   const h = window.vendor.propertiesPanel.preact.root.createElement;
-  const { useState } = window.vendor.propertiesPanel.preact.hooks;
+  const { useState, useEffect, useRef } = window.vendor.propertiesPanel.preact.hooks;
   const paths = {
     user: [ 'M20 21v-2a7 7 0 0 0-14 0v2', 'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0' ],
     users: [ 'M16 21v-2a5 5 0 0 0-10 0v2', 'M14 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0', 'M20 21v-2a5 5 0 0 0-3-4.6', 'M17 3.2a4 4 0 0 1 0 7.6' ],
@@ -607,7 +671,8 @@
     close: [ 'M6 6l12 12M18 6 6 18' ],
     settings: [ 'M4 7h16M4 17h16M8 4v6M16 14v6' ],
     reset: [ 'M4 10a8 8 0 1 1 2 8M4 4v6h6' ],
-    copy: [ 'M9 9h12v12H9z', 'M5 15H3V3h12v2' ]
+    copy: [ 'M9 9h12v12H9z', 'M5 15H3V3h12v2' ],
+    pencil: [ 'M4 16 16 4l4 4L8 20H4z', 'M13 7l4 4' ]
   };
   function Icon({ name = 'user', size = 16 }) {
     return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
@@ -625,12 +690,40 @@
   }
   const Note = ({ children, error = false }) => h('p', { class: error ? 'cm-note cm-error' : 'cm-note', role: error ? 'alert' : undefined }, children);
   function Section({ title, children, action }) { return h('section', { class: 'cm-section' }, h('div', { class: 'cm-section-heading' }, h('h3', null, title), action), children); }
+  function Toggle({ id, label, checked, onChange, disabled }) {
+    return h('label', { class: 'cm-toggle' }, h('input', { id, type: 'checkbox', checked, disabled, onChange: event => onChange(event.target.checked) }), h('span', null, label));
+  }
+  function Modal({ title, id, onClose, children, store }) {
+    const ref = useRef();
+    useEffect(() => {
+      const previous = document.activeElement;
+      const focusable = () => Array.from(ref.current?.querySelectorAll('button,input,select,textarea,[tabindex="0"]') || []).filter(e => !e.disabled && e.offsetParent !== null);
+      focusable().find(e => e.tagName === 'INPUT')?.focus();
+      const keydown = event => {
+        if (Array.from(document.querySelectorAll('.cm-modal')).at(-1) !== ref.current) return;
+        if (event.key === 'Escape') { event.preventDefault(); event.stopImmediatePropagation(); onClose(); }
+        if (event.key === 'Tab') {
+          const list = focusable(); const first = list[0], last = list.at(-1);
+          if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+          else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+        }
+      };
+      document.addEventListener('keydown', keydown, true);
+      return () => { document.removeEventListener('keydown', keydown, true); if (previous?.isConnected) previous.focus(); };
+    }, []);
+    return h('div', { class: 'cm-backdrop' }, h('section', { id, ref, class: 'cm-modal cm-panel', role: 'dialog', 'aria-modal': true, 'aria-labelledby': id + '-title' },
+      h('header', { class: 'cm-modal-header' }, h('h2', { id: id + '-title' }, title), h(Button, { icon: 'close', title: 'Dialog schließen', onClick: onClose, disabled: store?.busy })),
+      h('div', { class: 'cm-modal-body' }, children),
+      h('footer', { class: 'cm-modal-footer' }, store?.message && h('div', { role: 'status' }, h(Note, null, store.message)),
+        h('div', { class: 'cm-actions' }, h(Button, { text: 'Schließen', onClick: onClose, disabled: store?.busy }), store && h(Button, { text: 'Speichern', icon: 'save', primary: true, disabled: !store.ready || store.busy, onClick: () => store.save() })))));
+  }
+  const unitName = (kind, quantity) => kind === 'machine' ? quantity === 1 ? 'Maschine' : 'Maschinen' : kind === 'system' ? quantity === 1 ? 'System' : 'Systeme' : 'Mitarbeiter';
   function Chip({ store, id, suffix }) {
     const resource = store.resources[id];
     const visual = store.visual(id);
     const color = /^#[0-9a-f]{6}$/i.test(visual.color) ? visual.color : P.colors[0];
     return h('button', { type: 'button', class: 'cm-chip', style: { '--cm-resource': color }, 'data-resource': id,
-      title: (resource?.name || id) + '. Ressourcenprofil öffnen.', onClick: event => { event.stopPropagation(); store.openProfile(id); } },
+      title: (resource?.name || id) + '. Ressource bearbeiten.', onClick: event => { event.stopPropagation(); store.openProfile(id); } },
       h('span', { class: 'cm-resource-icon' }, h(Icon, { name: visual.icon || P.kinds[visual.kind]?.[1] })),
       h('span', { class: 'cm-chip-name' }, resource?.name || 'Unbenannte Ressource'), suffix && h('span', { class: 'cm-chip-count' }, suffix));
   }
@@ -639,8 +732,6 @@
     const visual = store.visual(id);
     const changed = (key, value) => store.setResource(id, key, value);
     const field = (key, label, props = {}) => h(Field, { id: 'cm-' + prefix + '-' + key, label, value: resource[key], disabled: store.busy, onChange: value => changed(key, value), ...props });
-    const calendarOptions = [ { value: '', label: 'Standardverfügbarkeit' }, ...Object.keys(store.calendars).map(key => ({ value: key, label: store.calendarNames?.[key] || key })) ];
-    if (resource.calendar && !store.calendars[resource.calendar]) calendarOptions.push({ value: resource.calendar, label: 'Nicht verfügbar: ' + resource.calendar });
     const tasks = store.assigned(id);
     const error = store.resourceChanges.has(id) && (!resource.name?.trim() || (!Array.isArray(resource.capacity) && (!Number.isSafeInteger(resource.capacity) || resource.capacity < 1)));
     return h('div', { class: 'cm-profile-fields' },
@@ -649,37 +740,34 @@
       h('div', { class: 'cm-grid' },
         h(Field, { id: 'cm-' + prefix + '-color', label: 'Farbe', type: 'color', value: visual.color, disabled: store.busy, onChange: value => store.setVisual(id, 'color', value) }),
         h(Field, { id: 'cm-' + prefix + '-icon', label: 'Symbol', value: visual.icon || P.kinds[visual.kind]?.[1], disabled: store.busy, options: Object.entries(P.kinds).map(([, spec ]) => ({ value: spec[1], label: spec[0] })), onChange: value => store.setVisual(id, 'icon', value) })),
-      !Array.isArray(resource.capacity) && field('capacity', 'Verfügbare Kapazität', { type: 'number', min: 1, step: 1, help: 'Gleichzeitig verfügbare Einheiten.', invalid: error }),
+      !Array.isArray(resource.capacity) && field('capacity', 'Verfügbare ' + unitName(visual.kind), { type: 'number', min: 1, step: 1, invalid: error }),
       Array.isArray(resource.capacity) && h(Section, { title: 'Kapazität je Schicht' }, resource.capacity.map((slice, index) => h('div', { class: 'cm-card', key: index },
-        h(Field, { id: 'cm-' + prefix + '-slice-' + index + '-calendar', label: 'Arbeitszeitkalender', value: slice.calendar, disabled: store.busy, options: [ { value: '', label: 'Kalender auswählen' }, ...calendarOptions.slice(1) ], onChange: value => { const next = T.clone(resource.capacity); next[index].calendar = value; changed('capacity', next); } }),
+        h(window.CaMundetUI.CalendarPicker, { store, id: 'cm-' + prefix + '-slice-' + index + '-calendar', label: 'Arbeitszeitkalender', value: slice.calendar, disabled: store.busy, placeholder: 'Kalender auswählen', onChange: value => { const next = T.clone(resource.capacity); next[index].calendar = value; changed('capacity', next); } }),
         h(Field, { id: 'cm-' + prefix + '-slice-' + index + '-capacity', label: 'Kapazität', type: 'number', step: 1, value: slice.capacity, disabled: store.busy, onChange: value => { const next = T.clone(resource.capacity); if (value === undefined) delete next[index].capacity; else next[index].capacity = value; changed('capacity', next); } })))),
-      field('costPerHour', 'Kosten pro Stunde', { type: 'number', min: 0, help: 'Währung: ' + (store.effective?.run?.currency || 'im Szenario nicht festgelegt') }),
-      field('fixedCost', 'Fixkosten je Einsatz', { type: 'number', min: 0 }),
-      !Array.isArray(resource.capacity) && field('calendar', 'Arbeitszeitkalender', { value: resource.calendar || '', options: calendarOptions, help: 'Ohne Auswahl gilt der Kalender default, falls vorhanden, sonst durchgehende Verfügbarkeit.' }),
+      field('costPerHour', 'Kosten pro Stunde', { type: 'number', min: 0, help: store.effective?.run?.currency }),
+      field('fixedCost', 'Fixkosten pro Einsatz', { type: 'number', min: 0 }),
+      !Array.isArray(resource.capacity) && h(window.CaMundetUI.CalendarPicker, { store, id: 'cm-' + prefix + '-calendar', value: resource.calendar, disabled: store.busy, onChange: value => changed('calendar', value) }),
       error && h(Note, { error: true }, 'Bitte geben Sie einen Namen und eine ganze Kapazität ab 1 ein.'),
       h('div', { class: 'cm-label' }, 'Zugeordnete Aufgaben (' + tasks.length + ')'),
-      tasks.length ? h('ul', { class: 'cm-task-list' }, tasks.map(task => h('li', { key: task.id }, h('button', { type: 'button', onClick: () => store.modeler.get('selection').select(task), title: 'Aufgabe im Diagramm auswählen' }, task.businessObject.name || task.id)))) : h(Note, null, 'Noch keiner Aufgabe zugeordnet.'));
+      tasks.length ? h('ul', { class: 'cm-task-list' }, tasks.map(task => h('li', { key: task.id }, h('button', { type: 'button', onClick: () => { store.modeler.get('selection').select(task); store.profileId = ''; store.renderDialogs?.(); requestAnimationFrame(() => store.changed()); }, title: 'Aufgabe im Diagramm auswählen' }, task.businessObject.name || task.id)))) : h(Note, null, 'Noch keiner Aufgabe zugeordnet.'));
   }
   function ProfilePopover({ store }) {
     const id = store.profileId;
     if (!id || !store.resources[id]) return null;
-    return h('aside', { id: 'camundet-profile', class: 'cm-popover', role: 'dialog', 'aria-label': 'Ressourcenprofil', onKeyDown: event => { if (event.key === 'Escape') { event.stopPropagation(); store.profileId = ''; store.changed(); } } },
-      h('div', { class: 'cm-section-heading' }, h(Chip, { store, id }), h(Button, { icon: 'close', title: 'Profil schließen', onClick: () => { store.profileId = ''; store.changed(); } })),
+    return h(Modal, { id: 'camundet-profile', title: store.resources[id].name || 'Neue Ressource', store, onClose: () => { store.profileId = ''; store.changed(); } },
       h(ProfileEditor, { store, resourceId: id, prefix: 'popover' }));
   }
   function ResourceManager({ store }) {
     const [ search, setSearch ] = useState('');
     const ids = Object.keys(store.resources).filter(id => (store.resources[id].name || id).toLocaleLowerCase('de').includes(search.toLocaleLowerCase('de')));
-    return h(Section, { title: 'Ressourcenprofile', action: h(Button, { id: 'cm-add-resource', icon: 'plus', title: 'Ressourcenprofil erstellen', disabled: !store.ready || store.busy, onClick: () => store.newResource() }) },
+    return h(Section, { title: 'Ressourcen verwalten', action: h(Button, { id: 'cm-add-resource', icon: 'plus', text: 'Ressource erstellen', disabled: !store.ready || store.busy, onClick: () => { const id = store.newResource(); if (id) store.openProfile(id); } }) },
       Object.keys(store.resources).length > 5 && h(Field, { id: 'cm-resource-search', label: 'Ressourcen suchen', type: 'search', value: search, onChange: setSearch }),
-      !ids.length && h(Note, null, search ? 'Keine passende Ressource gefunden.' : 'Noch keine Ressourcenprofile vorhanden.'),
+      !ids.length && h(Note, null, search ? 'Keine passende Ressource gefunden.' : 'Noch keine Ressourcen angelegt.'),
       ids.map(id => {
         const resource = store.resources[id];
-        const expanded = store.expandedResourceId === id;
         return h('article', { key: id, class: 'cm-card', 'data-profile': id },
-          h('div', { class: 'cm-section-heading' }, h(Chip, { store, id }), h(Button, { icon: 'settings', title: expanded ? 'Profil zuklappen' : 'Profil bearbeiten', onClick: () => { store.expandedResourceId = expanded ? '' : id; store.changed(); } })),
-          h(Note, null, P.kinds[store.visual(id).kind]?.[0] + '. ' + (resource.capacity === undefined ? 'Kapazität noch offen.' : Array.isArray(resource.capacity) ? 'Kapazität nach Schicht.' : 'Kapazität: ' + resource.capacity + '.')),
-          expanded && h(ProfileEditor, { store, resourceId: id, prefix: id }));
+          h('div', { class: 'cm-section-heading' }, h(Chip, { store, id }), h(Button, { icon: 'pencil', title: 'Ressource bearbeiten', onClick: () => store.openProfile(id) })),
+          h('div', { class: 'cm-resource-facts' }, h('span', null, P.kinds[store.visual(id).kind]?.[0]), h('strong', null, resource.capacity === undefined ? 'Kapazität offen' : Array.isArray(resource.capacity) ? 'Kapazität nach Schicht' : resource.capacity + ' ' + unitName(store.visual(id).kind, resource.capacity) + ' verfügbar')));
       }));
   }
   function Inheritance({ store, element, field, label, allowNone = false }) {
@@ -687,12 +775,18 @@
     const parent = store.parents.get(id);
     const mode = store.mode(id, field);
     const resolved = store.resolved(id, field);
-    const options = [ { value: 'inherit', label: parent ? 'Übernehmen' : 'Nicht festgelegt' }, { value: 'own', label: parent ? 'Individuell festlegen' : 'Standard festlegen' } ];
-    if (allowNone) options.push({ value: 'none', label: 'Keine Ressourcen' });
+    const source = resolved.source;
+    const lane = P.is(store.nodes.get(source), 'Lane');
+    const parentIsLane = P.is(store.nodes.get(parent), 'Lane');
+    const what = field === 'processingTime' ? 'Bearbeitungszeit' : field === 'fixedCost' ? 'Fixkosten' : 'Ressourcen';
+    let origin = mode === 'inherit' ? !source ? 'Keine ' + (field === 'processingTime' ? 'Bearbeitungszeit' : field === 'fixedCost' ? 'Fixkosten' : 'Ressourcen') + ' vorgegeben.' : lane ? 'Aus der Swimlane „' + store.label(source) + '“ übernommen.' : 'Aus den allgemeinen Prozesseinstellungen übernommen.' : '';
+    if (field === 'resources' && mode === 'inherit' && source && store.mode(source, field) === 'none') origin = lane ? 'Die Swimlane „' + store.label(source) + '“ verwendet ausdrücklich keine Ressourcen.' : 'In den allgemeinen Einstellungen sind Ressourcen ausdrücklich deaktiviert.';
+    const options = [ { value: 'inherit', label: parent ? parentIsLane ? 'Ressourcen der Swimlane verwenden' : 'Allgemeine Ressourcen verwenden' : 'Noch keine Vorgabe' }, { value: 'own', label: parent ? 'Ressourcen individuell zuordnen' : 'Ressourcen für Aufgaben vorgeben' }, { value: 'none', label: 'Keine Ressourcen verwenden' } ];
     return h('div', { class: 'cm-inheritance' },
-      h(Field, { id: 'cm-' + field + '-mode', label, options, value: mode, disabled: !store.ready || store.busy, onChange: value => store.setMode(id, field, value) }),
-      h(Note, null, mode === 'inherit' ? (resolved.source ? 'Übernommen aus „' + store.label(resolved.source) + '“.' : 'Keine übergeordnete Vorgabe vorhanden.') : mode === 'none' ? 'Für diese Ebene sind keine Ressourcen vorgesehen.' : parent ? 'Individuelle Einstellung. Übergeordnete Änderungen ersetzen diesen Wert nicht.' : 'Gilt für alle untergeordneten Elemente, die diese Einstellung übernehmen.'),
-      parent && mode !== 'inherit' && h(Button, { id: 'cm-reset-' + field, icon: 'reset', text: 'Übergeordnete Einstellung verwenden', disabled: store.busy, onClick: () => store.setMode(id, field, 'inherit') }));
+      allowNone ? h('fieldset', { class: 'cm-radio-group' }, h('legend', { class: 'cm-label' }, label), options.map(option => h('label', null, h('input', { id: 'cm-' + field + '-' + option.value, type: 'radio', name: 'cm-' + field + '-mode', value: option.value, checked: mode === option.value, disabled: !store.ready || store.busy, onChange: () => store.setMode(id, field, option.value) }), option.label))) :
+        h(Toggle, { id: 'cm-' + field + '-own', label: parent ? what + ' individuell festlegen' : what + ' festlegen', checked: mode === 'own', disabled: !store.ready || store.busy, onChange: checked => store.setMode(id, field, checked ? 'own' : 'inherit') }),
+      origin && h(Note, null, origin),
+      parent && mode !== 'inherit' && h(Button, { id: 'cm-reset-' + field, icon: 'reset', text: field === 'resources' ? parentIsLane ? 'Ressourcen der Swimlane verwenden' : 'Allgemeine Ressourcen verwenden' : parentIsLane ? what + ' der Swimlane verwenden' : 'Allgemeine ' + what + ' verwenden', disabled: store.busy, onClick: () => store.setMode(id, field, 'inherit') }));
   }
   function Assignments({ store, element }) {
     const [ search, setSearch ] = useState('');
@@ -702,47 +796,140 @@
     const editable = store.mode(id, 'resources') === 'own' && !store.busy;
     const available = Object.keys(store.resources).filter(key => !items.some(item => item.ref === key) && (store.resources[key].name || key).toLocaleLowerCase('de').includes(search.toLocaleLowerCase('de')));
     const setItems = next => store.setAssignments(id, { ...assignment, items: next });
-    return h(Section, { title: 'Ressourcenzuordnung' },
+    const create = () => { const resourceId = store.newResource(); if (!resourceId) return; if (editable) setItems([ ...items, { ref: resourceId } ]); store.openProfile(resourceId); };
+    const all = assignment?.selection !== 'or';
+    const first = items[0] && (store.resources[items[0].ref]?.name || 'Ressource 1');
+    const second = items[1] && (store.resources[items[1].ref]?.name || 'Ressource 2');
+    return h('div', null,
       h(Inheritance, { store, element, field: 'resources', label: 'Ressourcen verwenden', allowNone: true }),
       items.length ? items.map((item, index) => h('div', { class: 'cm-assignment', key: item.ref },
         h(Chip, { store, id: item.ref }),
-        h('div', { class: 'cm-grid' }, h(Field, { id: 'cm-quantity-' + index, label: 'Benötigte Einheiten', type: 'number', min: 1, step: 1, placeholder: '1 (Standard)', value: item.quantity, disabled: !editable, onChange: value => { const next = T.clone(items); if (value === undefined) delete next[index].quantity; else next[index].quantity = value; setItems(next); } }),
-          editable && h(Button, { icon: 'close', title: 'Zuordnung entfernen', onClick: () => setItems(items.filter((_, i) => i !== index)) })))) : h(Note, null, 'Keine Ressourcen zugeordnet.'),
+        h('div', { class: 'cm-quantity-row' }, editable ? h(Field, { id: 'cm-quantity-' + index, label: 'Gleichzeitig benötigte ' + unitName(store.visual(item.ref).kind), type: 'number', min: 1, step: 1, placeholder: '1 (Standard)', value: item.quantity, onChange: value => { const next = T.clone(items); if (value === undefined) delete next[index].quantity; else next[index].quantity = value; setItems(next); } }) : h(Note, null, (item.quantity ?? 1) + ' ' + unitName(store.visual(item.ref).kind, item.quantity ?? 1) + ' gleichzeitig'),
+          editable && h(Button, { icon: 'close', title: 'Zuordnung entfernen', onClick: () => setItems(items.filter((_, i) => i !== index)) })),
+        editable && item.quantity > 1 && h(Note, null, 'Die Aufgabe belegt ' + item.quantity + ' ' + unitName(store.visual(item.ref).kind) + ' gleichzeitig.'))) : null,
       editable && Object.keys(store.resources).length > 5 && h(Field, { id: 'cm-assignment-search', label: 'Ressource suchen', type: 'search', value: search, onChange: setSearch }),
-      editable && h(Field, { id: 'cm-add-assignment', label: 'Ressource hinzufügen', value: '', options: [ { value: '', label: available.length ? 'Ressource auswählen' : 'Keine weiteren Ressourcen verfügbar' }, ...available.map(key => ({ value: key, label: store.resources[key].name || 'Unbenannte Ressource' })) ], onChange: ref => { if (ref) setItems([ ...items, { ref } ]); } }),
-      items.length > 1 && h(Field, { id: 'cm-selection', label: 'Mehrere Ressourcen', disabled: !editable, value: assignment.selection || '', options: [ { value: '', label: 'Alle gemeinsam (Standard)' }, { value: 'and', label: 'Alle gemeinsam' }, { value: 'or', label: 'Eine verfügbare Alternative' } ], onChange: value => { const next = { ...assignment }; if (value) next.selection = value; else delete next.selection; store.setAssignments(id, next); } }));
+      editable && available.length > 0 && h(Field, { id: 'cm-add-assignment', label: 'Ressource hinzufügen', value: '', options: [ { value: '', label: 'Ressource auswählen' }, ...available.map(key => ({ value: key, label: store.resources[key].name || 'Unbenannte Ressource' })) ], onChange: ref => { if (ref) setItems([ ...items, { ref } ]); } }),
+      (editable || !Object.keys(store.resources).length) && h(Button, { id: 'cm-create-assignment-resource', icon: 'plus', text: 'Ressource erstellen', disabled: !store.ready || store.busy, onClick: create }),
+      items.length > 1 && h('div', { class: 'cm-resource-selection' }, h(Toggle, { id: 'cm-selection-all', label: 'Alle ausgewählten Ressourcen erforderlich', disabled: !editable, checked: all, onChange: checked => store.setAssignments(id, { ...assignment, selection: checked ? 'and' : 'or' }) }),
+        !all && h('strong', { class: 'cm-label' }, 'Eine der ausgewählten Ressourcen genügt'),
+        h(Note, null, all ? 'Beispiel: „' + first + '“ und „' + second + '“ müssen gleichzeitig verfügbar sein.' : 'Beispiel: Ist „' + first + '“ belegt, kann „' + second + '“ die Aufgabe übernehmen.'),
+        !all && h('span', { class: 'cm-hint', title: 'Bei mehreren freien Alternativen verwendet die Engine die erste Ressource der Liste. Der eingetragene Einheitenbedarf gilt für die jeweils gewählte Ressource.' }, 'Der angegebene Bedarf gilt für die gewählte Alternative.')));
   }
   function FixedCost({ store, element }) {
     const id = store.scopeId(element);
-    return h(Section, { title: 'Fixkosten' }, h(Inheritance, { store, element, field: 'fixedCost', label: 'Fixkosten festlegen' }),
-      h(Field, { id: 'cm-fixed-cost', label: 'Fixkosten je abgeschlossenem Vorgang', type: 'number', min: 0, value: store.resolved(id, 'fixedCost').value,
-        disabled: store.mode(id, 'fixedCost') !== 'own' || store.busy, onChange: value => store.setBinding(id, 'fixedCost', 'own', value), help: 'Währung: ' + (store.effective?.run?.currency || 'im Szenario nicht festgelegt') }));
+    const own = store.mode(id, 'fixedCost') === 'own';
+    const value = store.resolved(id, 'fixedCost').value;
+    return h('div', null, h(Inheritance, { store, element, field: 'fixedCost', label: 'Fixkosten festlegen' }),
+      own ? h(Field, { id: 'cm-fixed-cost', label: 'Fixkosten pro Ausführung', type: 'number', min: 0, value,
+        disabled: store.busy, onChange: number => store.setBinding(id, 'fixedCost', 'own', number), help: store.effective?.run?.currency }) : value !== undefined && h(Note, null, 'Fixkosten pro Ausführung: ' + value.toLocaleString('de-DE') + (store.effective?.run?.currency ? ' ' + store.effective.run.currency : '')));
+  }
+  function DialogHost({ store }) { return h('div', null, h(ProfilePopover, { store }), h(window.CaMundetUI.CalendarDialog, { store })); }
+  window.CaMundetUI = { h, Icon, Button, Field, Note, Section, Toggle, Modal, Chip, ProfilePopover, ResourceManager, Inheritance, Assignments, FixedCost, DialogHost };
+})();
+
+(function() {
+  'use strict';
+  const UI = window.CaMundetUI;
+  const T = window.CaMundetTiming;
+  const C = window.CaMundetCalendars;
+  const { h, Field, Note, Button } = UI;
+  const { useState, useEffect } = window.vendor.propertiesPanel.preact.hooks;
+  function newCalendar(store, assign) {
+    const id = 'calendar_' + window.crypto.randomUUID().replace(/-/g, '').slice(0, 12);
+    store.calendars[id] = { intervals: [] };
+    store.calendarChanges.add(id);
+    store.markDirty();
+    if (assign) assign(id);
+    store.openCalendar(id);
+  }
+  function CalendarPicker({ store, value, onChange, id, label = 'Arbeitszeitkalender', placeholder = 'Standardverfügbarkeit', disabled = false }) {
+    const standard = placeholder === 'Standardverfügbarkeit';
+    const effective = value || (standard && store.calendars.default ? 'default' : '');
+    const emptyLabel = standard ? store.calendars.default ? 'Standardkalender verwenden' : 'Immer verfügbar' : placeholder;
+    const options = [ { value: '', label: emptyLabel }, ...Object.keys(store.calendars).map(key => ({ value: key, label: store.calendarNames?.[key] || key })) ];
+    if (value && !store.calendars[value]) options.push({ value, label: 'Kalender nicht verfügbar' });
+    return h('div', { class: 'cm-calendar-picker' }, h(Field, { id, label, value: value || '', options, disabled, onChange }),
+      h('div', { class: 'cm-actions' }, h(Button, { id: id + '-edit', icon: 'pencil', title: 'Ausgewählten Kalender bearbeiten', disabled: disabled || !store.calendars[effective], onClick: () => store.openCalendar(effective) }),
+        h(Button, { id: id + '-new', icon: 'plus', title: 'Neuen Kalender erstellen', disabled, onClick: () => newCalendar(store, onChange) })));
+  }
+  function WeeklyTimeline({ calendar, selected, onSelect }) {
+    let total = 0;
+    const rows = C.days.map(([ day, name, short ]) => {
+      const intervals = C.merged(calendar, day);
+      const time = intervals.reduce((sum, [ from, to ]) => sum + to - from, 0);
+      total += time;
+      return h('button', { type: 'button', class: 'cm-week-row' + (selected.includes(day) ? ' is-selected' : ''), onClick: () => onSelect(day), title: name + ': ' + (intervals.length ? C.duration(time) : 'arbeitsfrei'), 'aria-label': name + ' bearbeiten' },
+        h('span', { class: 'cm-week-day' }, short),
+        h('span', { class: 'cm-week-track' }, intervals.map(([ from, to ]) => h('span', { class: 'cm-week-period', title: C.clock(from) + ' bis ' + C.clock(to), style: { left: from / 14.4 + '%', width: (to - from) / 14.4 + '%' } }))),
+        h('span', { class: 'cm-week-hours' }, time ? C.duration(time) : 'frei'));
+    });
+    return h('div', { class: 'cm-week' }, h('div', { class: 'cm-week-axis', 'aria-hidden': true }, [ '0', '6', '12', '18', '24 Uhr' ].map(text => h('span', null, text))), rows,
+      h('p', { class: 'cm-week-total', title: 'Feiertage und zusätzliche Datumsregeln können die tatsächliche Verfügbarkeit verändern.' }, total === 0 && calendar.intervals.some(interval => !C.weekly(interval)) ? 'Wochenarbeitszeit abhängig vom Kalenderdatum' : 'Regelmäßige Wochenarbeitszeit: ' + C.duration(total)));
+  }
+  function IntervalEditor({ intervals, onChange, disabled, prefix, allowAdd = true }) {
+    const error = C.validateRanges(intervals);
+    return h('div', null, intervals.map((interval, index) => {
+      const set = (key, value) => { const next = T.clone(intervals); next[index][key] = value; onChange(next); };
+      return h('div', { class: 'cm-interval-row', key: index }, h(Field, { id: prefix + '-from-' + index, label: 'Von', value: interval.from, placeholder: 'HH:MM', disabled, onChange: value => set('from', value) }),
+        h(Field, { id: prefix + '-to-' + index, label: 'Bis', value: interval.to, placeholder: 'HH:MM', disabled, onChange: value => set('to', value) }),
+        h(Button, { icon: 'close', title: 'Arbeitsintervall entfernen', disabled, onClick: () => onChange(intervals.filter((_, i) => i !== index)) }));
+    }), !intervals.length && h(Note, null, 'Arbeitsfrei. Noch keine Arbeitsintervalle eingetragen.'),
+    allowAdd && h(Button, { id: prefix + '-add', icon: 'plus', text: 'Arbeitsintervall hinzufügen', disabled, onClick: () => onChange([ ...intervals, { from: '', to: '' } ]) }),
+    intervals.length > 0 && h(Note, null, 'Für eine Pause zwei getrennte Arbeitsintervalle eintragen.'), error && h(Note, { error: true }, error));
+  }
+  function CalendarEditor({ store, id }) {
+    const calendar = store.calendars[id];
+    const [ selected, setSelected ] = useState([ 'MON' ]);
+    const [ draft, setDraft ] = useState(C.ranges(calendar, 'MON'));
+    const [ pending, setPending ] = useState(false);
+    useEffect(() => () => { store.calendarDraftPending = false; }, []);
+    const select = list => {
+      if (pending) { store.message = 'Bitte übernehmen oder verwerfen Sie zuerst die Zeiten für die ausgewählten Tage.'; store.changed(); return; }
+      setSelected(list); setDraft(list.length ? C.ranges(store.calendars[id], list[0]) : []);
+    };
+    const update = next => { store.calendars[id] = next; store.calendarChanges.add(id); store.markDirty(); };
+    const multiple = selected.length > 1;
+    const current = selected.length === 1 ? C.ranges(calendar, selected[0]) : draft;
+    const special = calendar.intervals.map((interval, index) => ({ interval, index })).filter(({ interval }) => !C.weekly(interval));
+    return h('div', { class: 'cm-calendar-editor' },
+      h(Field, { id: 'cm-calendar-name', label: 'Kalendername', value: store.calendarNames?.[id] || '', placeholder: 'Zum Beispiel Frühdienst', disabled: store.busy, onChange: value => { store.calendarNames = store.calendarNames || {}; store.calendarNames[id] = value; store.markDirty(); } }),
+      h(WeeklyTimeline, { calendar, selected, onSelect: day => select([ day ]) }),
+      h('fieldset', { class: 'cm-days cm-day-selection' }, h('legend', { class: 'cm-label' }, 'Wochentage bearbeiten'), C.days.map(([ day, name, short ]) => h('label', { title: name }, h('input', { type: 'checkbox', checked: selected.includes(day), disabled: store.busy, onChange: event => select(event.target.checked ? C.days.map(d => d[0]).filter(d => selected.includes(d) || d === day) : selected.filter(d => d !== day)) }), short))),
+      !selected.length ? h(Note, null, 'Wählen Sie einen oder mehrere Wochentage aus.') : h('div', { class: 'cm-day-editor' },
+        h('h3', null, multiple ? 'Gemeinsam bearbeiten: ' + selected.map(day => C.days.find(d => d[0] === day)[2]).join(', ') : C.days.find(day => day[0] === selected[0])[1]),
+        multiple && h(Note, null, 'Die Übernahme ersetzt nur die Wochenzeiten der ausgewählten Tage. Andere Tage bleiben unverändert.'),
+        h(IntervalEditor, { prefix: 'cm-week-interval', intervals: current, disabled: store.busy, onChange: intervals => {
+          if (multiple) { setDraft(intervals); setPending(true); store.calendarDraftPending = true; }
+          else update(C.replaceDays(calendar, selected, intervals));
+        } }),
+        multiple && h('div', { class: 'cm-actions' }, h(Button, { id: 'cm-apply-days', text: 'Zeiten für ausgewählte Tage übernehmen', primary: true, disabled: store.busy || Boolean(C.validateRanges(draft)), onClick: () => { setPending(false); store.calendarDraftPending = false; update(C.replaceDays(calendar, selected, draft)); } }),
+          pending && h(Button, { text: 'Änderungen verwerfen', onClick: () => { setDraft(C.ranges(calendar, selected[0])); setPending(false); store.calendarDraftPending = false; store.message = ''; store.changed(); } }))),
+      special.length > 0 && h('details', { class: 'cm-extra-rules' }, h('summary', null, 'Zusätzliche Kalenderregeln (' + special.length + ')'),
+        h(Note, null, 'Monats-, Datums- und weitere vorhandene Regeln bleiben von der Wochenplanung unberührt.'),
+        special.map(({ interval, index }) => h('div', { class: 'cm-card', key: index }, h(IntervalEditor, { prefix: 'cm-special-' + index, intervals: [ interval ], disabled: store.busy, allowAdd: false, onChange: next => {
+          const result = T.clone(calendar); if (!next.length) result.intervals.splice(index, 1); else result.intervals[index] = { ...interval, from: next[0].from, to: next[0].to }; update(result);
+        } })))),
+      calendar.intervals.length === 0 && h(Note, { error: true }, 'Bitte tragen Sie mindestens ein Arbeitsintervall ein, bevor Sie speichern.'));
   }
   function Calendars({ store }) {
-    const [ current, setCurrent ] = useState('');
-    const calendar = store.calendars[current];
-    const update = next => { store.calendars[current] = next; store.calendarChanges.add(current); store.markDirty(); };
-    const days = [ [ 'MON', 'Mo' ], [ 'TUE', 'Di' ], [ 'WED', 'Mi' ], [ 'THU', 'Do' ], [ 'FRI', 'Fr' ], [ 'SAT', 'Sa' ], [ 'SUN', 'So' ] ];
-    return h('details', { class: 'cm-section' }, h('summary', { class: 'cm-section-heading' }, 'Arbeitszeitkalender'),
-      h(Field, { id: 'cm-calendar-choice', label: 'Kalender bearbeiten', value: current, options: [ { value: '', label: 'Kalender auswählen' }, ...Object.keys(store.calendars).map(id => ({ value: id, label: store.calendarNames?.[id] || id })) ], onChange: setCurrent }),
-      h(Button, { icon: 'plus', text: 'Kalender erstellen', disabled: store.busy || !store.ready, onClick: () => {
-        const id = 'calendar_' + window.crypto.randomUUID().replace(/-/g, '').slice(0, 12);
-        store.calendars[id] = { intervals: [] }; store.calendarChanges.add(id); setCurrent(id); store.markDirty();
-      } }),
-      calendar && h('div', null,
-        h(Field, { id: 'cm-calendar-name', label: 'Bezeichnung', value: store.calendarNames?.[current] || '', disabled: store.busy, onChange: value => { store.calendarNames = store.calendarNames || {}; store.calendarNames[current] = value; store.markDirty(); } }),
-        calendar.intervals.map((interval, index) => {
-          const setInterval = next => { const result = T.clone(calendar); result.intervals[index] = next; update(result); };
-          const complex = interval.monthDays || interval.monthWeekdays || interval.dates;
-          return h('div', { class: 'cm-card', key: index },
-            complex ? h(Note, null, 'Die vorhandene Monats- oder Datumsregel bleibt erhalten.') : h('fieldset', { class: 'cm-days' }, h('legend', { class: 'cm-label' }, 'Wochentage'), days.map(([ value, label ]) => h('label', { title: value }, h('input', { type: 'checkbox', disabled: store.busy, checked: interval.days?.includes(value) || false, onChange: event => setInterval({ ...interval, days: event.target.checked ? [ ...(interval.days || []), value ] : (interval.days || []).filter(day => day !== value) }) }), label))),
-            h('div', { class: 'cm-grid' }, h(Field, { id: 'cm-calendar-from-' + index, label: 'Von', value: interval.from, placeholder: '09:00', disabled: store.busy, onChange: value => setInterval({ ...interval, from: value }) }),
-              h(Field, { id: 'cm-calendar-to-' + index, label: 'Bis', value: interval.to, placeholder: '17:00', disabled: store.busy, onChange: value => setInterval({ ...interval, to: value }) })),
-            h(Button, { text: 'Intervall entfernen', disabled: store.busy, onClick: () => update({ ...calendar, intervals: calendar.intervals.filter((_, i) => i !== index) }) }));
-        }),
-        h(Button, { icon: 'plus', text: 'Zeitintervall hinzufügen', disabled: store.busy, onClick: () => update({ ...calendar, intervals: [ ...calendar.intervals, { days: [], from: '', to: '' } ] }) })));
+    const ids = Object.keys(store.calendars);
+    return h('div', null, h('div', { class: 'cm-section-heading' }, h('span', null, 'Wiederverwendbare Wochenpläne'), h(Button, { id: 'cm-add-calendar', icon: 'plus', text: 'Kalender erstellen', disabled: !store.ready || store.busy, onClick: () => newCalendar(store) })),
+      !ids.length && h(Note, null, 'Noch keine Arbeitszeitkalender vorhanden.'), ids.map(id => {
+        const minutes = C.days.reduce((sum, [ day ]) => sum + C.merged(store.calendars[id], day).reduce((time, [ from, to ]) => time + to - from, 0), 0);
+        return h('article', { class: 'cm-card cm-calendar-card', key: id }, h('div', null, h('strong', null, store.calendarNames?.[id] || id), h('div', { class: 'cm-hint' }, minutes === 0 && store.calendars[id].intervals.some(interval => !C.weekly(interval)) ? 'Arbeitszeit nach Kalenderdatum' : 'Regelmäßig ' + C.duration(minutes) + ' pro Woche')),
+          h(Button, { icon: 'pencil', title: 'Kalender bearbeiten', onClick: () => store.openCalendar(id) }));
+      }));
   }
-  window.CaMundetUI = { h, Icon, Button, Field, Note, Section, Chip, ProfilePopover, ResourceManager, Inheritance, Assignments, FixedCost, Calendars };
+  function CalendarDialog({ store }) {
+    if (!store.calendarOpen || !store.calendars[store.calendarId]) return null;
+    return h(UI.Modal, { title: store.calendarNames?.[store.calendarId] || 'Arbeitszeitkalender', id: 'cm-calendar-dialog', store, onClose: () => {
+      if (store.calendarDraftPending) store.message = 'Bitte übernehmen oder verwerfen Sie zuerst die Zeiten für die ausgewählten Tage.';
+      else store.calendarOpen = false;
+      store.changed();
+    } },
+      h(CalendarEditor, { store, id: store.calendarId, key: store.calendarId }));
+  }
+  Object.assign(UI, { CalendarPicker, CalendarEditor, CalendarDialog, Calendars, newCalendar });
 })();
 
 (function() {
@@ -769,6 +956,7 @@
   function CaMundetScenario(eventBus) {
     const store = new P.ProjectStore(() => {
       eventBus.fire('propertiesPanel.providersChanged');
+      if (!store.destroyed) store.renderDialogs?.();
       if (!store.overlayPending && store.modeler && !store.destroyed) {
         store.overlayPending = true;
         requestAnimationFrame(() => { store.overlayPending = false; if (!store.destroyed) drawIndicators(store); });
@@ -814,8 +1002,6 @@
     });
     const children = [ h('div', { class: 'cm-section-heading' }, h('span', { class: 'cm-brand' }, 'CaMundet'), h('span', { class: 'cm-hint', title: store.path }, store.path ? T.basename(store.path) : 'Szenario')) ];
     if (P.is(element, 'Collaboration') && store.processes?.length > 1) children.push(h(UI.Field, { id: 'cm-process', label: 'Prozess', value: store.activeProcessId, options: store.processes.map(p => ({ value: p.id, label: p.name || p.id })), onChange: value => { store.activeProcessId = value; store.changed(); } }));
-    children.push(h(UI.Note, null, store.label(store.scopeId(element))));
-    children.push(h(UI.ProfilePopover, { store }));
     children.push(h('div', { class: 'cm-actions' },
       h(UI.Button, { id: 'cm-save', icon: 'save', text: 'Speichern', title: 'Szenario und CaMundet-Einstellungen speichern', primary: true, disabled: !store.ready || store.busy, onClick: run(() => store.save()) }),
       h(UI.Button, { id: 'cm-open', icon: 'folder', title: 'Szenario laden', disabled: store.busy || !store.io, onClick: run(async () => {
@@ -850,7 +1036,7 @@
     const id = store.scopeId(element);
     const binomial = store.distribution(id)?.type === 'binomial';
     return h(SelectEntry, { ...props, label: 'Zeiteinheit',
-      description: binomial ? 'Lila liefert bei der Binomialverteilung ganzzahlige Sekunden. Anzahl und Wahrscheinlichkeit sind dimensionslos.' : 'Zeitwerte werden in der Szenariodatei in Sekunden gespeichert.',
+      description: binomial ? 'Diese Verteilung liefert ganze Sekunden. Anzahl und Wahrscheinlichkeit haben keine Zeiteinheit.' : undefined,
       disabled: !store.ready || store.busy || binomial,
       getValue: () => store.unit(id),
       getOptions: () => [ { value: 's', label: 'Sekunden' }, { value: 'min', label: 'Minuten' }, { value: 'h', label: 'Stunden' } ],
@@ -902,8 +1088,8 @@
   function ValidationEntry(props) {
     const dist = props.store.distribution(props.store.scopeId(props.element));
     let text = T.validate(dist);
-    if (!text && dist?.type === 'user' && Math.abs(dist.points.reduce((sum, point) => sum + point.probability, 0) - 1) > 1e-9) text = 'Lila normiert die Wahrscheinlichkeiten beim Simulieren auf eine Summe von 1.';
-    if (!text && dist?.type === 'normal') text = 'Lila begrenzt negative Stichproben dieser Normalverteilung auf 0.';
+    if (!text && dist?.type === 'user' && Math.abs(dist.points.reduce((sum, point) => sum + point.probability, 0) - 1) > 1e-9) text = 'Die Wahrscheinlichkeiten werden beim Simulieren auf eine Summe von 1 normiert.';
+    if (!text && dist?.type === 'normal') text = 'Negative Zeitwerte werden beim Simulieren auf 0 begrenzt.';
     return text ? h('div', { class: 'bio-properties-panel-entry', 'data-entry-id': props.id },
       h('div', { class: T.validate(dist) ? 'bio-properties-panel-error' : 'bio-properties-panel-description', role: 'status' }, text)) : null;
   }
@@ -911,11 +1097,14 @@
     return h('div', { class: 'cm-panel', 'data-entry-id': props.id }, h(props.view, props));
   }
   function TimeModeEntry(props) {
-    return h(UI.Section, { title: 'Bearbeitungszeit' }, h(UI.Inheritance, { ...props, field: 'processingTime', label: 'Bearbeitungszeit festlegen' }));
+    return h(UI.Inheritance, { ...props, field: 'processingTime', label: 'Bearbeitungszeit festlegen' });
+  }
+  function DefaultAssignments(props) {
+    return h(UI.Section, { title: 'Standardzuordnung für Aufgaben' }, h(UI.Assignments, props));
   }
   function InheritedTimeEntry({ store, element }) {
     const dist = store.distribution(store.scopeId(element));
-    if (!dist) return h(UI.Note, null, 'Keine Bearbeitungszeit vorgegeben.');
+    if (!dist) return null;
     return h('div', null, h(UI.Note, null, T.types[dist.type]?.[0] || dist.type),
       Object.entries(dist).filter(([ key ]) => key !== 'type').map(([ key, value ]) => h(UI.Note, null,
         (labels[key] || key) + ': ' + (Array.isArray(value) ? value.map(point => point.value + ' s (' + point.probability + ')').join(', ') : value + (T.timeKeys.includes(key) ? ' s' : '')))));
@@ -935,26 +1124,27 @@
       const scopedElement = { ...element, id: store.scopeId(element) };
       const entry = (id, component, extra = {}) => ({ id, component, element: scopedElement, store, ...extra, isEdited: () => false });
       const panel = (id, view) => entry(id, PanelEntry, { view });
-      const entries = [ entry('cm-simulation-info', SimulationInfo, { element }) ];
       const general = P.is(element, 'Participant') || P.is(element, 'Process') || P.is(element, 'Collaboration');
-      if (general) entries.push(panel('cm-resource-manager', UI.ResourceManager));
+      const result = [ { id: 'camundet-settings', label: 'Simulationseinstellungen', entries: [ entry('cm-simulation-info', SimulationInfo, { element }), panel('cm-project-validation', ProjectValidation) ] } ];
       if (general || P.is(element, 'Task') || P.is(element, 'Lane')) {
-        entries.push(panel('cm-assignments', UI.Assignments));
-        entries.push(panel('cm-time-mode', TimeModeEntry));
+        const resources = general ? [ panel('cm-resource-manager', UI.ResourceManager), panel('cm-default-assignments', DefaultAssignments) ] : [ panel('cm-assignments', UI.Assignments) ];
+        result.push({ id: 'camundet-resources', label: 'Simulationsressourcen', entries: resources });
+        if (general) result.push({ id: 'camundet-calendars', label: 'Arbeitszeitkalender', entries: [ panel('cm-calendars', UI.Calendars) ] });
+        const entries = [ panel('cm-time-mode', TimeModeEntry) ];
         if (store.mode(scopedElement.id, 'processingTime') === 'own') {
-          entries.push(entry('cm-distribution', DistributionEntry), entry('cm-unit', UnitEntry));
+          entries.push(entry('cm-distribution', DistributionEntry));
           const dist = store.distribution(scopedElement.id);
+          if (dist) entries.push(entry('cm-unit', UnitEntry));
           const fields = T.types[dist?.type]?.[1] || [];
           for (const parameter of fields) entries.push(parameter === 'points' ? entry('cm-points', PointsEntry) : entry('cm-' + parameter, ParameterEntry, { parameter }));
           entries.push(entry('cm-validation', ValidationEntry));
         } else {
           entries.push(panel('cm-inherited-time', InheritedTimeEntry));
         }
-        entries.push(panel('cm-fixed-cost', UI.FixedCost));
-        if (general) entries.push(panel('cm-calendars', UI.Calendars));
-        entries.push(panel('cm-project-validation', ProjectValidation));
+        result.push({ id: 'camundet-times', label: 'Simulationszeiten', entries });
+        result.push({ id: 'camundet-costs', label: 'Simulationskosten', entries: [ panel('cm-fixed-cost', UI.FixedCost) ] });
       }
-      return groups.concat([ { id: 'camundet-simulation', label: 'Simulation', entries } ]);
+      return groups.concat(result);
     };
   };
 
@@ -968,12 +1158,35 @@
         store.dialog = props._getGlobal('dialog');
         store.modelPath = tab.file?.path || '';
         store.attach(modeler);
+        const dialogRoot = document.createElement('div');
+        dialogRoot.className = 'cm-dialog-host';
+        document.body.appendChild(dialogRoot);
+        store.renderDialogs = () => {
+          const panel = document.querySelector('.bio-properties-panel');
+          if (panel) {
+            const style = getComputedStyle(panel);
+            for (const token of [ 'surface', 'surface-subtle', 'text', 'text-subtle', 'border-subtle', 'border-input', 'primary', 'focus', 'danger' ]) {
+              const value = style.getPropertyValue('--bio-' + token).trim();
+              if (value) dialogRoot.style.setProperty('--bio-' + token, value);
+            }
+          }
+          vendor.preact.root.render(h(UI.DialogHost, { store }), dialogRoot);
+        };
+        store.ensureProperties = () => {
+          const panel = document.querySelector('.bio-properties-panel');
+          if (!panel || !panel.getBoundingClientRect().width) props.triggerAction('toggleProperties');
+        };
+        modeler.get('editorActions').register({
+          'camundet-settings': () => store.openGeneral('settings'),
+          'camundet-resources': () => store.openGeneral('resources'),
+          'camundet-calendars': () => store.openGeneral('calendars')
+        });
         store.confirmDiscard = async () => {
           const answer = await store.dialog.show({ type: 'question', title: 'Ungespeicherte Szenarioänderungen', message: 'Möchten Sie die ungespeicherten Änderungen am Szenario verwerfen?', buttons: [ { id: 'discard', label: 'Änderungen verwerfen' }, { id: 'cancel', label: 'Abbrechen' } ] });
           return answer === 'discard';
         };
         if (store.modelPath) store.load(store.modelPath.replace(/\.bpmn$/i, '') + '.scenario.json', true);
-        modeler.on('diagram.destroy', () => stores.delete(tab.id));
+        modeler.on('diagram.destroy', () => { stores.delete(tab.id); vendor.preact.root.render(null, dialogRoot); dialogRoot.remove(); });
       });
       const saved = props.subscribe('tab.saved', ({ tab }) => {
         const store = stores.get(tab.id);

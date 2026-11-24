@@ -4,9 +4,19 @@ CaMundet ist ein eigenständiges Plugin für den Camunda Desktop Modeler zur qua
 
 ## Entwicklungsstand
 
-Stand: 24. November 2026. A01 bis A03 sind abgeschlossen. A04 ist lokal implementiert und praktisch geprüft; die visuelle Abnahme steht noch aus. A05 wurde nicht begonnen. Geprüfte Anwendung: **Camunda Desktop Modeler 5.51.0 unter Linux**.
+Stand: 24. November 2026. A01 bis A03 sind abgeschlossen. A04 ist funktional implementiert, wegen der bisherigen Benutzerführung aber noch nicht visuell abgenommen. A04.1 überarbeitet die Oberfläche und ist lokal implementiert und praktisch geprüft. Die visuelle Abnahme steht aus. A05 wurde nicht begonnen. Geprüfte Anwendung: **Camunda Desktop Modeler 5.51.0 unter Linux**.
 
-Die Gruppe **Simulation** bietet:
+Die Oberfläche ist in unabhängig aufklappbare Gruppen gegliedert:
+
+| Gruppe | Allgemeine Ebene | Swimlane und Aufgabe |
+| --- | --- | --- |
+| Simulationseinstellungen | Szenario laden, speichern und Diagrammindikatoren schalten | Gleiche Szenarioaktionen |
+| Simulationsressourcen | Ressourcen verwalten und Standardzuordnung festlegen | Benötigte Ressourcen zuordnen oder übernehmen |
+| Arbeitszeitkalender | Kalender verwalten und Wochenpläne bearbeiten | Direkt aus einem Ressourcenprofil erreichbar |
+| Simulationszeiten | Allgemeine Bearbeitungszeit festlegen | Zeit übernehmen oder individuell festlegen |
+| Simulationskosten | Allgemeine Fixkosten festlegen | Kosten übernehmen oder individuell festlegen |
+
+CaMundet bietet:
 
 - Zentrale Ressourcenprofile mit Name, Ressourcentyp, Farbe, Symbol, Kapazität, Kosten und optionalem Arbeitszeitkalender.
 - Allgemeine Vorgaben für Ressourcen, Bearbeitungszeiten und Fixkosten sowie abweichende Einstellungen für Swimlanes und Aufgaben.
@@ -14,13 +24,17 @@ Die Gruppe **Simulation** bietet:
 - Anklickbare Ressourcen-Chips und einblendbare Diagrammindikatoren, die direkt zum Ressourcenprofil führen.
 - Das Speichern und erneute Laden nativer Szenariodateien mit getrennten CaMundet-Einstellungen.
 
+Bearbeitungszeiten und Fixkosten werden über Checkboxen individuell aktiviert. Ressourcen unterscheiden weiterhin zwischen Übernahme, eigener Zuordnung und ausdrücklich keinen Ressourcen. Nur passende Eingabefelder werden angezeigt. Mehrere Ressourcen können gemeinsam erforderlich sein oder als Alternativen dienen; kurze Beispiele erklären den Unterschied.
+
 Individuelle Werte bleiben bei Änderungen übergeordneter Vorgaben erhalten. Sie lassen sich ausdrücklich zurücksetzen. Aufgaben ohne Swimlane übernehmen die allgemeinen Einstellungen ihres Prozesses. Mehrere Ressourcen und ihr jeweiliger Einheitenbedarf sind konfigurierbar. Eine Aufgabe kann auch ausdrücklich ohne Ressourcen arbeiten.
 
 Die Ressourcenverwaltung verwendet wiederverwendbare Cards, Chips, Eingabefelder und Profilansichten. Symbole und Farben kennzeichnen Ressourcen durchgehend. Die Komponenten übernehmen die Farbvariablen des Properties Panels. Diagrammindikatoren sind temporäre Overlays; BPMN-Farben, XML und Layout bleiben unverändert.
 
 ## Bedienung und Speicherung
 
-Für die allgemeinen Einstellungen den Prozess, seinen Pool oder die freie Diagrammfläche auswählen. Bei mehreren Prozessen lässt sich der gewünschte Prozess in CaMundet auswählen. Ein Klick auf eine Swimlane oder Aufgabe öffnet die entsprechenden Einstellungen. Die Herkunft übernommener Werte wird angezeigt.
+Für die allgemeinen Einstellungen den Prozess, seinen Pool oder die freie Diagrammfläche auswählen. Bei mehreren Prozessen lässt sich der gewünschte Prozess in CaMundet auswählen. Ein Klick auf eine Swimlane oder Aufgabe zeigt die passenden Gruppen. Die Herkunft übernommener Werte wird angezeigt. Über **Plugins > CaMundet** sind die allgemeinen Einstellungen, die Ressourcenverwaltung und die Kalender direkt erreichbar. Dafür wird die unterstützte Menü-Erweiterung des Modelers verwendet, kein Umbau der Anwendung.
+
+Ein Stift neben jeder Kalenderauswahl öffnet den gewählten Kalender direkt in einem Dialog. Dort lassen sich einzelne oder mehrere Wochentage bearbeiten, Pausen durch getrennte Arbeitsintervalle darstellen und die regelmäßige Wochenarbeitszeit ablesen. Über das Pluszeichen lässt sich auch unmittelbar ein neuer Kalender erstellen.
 
 **Speichern** sichert das Szenario und die zugehörigen CaMundet-Einstellungen. Das Speichern des BPMN-Modells allein sichert keine Szenarioänderungen. Für die Arbeit werden zwei Dateien verwendet:
 
@@ -29,7 +43,7 @@ Für die allgemeinen Einstellungen den Prozess, seinen Pool oder die freie Diagr
 
 Beide Dateien sollten gemeinsam gesichert werden. Bestehende Lila-Szenariovererbung über `extends` bleibt erhalten. Nicht betroffene und unbekannte Szenariofelder werden inhaltlich bewahrt. Externe Änderungen, etwa durch einen MCP-Client, werden beim erneuten Laden oder beim Aktivieren des Fensters berücksichtigt. Bei gleichzeitig ungespeicherten Änderungen verhindert der Dateiabgleich ein ungeprüftes Überschreiben. Eine automatische Zusammenführung konkurrierender Änderungen ist nicht implementiert.
 
-Mehr zur Bedienung steht in [Ressourcen und Vererbung](docs/RESSOURCEN.md) und [Bearbeitungszeiten](docs/BEARBEITUNGSZEITEN.md).
+Mehr zur Bedienung steht in [Benutzerführung und Wochenplanung](docs/BEDIENUNG.md), [Ressourcen und Vererbung](docs/RESSOURCEN.md) und [Bearbeitungszeiten](docs/BEARBEITUNGSZEITEN.md).
 
 ## Lokale Installation
 
@@ -49,9 +63,9 @@ Nach Änderungen unter `src/` erzeugt `npm run build` die Datei `plugin/client.j
 
 `examples/ressourcen.bpmn` enthält einen Beispielprozess mit zwei Swimlanes. Das zugehörige Szenario enthält zunächst keine quantitativen Vorgaben und keine Laufkonfiguration. Es dient der Konfiguration, nicht als bereits ausführbares Simulationsprojekt.
 
-Die Arbeitskopie für die visuelle Abnahme liegt unter `work/a04/ressourcen.bpmn`. Die dort ausdrücklich eingegebenen Zahlen sind reine Bedienbeispiele, keine erhobenen Prozessdaten und keine Simulationsergebnisse. `work/` wird nicht in Git aufgenommen.
+Die Arbeitskopie für die aktuelle visuelle Abnahme liegt unter `work/a041/ressourcen.bpmn`. Sie enthält mehrere Ressourcen und unterschiedliche Kalender einschließlich Arbeitsintervallen mit Pausen. Die dort ausdrücklich eingegebenen Zahlen sind reine Bedienbeispiele, keine erhobenen Prozessdaten und keine Simulationsergebnisse. `work/` wird nicht in Git aufgenommen.
 
-Die acht Abnahmeschritte zu Profilen, allgemeinen Vorgaben, Swimlane- und Aufgabenabweichungen, Zurücksetzen, Profilaufruf, Speicherung und Formatprüfung wurden praktisch durchgeführt. Die erzeugte native Szenariodatei wurde gegen das offizielle JSON-Schema geprüft. BPMN-XML und Originalreferenzen blieben unverändert.
+Die sechs praktischen A04.1-Prüfungen umfassen die Gruppen je Ebene, Ressourcenbearbeitung, verständliche Mehrfachzuordnung, direkten Kalenderzugriff, Tageszeiten mit Pausen sowie Speichern und erneutes Laden. Die native Szenariodatei bleibt mit dem offiziellen Schema kompatibel. Vorhandene Zeiten, Kosten und Vererbungszustände bleiben erhalten. BPMN-XML und Originalreferenzen wurden nicht verändert.
 
 ## Weitere Entwicklung
 

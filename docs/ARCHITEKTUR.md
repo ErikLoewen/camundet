@@ -2,7 +2,9 @@
 
 ## Aktueller Aufbau
 
-CaMundet verwendet die native Plugin-Schnittstelle des Camunda Desktop Modeler. `src/timing.js` enthält die kompatiblen Verteilungsparameter und den Dateizugriff. `src/project.js` verwaltet Ressourcen, Editorzustand, Vererbung und die Auflösung in native Szenariodaten. `src/ui.js` stellt wiederverwendbare Komponenten bereit. `src/client.js` verbindet diese Teile mit Properties Panel, Dateidialogen und temporären Diagrammoverlays.
+CaMundet verwendet die native Plugin-Schnittstelle des Camunda Desktop Modeler. `src/timing.js` enthält die kompatiblen Verteilungsparameter und den Dateizugriff. `src/project.js` verwaltet Ressourcen, Editorzustand, Vererbung und die Auflösung in native Szenariodaten. `src/ui.js` stellt wiederverwendbare Komponenten bereit. `src/calendars.js` und `src/calendar-ui.js` bereiten native Wochenintervalle für die Bearbeitung und Darstellung auf. Das ist keine Simulationsausführung. `src/client.js` verbindet diese Teile mit fünf Properties-Panel-Gruppen, Dialogen und temporären Diagrammoverlays.
+
+`plugin/menu.js` nutzt die unterstützte Menü-Schnittstelle des Modelers. Die Einträge unter „Plugins > CaMundet“ rufen registrierte Editoraktionen auf. Sie wählen den passenden Prozess und öffnen die gewünschte Gruppe. Ein zusätzliches, frei platziertes Hauptmenü würde über diese Schnittstelle hinausgehen und wurde nicht eingebaut. Ressourcen- und Kalenderdialoge liegen außerhalb des schmalen Properties Panels, damit ihre Bedienung nicht von dessen Scrollposition abhängt.
 
 Das Modell bleibt die Quelle für Prozess-, Swimlane- und Aufgabenbeziehungen. Die Zuordnung verwendet BPMN-IDs und die semantischen `flowNodeRef`-Verweise, nicht geometrische Positionen oder Namen. Verschachtelte Swimlanes berücksichtigen die spezifischste Ebene. Eine Aufgabe in mehreren gleichrangigen Swimlanes wird als mehrdeutig gemeldet; CaMundet wählt nicht stillschweigend eine Zuordnung.
 
