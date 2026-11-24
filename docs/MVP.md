@@ -1,7 +1,7 @@
 # MVP — 24 November 2026
 
-- A01: initialize private repository, inspect fixtures and verify actual format.
-- A02: load native Camunda plugin, add Simulation properties group.
+- A01: completed — private repository initialized, fixtures inspected, initial commit pushed.
+- A02: implemented locally — native plugin loaded in Camunda Desktop Modeler 5.51.0; Simulation properties group verified. Awaiting visual acceptance. Read-only scope; no parameter editing or simulation run yet.
 - A03: edit task duration, units and supported distributions; normalize per Lila schema.
 - A04: edit fixed costs, resource references, capacity, hourly costs and calendars.
 - A05: edit arrival parameters and branch probabilities; validate inputs.

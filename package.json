@@ -1,0 +1,12 @@
+{
+  "name": "camunda-lila-simulation",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Native Camunda Desktop Modeler plugin for Lila simulation scenarios",
+  "scripts": {
+    "test": "node --test test/plugin.test.cjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
