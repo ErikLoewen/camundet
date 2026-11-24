@@ -668,6 +668,8 @@
     save: [ 'M4 3h13l4 4v14H3V3z', 'M7 3v6h9V3M7 21v-8h10v8' ],
     folder: [ 'M3 5h7l2 3h9v12H3z' ],
     plus: [ 'M12 5v14M5 12h14' ],
+    minus: [ 'M5 12h14' ],
+    info: [ 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0', 'M12 11v6M12 7v.1' ],
     close: [ 'M6 6l12 12M18 6 6 18' ],
     settings: [ 'M4 7h16M4 17h16M8 4v6M16 14v6' ],
     reset: [ 'M4 10a8 8 0 1 1 2 8M4 4v6h6' ],
@@ -681,12 +683,37 @@
   function Button({ text, icon, title, onClick, disabled, id, primary = false }) {
     return h('button', { id, type: 'button', class: 'cm-button' + (primary ? ' cm-button-primary' : ''), title: title || text, onClick, disabled, 'aria-label': title || text }, icon && h(Icon, { name: icon }), text);
   }
-  function Field({ label, value, onChange, type = 'text', options, help, disabled, id, placeholder, min, step, rows, invalid }) {
-    const props = { id, name: id, value: value === undefined ? '' : value, disabled, placeholder, min, step: step || 'any', class: 'cm-input', 'aria-invalid': invalid || undefined,
+  function Field({ label, value, onChange, type = 'text', options, help, disabled, id, placeholder, min, step, rows, invalid, suffix }) {
+    const error = type === 'number' && value !== undefined && (!Number.isFinite(value) || (min !== undefined && value < min) || (step === 1 && !Number.isInteger(value))) ? step === 1 ? 'Bitte eine ganze Zahl ab ' + (min ?? 1) + ' eingeben.' : 'Bitte eine Zahl ab ' + (min ?? 0) + ' eingeben.' : '';
+    const props = { id, name: id, value: value === undefined ? '' : value, disabled, placeholder, min, step: step || 'any', class: 'cm-input', 'aria-invalid': invalid || Boolean(error) || undefined,
       onInput: event => onChange(type === 'number' ? (event.target.value === '' || event.target.validity.badInput ? undefined : Number(event.target.value)) : event.target.value) };
     const control = options ? h('select', props, options.map(option => h('option', { key: option.value, value: option.value }, option.label))) :
       type === 'textarea' ? h('textarea', { ...props, rows: rows || 3 }) : h('input', { ...props, type });
-    return h('label', { class: 'cm-field' }, h('span', { class: 'cm-label', title: help }, label), control, help && h('span', { class: 'cm-hint' }, help));
+    return h('label', { class: 'cm-field' }, h('span', { class: 'cm-label', title: help }, label), suffix ? h('span', { class: 'cm-input-affix' }, control, h('span', null, suffix)) : control, help && h('span', { class: 'cm-hint' }, help), error && h('span', { class: 'cm-error', role: 'alert' }, error));
+  }
+  function Info({ text }) { return h('span', { class: 'cm-info', tabIndex: 0, role: 'img', 'aria-label': text, title: text }, h(Icon, { name: 'info', size: 14 })); }
+  function Stepper({ id, value, onChange, disabled, label }) {
+    const numeric = value ?? 1;
+    return h('div', { class: 'cm-stepper', role: 'group', 'aria-label': label },
+      h(Button, { icon: 'minus', title: 'Anzahl verringern', disabled: disabled || !Number.isFinite(numeric) || numeric <= 1, onClick: () => onChange(numeric - 1) }),
+      h('input', { id, type: 'number', min: 1, step: 1, value: value ?? '', placeholder: '1', disabled, 'aria-label': label, onInput: event => onChange(event.target.value === '' || event.target.validity.badInput ? undefined : Number(event.target.value)) }),
+      h(Button, { icon: 'plus', title: 'Anzahl erhöhen', disabled: disabled || !Number.isFinite(numeric), onClick: () => onChange(numeric + 1) }));
+  }
+  function duration(value) {
+    if (!Number.isFinite(value)) return 'Nicht angegeben';
+    const factor = value !== 0 && value % 3600 === 0 ? 3600 : value !== 0 && value % 60 === 0 ? 60 : 1;
+    const number = value / factor;
+    const exact = Number(number.toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 20 })) === number;
+    const text = exact ? number.toLocaleString('de-DE', { maximumFractionDigits: 20 }) : String(number);
+    return text + (factor === 3600 ? Math.abs(number) === 1 ? ' Stunde' : ' Stunden' : factor === 60 ? Math.abs(number) === 1 ? ' Minute' : ' Minuten' : Math.abs(number) === 1 ? ' Sekunde' : ' Sekunden');
+  }
+  function timeUnit(store, id) {
+    if (store.displayUnits.has(id) || store.distribution(id)?.type === 'binomial') return store.unit(id);
+    const dist = store.distribution(id);
+    const values = Object.entries(dist || {}).filter(([key, value]) => T.timeKeys.includes(key) && Number.isFinite(value)).map(([,value]) => value);
+    if (dist?.type === 'user') values.push(...(dist.points || []).map(point => point.value));
+    if (!values.length || !values.some(value => value !== 0)) return 's';
+    return values.every(value => value % 3600 === 0) ? 'h' : values.every(value => value % 60 === 0) ? 'min' : 's';
   }
   const Note = ({ children, error = false }) => h('p', { class: error ? 'cm-note cm-error' : 'cm-note', role: error ? 'alert' : undefined }, children);
   function Section({ title, children, action }) { return h('section', { class: 'cm-section' }, h('div', { class: 'cm-section-heading' }, h('h3', null, title), action), children); }
@@ -744,8 +771,8 @@
       Array.isArray(resource.capacity) && h(Section, { title: 'Kapazität je Schicht' }, resource.capacity.map((slice, index) => h('div', { class: 'cm-card', key: index },
         h(window.CaMundetUI.CalendarPicker, { store, id: 'cm-' + prefix + '-slice-' + index + '-calendar', label: 'Arbeitszeitkalender', value: slice.calendar, disabled: store.busy, placeholder: 'Kalender auswählen', onChange: value => { const next = T.clone(resource.capacity); next[index].calendar = value; changed('capacity', next); } }),
         h(Field, { id: 'cm-' + prefix + '-slice-' + index + '-capacity', label: 'Kapazität', type: 'number', step: 1, value: slice.capacity, disabled: store.busy, onChange: value => { const next = T.clone(resource.capacity); if (value === undefined) delete next[index].capacity; else next[index].capacity = value; changed('capacity', next); } })))),
-      field('costPerHour', 'Kosten pro Stunde', { type: 'number', min: 0, help: store.effective?.run?.currency }),
-      field('fixedCost', 'Fixkosten pro Einsatz', { type: 'number', min: 0 }),
+      field('costPerHour', 'Kosten pro Stunde', { type: 'number', min: 0, suffix: store.effective?.run?.currency }),
+      field('fixedCost', 'Fixkosten pro Einsatz', { type: 'number', min: 0, suffix: store.effective?.run?.currency }),
       !Array.isArray(resource.capacity) && h(window.CaMundetUI.CalendarPicker, { store, id: 'cm-' + prefix + '-calendar', value: resource.calendar, disabled: store.busy, onChange: value => changed('calendar', value) }),
       error && h(Note, { error: true }, 'Bitte geben Sie einen Namen und eine ganze Kapazität ab 1 ein.'),
       h('div', { class: 'cm-label' }, 'Zugeordnete Aufgaben (' + tasks.length + ')'),
@@ -760,7 +787,7 @@
   function ResourceManager({ store }) {
     const [ search, setSearch ] = useState('');
     const ids = Object.keys(store.resources).filter(id => (store.resources[id].name || id).toLocaleLowerCase('de').includes(search.toLocaleLowerCase('de')));
-    return h(Section, { title: 'Ressourcen verwalten', action: h(Button, { id: 'cm-add-resource', icon: 'plus', text: 'Ressource erstellen', disabled: !store.ready || store.busy, onClick: () => { const id = store.newResource(); if (id) store.openProfile(id); } }) },
+    return h(Section, { title: 'Ressourcen verwalten', action: h(Button, { id: 'cm-add-resource', icon: 'plus', title: 'Ressource erstellen', disabled: !store.ready || store.busy, onClick: () => { const id = store.newResource(); if (id) store.openProfile(id); } }) },
       Object.keys(store.resources).length > 5 && h(Field, { id: 'cm-resource-search', label: 'Ressourcen suchen', type: 'search', value: search, onChange: setSearch }),
       !ids.length && h(Note, null, search ? 'Keine passende Ressource gefunden.' : 'Noch keine Ressourcen angelegt.'),
       ids.map(id => {
@@ -781,12 +808,11 @@
     const what = field === 'processingTime' ? 'Bearbeitungszeit' : field === 'fixedCost' ? 'Fixkosten' : 'Ressourcen';
     let origin = mode === 'inherit' ? !source ? 'Keine ' + (field === 'processingTime' ? 'Bearbeitungszeit' : field === 'fixedCost' ? 'Fixkosten' : 'Ressourcen') + ' vorgegeben.' : lane ? 'Aus der Swimlane „' + store.label(source) + '“ übernommen.' : 'Aus den allgemeinen Prozesseinstellungen übernommen.' : '';
     if (field === 'resources' && mode === 'inherit' && source && store.mode(source, field) === 'none') origin = lane ? 'Die Swimlane „' + store.label(source) + '“ verwendet ausdrücklich keine Ressourcen.' : 'In den allgemeinen Einstellungen sind Ressourcen ausdrücklich deaktiviert.';
-    const options = [ { value: 'inherit', label: parent ? parentIsLane ? 'Ressourcen der Swimlane verwenden' : 'Allgemeine Ressourcen verwenden' : 'Noch keine Vorgabe' }, { value: 'own', label: parent ? 'Ressourcen individuell zuordnen' : 'Ressourcen für Aufgaben vorgeben' }, { value: 'none', label: 'Keine Ressourcen verwenden' } ];
+    const options = [ { value: 'inherit', label: parent ? 'Übergeordnet' : 'Keine Vorgabe' }, { value: 'own', label: 'Individuell' }, { value: 'none', label: 'Keine' } ];
     return h('div', { class: 'cm-inheritance' },
-      allowNone ? h('fieldset', { class: 'cm-radio-group' }, h('legend', { class: 'cm-label' }, label), options.map(option => h('label', null, h('input', { id: 'cm-' + field + '-' + option.value, type: 'radio', name: 'cm-' + field + '-mode', value: option.value, checked: mode === option.value, disabled: !store.ready || store.busy, onChange: () => store.setMode(id, field, option.value) }), option.label))) :
-        h(Toggle, { id: 'cm-' + field + '-own', label: parent ? what + ' individuell festlegen' : what + ' festlegen', checked: mode === 'own', disabled: !store.ready || store.busy, onChange: checked => store.setMode(id, field, checked ? 'own' : 'inherit') }),
-      origin && h(Note, null, origin),
-      parent && mode !== 'inherit' && h(Button, { id: 'cm-reset-' + field, icon: 'reset', text: field === 'resources' ? parentIsLane ? 'Ressourcen der Swimlane verwenden' : 'Allgemeine Ressourcen verwenden' : parentIsLane ? what + ' der Swimlane verwenden' : 'Allgemeine ' + what + ' verwenden', disabled: store.busy, onClick: () => store.setMode(id, field, 'inherit') }));
+      allowNone ? h('fieldset', { class: 'cm-radio-group cm-segmented' }, h('legend', { class: 'cm-sr-only' }, label), options.map(option => h('label', { class: mode === option.value ? 'is-active' : '', title: option.value === 'none' ? 'Ausdrücklich keine Ressourcen verwenden' : option.value === 'inherit' ? 'Übergeordnete Ressourcenzuordnung verwenden' : 'Ressourcen individuell zuordnen' }, h('input', { id: 'cm-' + field + '-' + option.value, type: 'radio', name: 'cm-' + field + '-mode', value: option.value, checked: mode === option.value, disabled: !store.ready || store.busy, onChange: () => store.setMode(id, field, option.value) }), option.label))) :
+        h(Toggle, { id: 'cm-' + field + '-own', label: parent ? 'Eigene ' + what : what + ' festlegen', checked: mode === 'own', disabled: !store.ready || store.busy, onChange: checked => store.setMode(id, field, checked ? 'own' : 'inherit') }),
+      origin && h('div', { class: 'cm-origin', title: origin }, origin.replace('Aus den allgemeinen Prozesseinstellungen übernommen.', 'Quelle: Prozess').replace(/^Aus der Swimlane „(.+)“ übernommen\.$/, 'Quelle: $1')));
   }
   function Assignments({ store, element }) {
     const [ search, setSearch ] = useState('');
@@ -802,18 +828,19 @@
     const second = items[1] && (store.resources[items[1].ref]?.name || 'Ressource 2');
     return h('div', null,
       h(Inheritance, { store, element, field: 'resources', label: 'Ressourcen verwenden', allowNone: true }),
-      items.length ? items.map((item, index) => h('div', { class: 'cm-assignment', key: item.ref },
-        h(Chip, { store, id: item.ref }),
-        h('div', { class: 'cm-quantity-row' }, editable ? h(Field, { id: 'cm-quantity-' + index, label: 'Gleichzeitig benötigte ' + unitName(store.visual(item.ref).kind), type: 'number', min: 1, step: 1, placeholder: '1 (Standard)', value: item.quantity, onChange: value => { const next = T.clone(items); if (value === undefined) delete next[index].quantity; else next[index].quantity = value; setItems(next); } }) : h(Note, null, (item.quantity ?? 1) + ' ' + unitName(store.visual(item.ref).kind, item.quantity ?? 1) + ' gleichzeitig'),
-          editable && h(Button, { icon: 'close', title: 'Zuordnung entfernen', onClick: () => setItems(items.filter((_, i) => i !== index)) })),
-        editable && item.quantity > 1 && h(Note, null, 'Die Aufgabe belegt ' + item.quantity + ' ' + unitName(store.visual(item.ref).kind) + ' gleichzeitig.'))) : null,
+      items.length ? items.map((item, index) => {
+        const capacity = store.resources[item.ref]?.capacity;
+        const error = item.quantity !== undefined && (!Number.isSafeInteger(item.quantity) || item.quantity < 1) ? 'Mindestens eine ganze Einheit angeben.' : typeof capacity === 'number' && (item.quantity ?? 1) > capacity ? 'Nur ' + capacity + ' verfügbar.' : '';
+        return h('div', { class: 'cm-assignment', key: item.ref },
+          h('div', { class: 'cm-assignment-main' }, h('div', { class: 'cm-assignment-identity' }, h(Chip, { store, id: item.ref }), h('span', { class: 'cm-hint' }, Array.isArray(capacity) ? 'Kapazität nach Schicht' : capacity === undefined ? 'Kapazität offen' : capacity + ' ' + unitName(store.visual(item.ref).kind, capacity) + ' verfügbar')),
+            h(Stepper, { id: 'cm-quantity-' + index, value: item.quantity, disabled: !editable, label: 'Gleichzeitig benötigte ' + unitName(store.visual(item.ref).kind), onChange: value => { const next = T.clone(items); if (value === undefined) delete next[index].quantity; else next[index].quantity = value; setItems(next); } }),
+            editable && h(Button, { icon: 'close', title: 'Zuordnung entfernen', onClick: () => setItems(items.filter((_, i) => i !== index)) })), error && h(Note, { error: true }, error));
+      }) : null,
       editable && Object.keys(store.resources).length > 5 && h(Field, { id: 'cm-assignment-search', label: 'Ressource suchen', type: 'search', value: search, onChange: setSearch }),
       editable && available.length > 0 && h(Field, { id: 'cm-add-assignment', label: 'Ressource hinzufügen', value: '', options: [ { value: '', label: 'Ressource auswählen' }, ...available.map(key => ({ value: key, label: store.resources[key].name || 'Unbenannte Ressource' })) ], onChange: ref => { if (ref) setItems([ ...items, { ref } ]); } }),
       (editable || !Object.keys(store.resources).length) && h(Button, { id: 'cm-create-assignment-resource', icon: 'plus', text: 'Ressource erstellen', disabled: !store.ready || store.busy, onClick: create }),
-      items.length > 1 && h('div', { class: 'cm-resource-selection' }, h(Toggle, { id: 'cm-selection-all', label: 'Alle ausgewählten Ressourcen erforderlich', disabled: !editable, checked: all, onChange: checked => store.setAssignments(id, { ...assignment, selection: checked ? 'and' : 'or' }) }),
-        !all && h('strong', { class: 'cm-label' }, 'Eine der ausgewählten Ressourcen genügt'),
-        h(Note, null, all ? 'Beispiel: „' + first + '“ und „' + second + '“ müssen gleichzeitig verfügbar sein.' : 'Beispiel: Ist „' + first + '“ belegt, kann „' + second + '“ die Aufgabe übernehmen.'),
-        !all && h('span', { class: 'cm-hint', title: 'Bei mehreren freien Alternativen verwendet die Engine die erste Ressource der Liste. Der eingetragene Einheitenbedarf gilt für die jeweils gewählte Ressource.' }, 'Der angegebene Bedarf gilt für die gewählte Alternative.')));
+      items.length > 1 && h('div', { class: 'cm-resource-selection' }, h(Toggle, { id: 'cm-selection-all', label: 'Alle gemeinsam benötigen', disabled: !editable, checked: all, onChange: checked => store.setAssignments(id, { ...assignment, selection: checked ? 'and' : 'or' }) }),
+        h(Info, { text: all ? 'Alle zugeordneten Ressourcen müssen gleichzeitig frei sein, zum Beispiel „' + first + '“ und „' + second + '“. Der Bedarf gilt je Ressource.' : 'Eine verfügbare Ressource genügt. Ist „' + first + '“ belegt, kann „' + second + '“ übernehmen. Bei mehreren freien Alternativen gilt die Reihenfolge.' }), !all && h('span', { class: 'cm-hint' }, 'Eine Alternative genügt')));
   }
   function FixedCost({ store, element }) {
     const id = store.scopeId(element);
@@ -821,10 +848,10 @@
     const value = store.resolved(id, 'fixedCost').value;
     return h('div', null, h(Inheritance, { store, element, field: 'fixedCost', label: 'Fixkosten festlegen' }),
       own ? h(Field, { id: 'cm-fixed-cost', label: 'Fixkosten pro Ausführung', type: 'number', min: 0, value,
-        disabled: store.busy, onChange: number => store.setBinding(id, 'fixedCost', 'own', number), help: store.effective?.run?.currency }) : value !== undefined && h(Note, null, 'Fixkosten pro Ausführung: ' + value.toLocaleString('de-DE') + (store.effective?.run?.currency ? ' ' + store.effective.run.currency : '')));
+        disabled: store.busy, onChange: number => store.setBinding(id, 'fixedCost', 'own', number), suffix: store.effective?.run?.currency }) : value !== undefined && h('div', { class: 'cm-inherited-value' }, value.toLocaleString('de-DE') + (store.effective?.run?.currency ? ' ' + store.effective.run.currency : '')));
   }
   function DialogHost({ store }) { return h('div', null, h(ProfilePopover, { store }), h(window.CaMundetUI.CalendarDialog, { store })); }
-  window.CaMundetUI = { h, Icon, Button, Field, Note, Section, Toggle, Modal, Chip, ProfilePopover, ResourceManager, Inheritance, Assignments, FixedCost, DialogHost };
+  window.CaMundetUI = { h, Icon, Button, Field, Note, Section, Toggle, Modal, Info, Stepper, duration, timeUnit, Chip, ProfilePopover, ResourceManager, Inheritance, Assignments, FixedCost, DialogHost };
 })();
 
 (function() {
@@ -947,6 +974,11 @@
     beta: 'Formparameter Beta', n: 'Anzahl der Versuche', p: 'Wahrscheinlichkeit'
   };
   const tooltips = {
+    mean: 'Erwartete durchschnittliche Bearbeitungszeit.',
+    mode: 'Am häufigsten auftretende Bearbeitungszeit.',
+    alpha: 'Positiver, dimensionsloser Formparameter der Betaverteilung.',
+    beta: 'Zweiter positiver, dimensionsloser Formparameter der Betaverteilung.',
+    n: 'Anzahl unabhängiger Versuche bei der Binomialverteilung.',
     sd: 'Maß für die Streuung der Bearbeitungszeit um den Mittelwert.',
     shape: 'Dimensionsloser Parameter für die Form der Verteilung.',
     scale: 'Zeitlicher Skalenparameter der Verteilung.',
@@ -1000,22 +1032,22 @@
         store.message = 'Die Aktion konnte nicht ausgeführt werden. ' + (error.message || String(error));
         store.changed();
     });
-    const children = [ h('div', { class: 'cm-section-heading' }, h('span', { class: 'cm-brand' }, 'CaMundet'), h('span', { class: 'cm-hint', title: store.path }, store.path ? T.basename(store.path) : 'Szenario')) ];
+    const children = [ h('div', { class: 'cm-scenario', title: store.path }, h('span', { class: 'cm-hint' }, 'Aktives Szenario'), h('strong', null, store.raw?.name || 'Neues Szenario')) ];
     if (P.is(element, 'Collaboration') && store.processes?.length > 1) children.push(h(UI.Field, { id: 'cm-process', label: 'Prozess', value: store.activeProcessId, options: store.processes.map(p => ({ value: p.id, label: p.name || p.id })), onChange: value => { store.activeProcessId = value; store.changed(); } }));
-    children.push(h('div', { class: 'cm-actions' },
-      h(UI.Button, { id: 'cm-save', icon: 'save', text: 'Speichern', title: 'Szenario und CaMundet-Einstellungen speichern', primary: true, disabled: !store.ready || store.busy, onClick: run(() => store.save()) }),
+    children.push(h('div', { class: 'cm-actions cm-toolbar', role: 'toolbar', 'aria-label': 'Szenarioaktionen' },
+      h(UI.Button, { id: 'cm-save', icon: 'save', title: 'Szenario speichern', disabled: !store.ready || store.busy, onClick: run(() => store.save()) }),
       h(UI.Button, { id: 'cm-open', icon: 'folder', title: 'Szenario laden', disabled: store.busy || !store.io, onClick: run(async () => {
       if (store.isDirty() && !await store.confirmDiscard()) return;
       const paths = await store.dialog.showOpenFilesDialog({ title: 'Szenario laden', filters: [ { name: 'Lila-Szenario', extensions: [ 'json' ] } ], properties: [ 'openFile' ] });
       if (paths.length) await store.load(paths[0]);
     }) }),
-      h(UI.Button, { id: 'cm-save-as', icon: 'copy', title: 'Szenario speichern unter', disabled: !store.ready || store.busy, onClick: run(async () => {
+      h(UI.Button, { id: 'cm-save-as', icon: 'copy', title: 'Szenario duplizieren: Kopie speichern', disabled: !store.ready || store.busy, onClick: run(async () => {
       const path = await store.dialog.showSaveFileDialog({ title: 'Szenario speichern', file: { name: T.basename(store.path) || 'simulation.scenario.json' }, defaultPath: T.dirname(store.path || store.modelPath), filters: [ { name: 'JSON', extensions: [ 'json' ] } ] });
       if (path) await store.save(path);
     }) })));
-    children.push(h('label', { class: 'cm-note' }, h('input', { id: 'cm-indicators', type: 'checkbox', checked: store.indicators, disabled: !store.ready || store.busy, onChange: event => { store.indicators = event.target.checked; store.markDirty(); } }), ' Ressourcen im Diagramm anzeigen'));
+    children.push(h('label', { class: 'cm-toggle', title: 'Ressourcen im Diagramm anzeigen' }, h('input', { id: 'cm-indicators', type: 'checkbox', checked: store.indicators, disabled: !store.ready || store.busy, onChange: event => { store.indicators = event.target.checked; store.markDirty(); } }), ' Ressourcenindikatoren'));
     if (!store.modelPath) children.push(h(UI.Note, null, 'Bitte speichern Sie zuerst das BPMN-Modell als Arbeitskopie.'));
-    if (store.isDirty()) children.push(h(UI.Note, null, 'Ungespeicherte Änderungen. Speichern Sie das Szenario vor dem Schließen.'));
+    if (store.isDirty()) children.push(h('span', { class: 'cm-hint', role: 'status' }, 'Ungespeichert'));
     if (store.message) children.push(h('div', { role: 'status' }, h(UI.Note, null, store.message)));
     return h('div', { class: 'bio-properties-panel-entry cm-panel', 'data-entry-id': props.id }, children);
   }
@@ -1038,7 +1070,7 @@
     return h(SelectEntry, { ...props, label: 'Zeiteinheit',
       description: binomial ? 'Diese Verteilung liefert ganze Sekunden. Anzahl und Wahrscheinlichkeit haben keine Zeiteinheit.' : undefined,
       disabled: !store.ready || store.busy || binomial,
-      getValue: () => store.unit(id),
+      getValue: () => UI.timeUnit(store, id),
       getOptions: () => [ { value: 's', label: 'Sekunden' }, { value: 'min', label: 'Minuten' }, { value: 'h', label: 'Stunden' } ],
       setValue: value => { store.displayUnits.set(id, value); store.changed(); }
     });
@@ -1047,10 +1079,12 @@
     const { store, element, parameter, pointIndex } = props;
     const id = store.scopeId(element);
     const dist = store.distribution(id);
-    const factor = T.units[store.unit(id)];
+    const unit = UI.timeUnit(store, id);
+    const factor = T.units[unit];
     const isTime = T.timeKeys.includes(parameter);
     const source = pointIndex === undefined ? dist : dist.points[pointIndex];
     const setValue = value => {
+      if (!store.displayUnits.has(id)) store.displayUnits.set(id, unit);
       const next = T.clone(store.distribution(id));
       if (pointIndex !== undefined && (!next.points[pointIndex] || typeof next.points[pointIndex] !== 'object')) next.points[pointIndex] = {};
       const target = pointIndex === undefined ? next : next.points[pointIndex];
@@ -1105,9 +1139,20 @@
   function InheritedTimeEntry({ store, element }) {
     const dist = store.distribution(store.scopeId(element));
     if (!dist) return null;
-    return h('div', null, h(UI.Note, null, T.types[dist.type]?.[0] || dist.type),
-      Object.entries(dist).filter(([ key ]) => key !== 'type').map(([ key, value ]) => h(UI.Note, null,
-        (labels[key] || key) + ': ' + (Array.isArray(value) ? value.map(point => point.value + ' s (' + point.probability + ')').join(', ') : value + (T.timeKeys.includes(key) ? ' s' : '')))));
+    if (T.validate(dist)) return h(UI.Note, { error: true }, T.validate(dist));
+    if (dist.type === 'constant') return h('div', { class: 'cm-inherited-value' }, UI.duration(dist.value));
+    return h('div', { class: 'cm-time-summary' }, h('strong', null, T.types[dist.type]?.[0] || dist.type),
+      Object.entries(dist).filter(([ key ]) => key !== 'type').map(([ key, value ]) => h('div', null,
+        h('span', { class: 'cm-hint' }, labels[key] || key), h('span', null, Array.isArray(value) ? value.map(point => UI.duration(point.value) + ' (' + point.probability + ')').join(', ') : T.timeKeys.includes(key) ? UI.duration(value) : String(value)))));
+  }
+  function TimeFields(props) {
+    const { store, element } = props;
+    const dist = store.distribution(store.scopeId(element));
+    const parameters = T.types[dist?.type]?.[1] || [];
+    return h('div', { class: 'cm-panel cm-time-editor' }, h(DistributionEntry, { ...props, id: 'cm-distribution' }),
+      dist && (dist.type === 'constant' ? h('div', { class: 'cm-time-pair' }, h(ParameterEntry, { ...props, id: 'cm-value', parameter: 'value' }), h(UnitEntry, { ...props, id: 'cm-unit' })) :
+        h('div', null, h(UnitEntry, { ...props, id: 'cm-unit' }), h('div', { class: 'cm-time-grid' }, parameters.map(parameter => parameter === 'points' ? h(PointsEntry, { ...props, id: 'cm-points' }) : h(ParameterEntry, { ...props, id: 'cm-' + parameter, parameter }))))),
+      h(ValidationEntry, props));
   }
   function ProjectValidation({ store }) {
     return store.isDirty() && store.validateProject() ? h(UI.Note, { error: true }, store.validateProject()) : null;
@@ -1132,12 +1177,7 @@
         if (general) result.push({ id: 'camundet-calendars', label: 'Arbeitszeitkalender', entries: [ panel('cm-calendars', UI.Calendars) ] });
         const entries = [ panel('cm-time-mode', TimeModeEntry) ];
         if (store.mode(scopedElement.id, 'processingTime') === 'own') {
-          entries.push(entry('cm-distribution', DistributionEntry));
-          const dist = store.distribution(scopedElement.id);
-          if (dist) entries.push(entry('cm-unit', UnitEntry));
-          const fields = T.types[dist?.type]?.[1] || [];
-          for (const parameter of fields) entries.push(parameter === 'points' ? entry('cm-points', PointsEntry) : entry('cm-' + parameter, ParameterEntry, { parameter }));
-          entries.push(entry('cm-validation', ValidationEntry));
+          entries.push(entry('cm-time-fields', TimeFields));
         } else {
           entries.push(panel('cm-inherited-time', InheritedTimeEntry));
         }

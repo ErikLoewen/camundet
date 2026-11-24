@@ -4,7 +4,7 @@ CaMundet ist ein eigenständiges Plugin für den Camunda Desktop Modeler zur qua
 
 ## Entwicklungsstand
 
-Stand: 24. November 2026. A01 bis A03 sind abgeschlossen. A04 ist funktional implementiert, wegen der bisherigen Benutzerführung aber noch nicht visuell abgenommen. A04.1 überarbeitet die Oberfläche und ist lokal implementiert und praktisch geprüft. Die visuelle Abnahme steht aus. A05 wurde nicht begonnen. Geprüfte Anwendung: **Camunda Desktop Modeler 5.51.0 unter Linux**.
+Stand: 24. November 2026. A01 bis A03 sind abgeschlossen. A04 ist funktional implementiert, aber noch nicht visuell abgenommen. A04.2 verdichtet die in A04.1 eingeführten Gruppen zu einem kompakten Properties Panel. Die visuelle Abnahme steht aus. A05 wurde nicht begonnen. Geprüfte Anwendung: **Camunda Desktop Modeler 5.51.0 unter Linux**.
 
 Die Oberfläche ist in unabhängig aufklappbare Gruppen gegliedert:
 
@@ -63,7 +63,9 @@ Nach Änderungen unter `src/` erzeugt `npm run build` die Datei `plugin/client.j
 
 `examples/ressourcen.bpmn` enthält einen Beispielprozess mit zwei Swimlanes. Das zugehörige Szenario enthält zunächst keine quantitativen Vorgaben und keine Laufkonfiguration. Es dient der Konfiguration, nicht als bereits ausführbares Simulationsprojekt.
 
-Die Arbeitskopie für die aktuelle visuelle Abnahme liegt unter `work/a041/ressourcen.bpmn`. Sie enthält mehrere Ressourcen und unterschiedliche Kalender einschließlich Arbeitsintervallen mit Pausen. Die dort ausdrücklich eingegebenen Zahlen sind reine Bedienbeispiele, keine erhobenen Prozessdaten und keine Simulationsergebnisse. `work/` wird nicht in Git aufgenommen.
+Die Arbeitskopie für die aktuelle visuelle Abnahme liegt unter `work/a042/ressourcen.bpmn`. Sie enthält mehrere Ressourcen und unterschiedliche Kalender einschließlich Arbeitsintervallen mit Pausen. Die dort ausdrücklich eingegebenen Zahlen sind reine Bedienbeispiele, keine erhobenen Prozessdaten und keine Simulationsergebnisse. `work/` wird nicht in Git aufgenommen.
+
+A04.2 verwendet gemeinsame Abstands-, Typografie- und Steuerelementvariablen. Ressourcenzuordnungen bündeln Profilzugriff, Kapazität und Mengenfeld mit Plus/Minus in einer kompakten Zeile. Geerbte Zeiten werden ohne Genauigkeitsverlust in passenden Einheiten angezeigt. Erläuterungen stehen bei Bedarf in Info-Tooltips; Validierungsfehler bleiben sichtbar. Details stehen im [Designsystem](docs/DESIGNSYSTEM.md).
 
 Die sechs praktischen A04.1-Prüfungen umfassen die Gruppen je Ebene, Ressourcenbearbeitung, verständliche Mehrfachzuordnung, direkten Kalenderzugriff, Tageszeiten mit Pausen sowie Speichern und erneutes Laden. Die native Szenariodatei bleibt mit dem offiziellen Schema kompatibel. Vorhandene Zeiten, Kosten und Vererbungszustände bleiben erhalten. BPMN-XML und Originalreferenzen wurden nicht verändert.
 

@@ -13,6 +13,11 @@
     beta: 'Formparameter Beta', n: 'Anzahl der Versuche', p: 'Wahrscheinlichkeit'
   };
   const tooltips = {
+    mean: 'Erwartete durchschnittliche Bearbeitungszeit.',
+    mode: 'Am häufigsten auftretende Bearbeitungszeit.',
+    alpha: 'Positiver, dimensionsloser Formparameter der Betaverteilung.',
+    beta: 'Zweiter positiver, dimensionsloser Formparameter der Betaverteilung.',
+    n: 'Anzahl unabhängiger Versuche bei der Binomialverteilung.',
     sd: 'Maß für die Streuung der Bearbeitungszeit um den Mittelwert.',
     shape: 'Dimensionsloser Parameter für die Form der Verteilung.',
     scale: 'Zeitlicher Skalenparameter der Verteilung.',
@@ -66,22 +71,22 @@
         store.message = 'Die Aktion konnte nicht ausgeführt werden. ' + (error.message || String(error));
         store.changed();
     });
-    const children = [ h('div', { class: 'cm-section-heading' }, h('span', { class: 'cm-brand' }, 'CaMundet'), h('span', { class: 'cm-hint', title: store.path }, store.path ? T.basename(store.path) : 'Szenario')) ];
+    const children = [ h('div', { class: 'cm-scenario', title: store.path }, h('span', { class: 'cm-hint' }, 'Aktives Szenario'), h('strong', null, store.raw?.name || 'Neues Szenario')) ];
     if (P.is(element, 'Collaboration') && store.processes?.length > 1) children.push(h(UI.Field, { id: 'cm-process', label: 'Prozess', value: store.activeProcessId, options: store.processes.map(p => ({ value: p.id, label: p.name || p.id })), onChange: value => { store.activeProcessId = value; store.changed(); } }));
-    children.push(h('div', { class: 'cm-actions' },
-      h(UI.Button, { id: 'cm-save', icon: 'save', text: 'Speichern', title: 'Szenario und CaMundet-Einstellungen speichern', primary: true, disabled: !store.ready || store.busy, onClick: run(() => store.save()) }),
+    children.push(h('div', { class: 'cm-actions cm-toolbar', role: 'toolbar', 'aria-label': 'Szenarioaktionen' },
+      h(UI.Button, { id: 'cm-save', icon: 'save', title: 'Szenario speichern', disabled: !store.ready || store.busy, onClick: run(() => store.save()) }),
       h(UI.Button, { id: 'cm-open', icon: 'folder', title: 'Szenario laden', disabled: store.busy || !store.io, onClick: run(async () => {
       if (store.isDirty() && !await store.confirmDiscard()) return;
       const paths = await store.dialog.showOpenFilesDialog({ title: 'Szenario laden', filters: [ { name: 'Lila-Szenario', extensions: [ 'json' ] } ], properties: [ 'openFile' ] });
       if (paths.length) await store.load(paths[0]);
     }) }),
-      h(UI.Button, { id: 'cm-save-as', icon: 'copy', title: 'Szenario speichern unter', disabled: !store.ready || store.busy, onClick: run(async () => {
+      h(UI.Button, { id: 'cm-save-as', icon: 'copy', title: 'Szenario duplizieren: Kopie speichern', disabled: !store.ready || store.busy, onClick: run(async () => {
       const path = await store.dialog.showSaveFileDialog({ title: 'Szenario speichern', file: { name: T.basename(store.path) || 'simulation.scenario.json' }, defaultPath: T.dirname(store.path || store.modelPath), filters: [ { name: 'JSON', extensions: [ 'json' ] } ] });
       if (path) await store.save(path);
     }) })));
-    children.push(h('label', { class: 'cm-note' }, h('input', { id: 'cm-indicators', type: 'checkbox', checked: store.indicators, disabled: !store.ready || store.busy, onChange: event => { store.indicators = event.target.checked; store.markDirty(); } }), ' Ressourcen im Diagramm anzeigen'));
+    children.push(h('label', { class: 'cm-toggle', title: 'Ressourcen im Diagramm anzeigen' }, h('input', { id: 'cm-indicators', type: 'checkbox', checked: store.indicators, disabled: !store.ready || store.busy, onChange: event => { store.indicators = event.target.checked; store.markDirty(); } }), ' Ressourcenindikatoren'));
     if (!store.modelPath) children.push(h(UI.Note, null, 'Bitte speichern Sie zuerst das BPMN-Modell als Arbeitskopie.'));
-    if (store.isDirty()) children.push(h(UI.Note, null, 'Ungespeicherte Änderungen. Speichern Sie das Szenario vor dem Schließen.'));
+    if (store.isDirty()) children.push(h('span', { class: 'cm-hint', role: 'status' }, 'Ungespeichert'));
     if (store.message) children.push(h('div', { role: 'status' }, h(UI.Note, null, store.message)));
     return h('div', { class: 'bio-properties-panel-entry cm-panel', 'data-entry-id': props.id }, children);
   }
@@ -104,7 +109,7 @@
     return h(SelectEntry, { ...props, label: 'Zeiteinheit',
       description: binomial ? 'Diese Verteilung liefert ganze Sekunden. Anzahl und Wahrscheinlichkeit haben keine Zeiteinheit.' : undefined,
       disabled: !store.ready || store.busy || binomial,
-      getValue: () => store.unit(id),
+      getValue: () => UI.timeUnit(store, id),
       getOptions: () => [ { value: 's', label: 'Sekunden' }, { value: 'min', label: 'Minuten' }, { value: 'h', label: 'Stunden' } ],
       setValue: value => { store.displayUnits.set(id, value); store.changed(); }
     });
@@ -113,10 +118,12 @@
     const { store, element, parameter, pointIndex } = props;
     const id = store.scopeId(element);
     const dist = store.distribution(id);
-    const factor = T.units[store.unit(id)];
+    const unit = UI.timeUnit(store, id);
+    const factor = T.units[unit];
     const isTime = T.timeKeys.includes(parameter);
     const source = pointIndex === undefined ? dist : dist.points[pointIndex];
     const setValue = value => {
+      if (!store.displayUnits.has(id)) store.displayUnits.set(id, unit);
       const next = T.clone(store.distribution(id));
       if (pointIndex !== undefined && (!next.points[pointIndex] || typeof next.points[pointIndex] !== 'object')) next.points[pointIndex] = {};
       const target = pointIndex === undefined ? next : next.points[pointIndex];
@@ -171,9 +178,20 @@
   function InheritedTimeEntry({ store, element }) {
     const dist = store.distribution(store.scopeId(element));
     if (!dist) return null;
-    return h('div', null, h(UI.Note, null, T.types[dist.type]?.[0] || dist.type),
-      Object.entries(dist).filter(([ key ]) => key !== 'type').map(([ key, value ]) => h(UI.Note, null,
-        (labels[key] || key) + ': ' + (Array.isArray(value) ? value.map(point => point.value + ' s (' + point.probability + ')').join(', ') : value + (T.timeKeys.includes(key) ? ' s' : '')))));
+    if (T.validate(dist)) return h(UI.Note, { error: true }, T.validate(dist));
+    if (dist.type === 'constant') return h('div', { class: 'cm-inherited-value' }, UI.duration(dist.value));
+    return h('div', { class: 'cm-time-summary' }, h('strong', null, T.types[dist.type]?.[0] || dist.type),
+      Object.entries(dist).filter(([ key ]) => key !== 'type').map(([ key, value ]) => h('div', null,
+        h('span', { class: 'cm-hint' }, labels[key] || key), h('span', null, Array.isArray(value) ? value.map(point => UI.duration(point.value) + ' (' + point.probability + ')').join(', ') : T.timeKeys.includes(key) ? UI.duration(value) : String(value)))));
+  }
+  function TimeFields(props) {
+    const { store, element } = props;
+    const dist = store.distribution(store.scopeId(element));
+    const parameters = T.types[dist?.type]?.[1] || [];
+    return h('div', { class: 'cm-panel cm-time-editor' }, h(DistributionEntry, { ...props, id: 'cm-distribution' }),
+      dist && (dist.type === 'constant' ? h('div', { class: 'cm-time-pair' }, h(ParameterEntry, { ...props, id: 'cm-value', parameter: 'value' }), h(UnitEntry, { ...props, id: 'cm-unit' })) :
+        h('div', null, h(UnitEntry, { ...props, id: 'cm-unit' }), h('div', { class: 'cm-time-grid' }, parameters.map(parameter => parameter === 'points' ? h(PointsEntry, { ...props, id: 'cm-points' }) : h(ParameterEntry, { ...props, id: 'cm-' + parameter, parameter }))))),
+      h(ValidationEntry, props));
   }
   function ProjectValidation({ store }) {
     return store.isDirty() && store.validateProject() ? h(UI.Note, { error: true }, store.validateProject()) : null;
@@ -198,12 +216,7 @@
         if (general) result.push({ id: 'camundet-calendars', label: 'Arbeitszeitkalender', entries: [ panel('cm-calendars', UI.Calendars) ] });
         const entries = [ panel('cm-time-mode', TimeModeEntry) ];
         if (store.mode(scopedElement.id, 'processingTime') === 'own') {
-          entries.push(entry('cm-distribution', DistributionEntry));
-          const dist = store.distribution(scopedElement.id);
-          if (dist) entries.push(entry('cm-unit', UnitEntry));
-          const fields = T.types[dist?.type]?.[1] || [];
-          for (const parameter of fields) entries.push(parameter === 'points' ? entry('cm-points', PointsEntry) : entry('cm-' + parameter, ParameterEntry, { parameter }));
-          entries.push(entry('cm-validation', ValidationEntry));
+          entries.push(entry('cm-time-fields', TimeFields));
         } else {
           entries.push(panel('cm-inherited-time', InheritedTimeEntry));
         }

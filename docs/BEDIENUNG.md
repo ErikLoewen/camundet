@@ -1,5 +1,7 @@
 # Benutzerführung und Wochenplanung
 
+Für die aktuelle kompakte Gestaltung aus A04.2 gilt ergänzend das [Designsystem](DESIGNSYSTEM.md). Die folgenden fachlichen Abläufe bleiben erhalten. Die kurze Zustandsauswahl heißt nun „Übergeordnet“, „Individuell“ und „Keine Ressourcen“. Der Einheitenbedarf steht direkt in der jeweiligen Ressourcenzuordnung mit Plus- und Minus-Schaltflächen. Erklärungen zur gemeinsamen oder alternativen Verwendung sind über das Info-Symbol erreichbar.
+
 ## Die passende Einstellung finden
 
 Die frühere Sammelgruppe „Simulation“ wurde durch fünf unabhängig aufklappbare Gruppen ersetzt. Auf allgemeiner Ebene erscheinen **Simulationseinstellungen**, **Simulationsressourcen**, **Arbeitszeitkalender**, **Simulationszeiten** und **Simulationskosten**. Bei Swimlanes und Aufgaben entfällt die zentrale Kalenderverwaltung. Kalender bleiben dort direkt über das jeweilige Ressourcenprofil erreichbar.
