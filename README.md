@@ -1,4 +1,4 @@
-# Camunda Lila Simulation
+# CaMundet
 
 Native Erweiterung für den Camunda Desktop Modeler mit dem Ziel, quantitative Simulationsparameter direkt am Geschäftsprozess zu bearbeiten und Szenarien im Lila-Dateiformat zu exportieren. Camunda bleibt der visuelle Editor, Lila übernimmt die Simulation. OpenCode dient als agentische Arbeitsumgebung für die Anbindung über Lila MCP.
 
@@ -26,8 +26,8 @@ Unter Linux lässt sich das Verzeichnis `plugin/` mit dem benutzerspezifischen P
 
 ```sh
 mkdir -p ~/.config/camunda-modeler/resources/plugins
-ln -s /mnt/hdd/projects/camunda-lila-simulation/plugin \
-  ~/.config/camunda-modeler/resources/plugins/camunda-lila-simulation
+ln -s /mnt/hdd/projects/camundet/plugin \
+  ~/.config/camunda-modeler/resources/plugins/camundet
 ```
 
 Ein vorhandenes Plugin-Verzeichnis darf dabei nicht überschrieben werden. Wenn die Verknüpfung bereits besteht, ist keine erneute Installation nötig. `plugin/client.js` ist bereits enthalten. Nach Änderungen unter `src/` erzeugt `npm run build` diese Datei mit Node.js neu; externe Werkzeuge werden dafür nicht benötigt.

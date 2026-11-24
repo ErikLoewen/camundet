@@ -1,6 +1,7 @@
 'use strict';
 
 module.exports = {
-  name: 'Camunda Lila Simulation',
+  name: 'CaMundet',
+  style: './style.css',
   script: './client.js'
 };

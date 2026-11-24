@@ -1,8 +1,8 @@
 {
-  "name": "camunda-lila-simulation",
+  "name": "camundet",
   "version": "0.1.0",
   "private": true,
-  "description": "Native Erweiterung für Lila-Simulationsszenarien im Camunda Desktop Modeler",
+  "description": "Erweiterung für den Camunda Desktop Modeler zur quantitativen Simulation, Analyse und Optimierung von Geschäftsprozessen.",
   "scripts": {
     "build": "node scripts/build.cjs",
     "test": "node --test test/plugin.test.cjs"
