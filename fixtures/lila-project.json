@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "demo-pedido",
+  "name": "Sample order",
+  "model": {
+    "id": "Process_Restaurante",
+    "name": "model.bpmn",
+    "revision": 0
+  },
+  "scenarioRevisions": {},
+  "engine": "1.0.1"
+}
