@@ -4,6 +4,7 @@
   "private": true,
   "description": "Native Erweiterung für Lila-Simulationsszenarien im Camunda Desktop Modeler",
   "scripts": {
+    "build": "node scripts/build.cjs",
     "test": "node --test test/plugin.test.cjs"
   },
   "engines": {

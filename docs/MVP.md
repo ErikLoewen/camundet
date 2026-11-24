@@ -5,18 +5,18 @@ Stand: 24. November 2026.
 ## Abgeschlossene und laufende Meilensteine
 
 - **A01 ist abgeschlossen.** Das private Repository ist eingerichtet. Die Referenzdateien wurden geprüft und der erste Commit auf GitHub übertragen.
-- **A02 ist lokal implementiert.** Das native Plugin wurde in Camunda Desktop Modeler 5.51.0 geladen und die Gruppe „Simulation“ im Eigenschaftenbereich geprüft. Die visuelle Abnahme steht noch aus. Die Gruppe zeigt ausschließlich lesbare Informationen; Parameterbearbeitung und Simulation sind noch nicht umgesetzt.
+- **A02 ist abgeschlossen.** Das native Plugin ist in Camunda Desktop Modeler 5.51.0 geladen. Die Gruppe „Simulation“ ergänzt den Eigenschaftenbereich.
+- **A03 ist lokal implementiert und praktisch geprüft.** Bearbeitungszeiten für Aufgaben sind über alle 14 nativen Lila-Verteilungen bearbeitbar. Die Eingabe unterstützt Zeiteinheiten und verteilungsspezifische Validierung. Native Szenariodateien lassen sich speichern und erneut laden. Aufgabenwechsel, Sekundenumrechnung und der Erhalt vorhandener Szenariodaten wurden geprüft. Die visuelle Abnahme steht noch aus. Details stehen in [Bearbeitungszeiten und Szenariodateien](BEARBEITUNGSZEITEN.md).
 
 ## Geplante Meilensteine
 
-- **A03:** Bearbeitung von Aufgabendauer, Zeiteinheiten und unterstützten Verteilungen. Werte gemäß Lila-Schema vereinheitlichen.
 - **A04:** Bearbeitung von Fixkosten, Ressourcenverweisen, Kapazitäten, Stundensätzen und Kalendern.
 - **A05:** Bearbeitung von Ankunftsparametern und Verzweigungswahrscheinlichkeiten. Eingaben validieren.
-- **A06:** Native Szenario-JSON-Dateien speichern und erneut laden. `.lila`-Archive mit der ursprünglichen Manifeststruktur exportieren. Fehlende oder geänderte BPMN-IDs ausdrücklich behandeln. Nicht betroffene Felder und die Szenariovererbung erhalten.
+- **A06:** Das in A03 eingeführte Speichern und Laden nativer Szenariodateien zum vollständigen Projektexport erweitern. `.lila`-Archive mit der ursprünglichen Manifeststruktur exportieren. Fehlende oder geänderte BPMN-IDs ausdrücklich behandeln. Nicht betroffene Felder und die Szenariovererbung erhalten.
 - **A07:** Ein exportiertes Projekt über die tatsächliche Lila-MCP-Anbindung und die Lila-Engine aus OpenCode ausführen. Echte Kennzahlen ausgeben. Weder eine manuelle Konvertierung noch die Lila-Oberfläche soll dafür erforderlich sein.
 - **A08:** Die Erweiterung paketieren und die Installation unter Linux und Windows dokumentieren. Nur tatsächlich geprüfte Plattformen als getestet ausweisen.
 
-A03 wurde noch nicht begonnen.
+A04 wurde noch nicht begonnen.
 
 ## Abnahmekriterien für den MVP
 
