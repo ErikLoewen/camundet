@@ -1,12 +1,14 @@
 # CaMundet
 
-CaMundet ist ein eigenständiges Plugin für den Camunda Desktop Modeler zur quantitativen Simulation, Analyse und Optimierung von Geschäftsprozessen. Derzeit lassen sich Bearbeitungszeiten, Ressourcen, Kosten, Ankünfte, Verzweigungswahrscheinlichkeiten und simulierte Timer konfigurieren. Die Simulationsausführung ist noch nicht integriert.
+CaMundet ist ein eigenständiges Plugin für den Camunda Desktop Modeler zur quantitativen Simulation, Analyse und Optimierung von Geschäftsprozessen. Bearbeitungszeiten, Ressourcen, Kosten, Ankünfte, Verzweigungen und Timer lassen sich konfigurieren und mit der offiziellen lokalen Engine `@lila-modeler/engine@1.0.1` simulieren. Dafür sind weder eine Camunda-Engine noch eine separate Lila-Anwendung, MCP, KI-Zugang oder API-Schlüssel erforderlich.
 
 ## Entwicklungsstand
 
-Stand: 25. November 2026. A01 bis A05 einschließlich der visuellen Korrekturen sind abgeschlossen. A06 ergänzt die zentrale Simulationsansicht und Szenarioverwaltung. Die Funktionen sind praktisch geprüft; die visuelle Abnahme steht aus. A07 wurde nicht begonnen. Geprüfte Anwendung: **Camunda Desktop Modeler 5.51.0 unter Linux**.
+Stand: 25. November 2026. A01 bis A05 einschließlich der visuellen Korrekturen sind abgeschlossen. A06 ist funktional umgesetzt; seine visuelle Abnahme erfolgt separat. A07 ist integriert und mit tatsächlichen Läufen geprüft. Seine visuelle und funktionale Abnahme steht aus. A08 wurde nicht begonnen. Geprüfte Anwendung: **Camunda Desktop Modeler 5.51.0 unter Linux**.
 
-**Simulation öffnen** im Properties Panel oder unter **Plugins > CaMundet** öffnet die integrierte Arbeitsumgebung im nativen Camunda-Panel. Dessen oberer Rand lässt sich nach oben ziehen, um mehr Platz zu erhalten. Die Navigation bietet Modellierung, Simulation und einen eindeutig als noch nicht verfügbar gekennzeichneten Ergebnisbereich. Szenario-Cards zeigen Namen, Beschreibungen und Basisbeziehungen. Erstellen, Öffnen, Speichern, Umbenennen, Duplizieren, Ableiten und bestätigtes Verschieben in den Papierkorb verwenden native Szenariodateien mit getrennten Editor-Einstellungen. Details stehen in [Simulationsansicht und Szenarien](docs/SIMULATIONSANSICHT.md).
+**Simulation öffnen** im Properties Panel oder unter **Plugins > CaMundet** öffnet die integrierte Arbeitsumgebung im nativen Camunda-Panel. Dessen oberer Rand lässt sich nach oben ziehen, um mehr Platz zu erhalten. Die Navigation bietet Modellierung, Simulation und eine kompakte Übersicht echter Ergebnisse. Szenario-Cards zeigen Namen, Beschreibungen und Basisbeziehungen. Erstellen, Öffnen, Speichern, Umbenennen, Duplizieren, Ableiten und bestätigtes Verschieben in den Papierkorb verwenden native Szenariodateien mit getrennten Editor-Einstellungen. Details stehen in [Simulationsansicht und Szenarien](docs/SIMULATIONSANSICHT.md).
+
+**Simulation starten** führt den aktuellen Modell- und Parameterstand in einem isolierten Worker-Thread aus. **Abbrechen** fordert den kooperativen Engine-Abbruch an. Fortschrittswerte stammen ausschließlich von der Engine. Native Ergebnisse und Eingabesnapshots werden unter `.camundet-runs/<Lauf-ID>/` neben dem Modell gespeichert. Die vollständige Ergebnisansicht und Heatmaps folgen erst in A08. Schnittstellen, Ergebnisse, Grenzen und tatsächliche Prüfungen beschreibt [Lokale Simulationsausführung](docs/SIMULATIONSENGINE.md).
 
 Die Oberfläche ist in unabhängig aufklappbare Gruppen gegliedert:
 
@@ -61,7 +63,7 @@ ln -s /mnt/hdd/projects/camundet/plugin \
 
 Ein bestehendes Verzeichnis darf nicht überschrieben werden. Die lokale Verknüpfung wurde bei der Umbenennung aktualisiert. Das Plugin-Verzeichnis muss für den privaten Laufzeit-Bootstrap beschreibbar sein. Dessen temporäre Datei wird nicht in Git aufgenommen und beim regulären Beenden entfernt. Nach Änderungen am Hauptprozess-Plugin muss Camunda vollständig neu gestartet werden.
 
-Nach Änderungen unter `src/` erzeugt `npm run build` die Datei `plugin/client.js` neu. Dafür genügt Node.js ab Version 18. Camunda liest das neue Bundle beim nächsten vollständigen Start ein. Zusätzliche Laufzeit- oder Build-Abhängigkeiten sind derzeit nicht erforderlich. `npm test` führt vier gezielte Prüfungen zu Speicherung, Vererbung, externen Änderungen, A05-Parametern und Szenarioverwaltung aus.
+Im Repository zuerst `npm ci --ignore-scripts`, danach `npm run build` ausführen. Dafür ist Node.js ab Version 22 erforderlich. Die Installation muss das Repository mit `plugin/`, `node_modules` und Lizenzhinweisen erhalten; `plugin/` allein genügt für die Engine nicht. Camunda liest das neue Bundle beim nächsten vollständigen Start ein. Die Simulation verwendet Camundas eingebettete Node-Laufzeit. `npm test` führt die bisherigen vier gezielten Prüfungen und einen echten Engine-Vergleich mit Worker-Abbruch aus.
 
 ## Beispiel und praktische Abnahme
 
@@ -77,17 +79,17 @@ Die sechs praktischen A04.1-Prüfungen umfassen die Gruppen je Ebene, Ressourcen
 
 Geplant ist die lokale Integration des offiziellen Pakets `@lila-modeler/engine`. Die spätere Simulation innerhalb von Camunda soll weder eine zusätzliche Lila-Anwendung noch einen laufenden MCP-Server oder einen KI-Zugang benötigen. Lila MCP bleibt eine optionale Schnittstelle für OpenCode und andere kompatible Clients.
 
-Die zentrale Simulationsansicht und die grundlegende Szenarioverwaltung sind implementiert. Engine-Ausführung, echte Ergebnisse, interaktive Heatmaps, Auslastungs- und Engpassanalysen, Szenariovergleiche sowie vollständiger Import und Export kompatibler Lila-Projekte stehen noch aus. CaMundet entwickelt keine eigene Simulationsengine, keinen Camunda-Fork und kein BPMN Kit.
+Die zentrale Simulationsansicht, Szenarioverwaltung und lokale Engine-Ausführung sind implementiert. Interaktive Heatmaps, ausführliche Ergebnisanalysen, Szenariovergleiche sowie vollständiger Projektimport und -export stehen noch aus. CaMundet entwickelt keine eigene Simulationsengine, keinen Camunda-Fork und kein BPMN Kit.
 
 Details stehen in [Entwicklungsplanung](docs/MVP.md) und [Architektur](docs/ARCHITEKTUR.md). Für Beiträge gelten die [Anweisungen für Agenten](AGENTS.md).
 
 ## Kompatibilität und Referenzen
 
-Die Referenzdateien verwenden die Lila-Projekt- und Szenarioversion **1** und nennen die Engine-Version **1.0.1**. Geprüfte Schemas und Engine-Quellen: `AlambritoDito/lila-modeler`, Commit `d5f6f69a294a7a7725d92382da9b0d20521c09fd`. Das Engine-Paket dieses Quellstands weist Version **1.0.2**, Apache-2.0 und Node.js ab Version 22 aus. Es ist noch keine Abhängigkeit von CaMundet.
+Die Referenzdateien verwenden die Lila-Projekt- und Szenarioversion **1** und Engine-Version **1.0.1**. A07 verwendet exakt das veröffentlichte npm-Paket **1.0.1**, Apache-2.0, Node.js ab Version 22. Die frühere Formatanalyse bezog sich auf den Quellstand `d5f6f69a294a7a7725d92382da9b0d20521c09fd` mit Paketangabe 1.0.2; dieser wird nicht als Laufzeit eingebunden. Lizenztexte, NOTICE und Abhängigkeitshinweise stehen unter [Drittpakete](THIRD_PARTY_NOTICES.md).
 
 Die Originaldateien unter `fixtures/` dienen der privaten Entwicklung. Ihre Weitergaberechte müssen vor einer Veröffentlichung geklärt werden. Bei einer späteren Engine-Integration sind deren Lizenz- und NOTICE-Dateien einzubeziehen.
 
-Camunda protokolliert beim portablen Camunda-7-Beispiel `Not a Camunda 8 BPMN file` im Camunda-8-Dateiindexer. Außerdem traten Wayland-/Vulkan-Hinweise und Verbindungsfehler zum lokalen Zeebe-Gateway auf. Diese Meldungen stammen nicht von der CaMundet-Simulationsausführung; eine solche ist noch nicht vorhanden.
+Camunda protokolliert beim portablen Camunda-7-Beispiel `Not a Camunda 8 BPMN file` im Camunda-8-Dateiindexer. Außerdem traten Wayland-/Vulkan-Hinweise und Verbindungsfehler zum lokalen Zeebe-Gateway auf. Diese Meldungen verhindern die lokale CaMundet-Simulation nicht; sie verwendet keine Camunda-Engine.
 
 - [Repository](https://github.com/ErikLoewen/camundet)
 - [Lila-Engine und Dateiformat](https://github.com/AlambritoDito/lila-modeler)

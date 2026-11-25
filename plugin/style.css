@@ -88,6 +88,11 @@ textarea.cm-input { height: auto; }
 .cm-time-grid [data-entry-id=cm-points] { grid-column: 1 / -1; }
 .cm-time-editor { padding-top: 0; }
 .cm-workspace-mount { min-height: 100%; }
+.cm-simulation-status { display: flex; align-items: center; flex-wrap: wrap; gap: var(--cm-s2); margin-bottom: var(--cm-s3); }
+.cm-simulation-status progress { max-width: 160px; accent-color: var(--cm-primary); }
+.cm-result-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--cm-s2); }
+.cm-result-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--cm-s2); padding: var(--cm-s1) 0; border-bottom: 1px solid var(--cm-border); }
+.cm-result-row > span { min-width: 0; overflow-wrap: anywhere; }
 .cm-workspace { padding: var(--cm-s3); }
 .cm-workspace-header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--cm-s2); align-items: center; margin-bottom: var(--cm-s3); }
 .cm-workspace-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: var(--cm-s4); align-items: start; }

@@ -77,6 +77,7 @@
     const act = action => async () => { try { await action(); } catch (error) { store.message = error.message; store.changed(); } };
     const section = store.workspaceSection || 'scenarios';
     const errors = store.readiness().filter(issue => issue.severity === 'error').length;
+    const blocking = store.readiness().filter(issue => issue.severity === 'error' && !issue.engine).length;
     return h('div', { class: 'cm-panel cm-workspace', id: 'cm-workspace' },
       h('div', { class: 'cm-workspace-header' },
         h('nav', { class: 'cm-actions', 'aria-label': 'CaMundet-Arbeitsbereiche' },
@@ -85,9 +86,38 @@
           h(Button, { id: 'cm-nav-results', text: 'Ergebnisse', primary: store.workspaceView === 'results', onClick: () => { store.workspaceView = 'results'; store.changed(); } })),
         h('div', { class: 'cm-actions' }, h('strong', null, store.effective?.name || 'Kein Szenario aktiv'), store.isDirty() && h('span', { class: 'cm-hint' }, 'Ungespeichert'), h(Button, { id: 'cm-workspace-save', icon: 'save', text: 'Speichern', disabled: !store.ready || store.busy, onClick: act(async () => { await store.save(); if (!store.isDirty()) await store.refreshCatalog(); }) }))),
       store.message && h('div', { role: 'status' }, h(Note, null, store.message)),
-      store.workspaceView === 'results' ? h(Section, { title: 'Ergebnisse' }, h(Note, null, 'Noch keine Simulationsergebnisse verfügbar. Die Simulationsausführung ist noch nicht verfügbar.')) : h('div', null,
-        h('div', { class: 'cm-workspace-header' }, h('nav', { class: 'cm-actions', 'aria-label': 'Simulationsbereiche' }, [['scenarios', 'Szenarien'], ['settings', 'Einstellungen'], ['readiness', 'Bereitschaft' + (errors ? ' (' + errors + ')' : '')]].map(([key, label]) => h(Button, { key, text: label, primary: section === key, onClick: () => { store.workspaceSection = key; store.changed(); } }))), h(Button, { text: 'Simulation starten', disabled: true, title: 'Die Simulationsausführung ist noch nicht verfügbar.' })),
+      h(SimulationStatus, { store }),
+      store.workspaceView === 'results' ? h(Results, { store }) : h('div', null,
+        h('div', { class: 'cm-workspace-header' }, h('nav', { class: 'cm-actions', 'aria-label': 'Simulationsbereiche' }, [['scenarios', 'Szenarien'], ['settings', 'Einstellungen'], ['readiness', 'Bereitschaft' + (errors ? ' (' + errors + ')' : '')]].map(([key, label]) => h(Button, { key, text: label, primary: section === key, onClick: () => { store.workspaceSection = key; store.changed(); } }))), h(Button, { id: 'cm-simulation-start', text: 'Simulation starten', disabled: !store.ready || store.busy || store.simulationRunning() || blocking > 0, onClick: () => store.startSimulation() })),
         section === 'scenarios' ? h(Scenarios, { store, act }) : section === 'settings' ? h('div', { class: 'cm-workspace-grid' }, h(UI.RunSettings, { store, prefix: 'cm-workspace-run' }), h(QuickAccess, { store })) : h(Readiness, { store })));
+  }
+  function SimulationStatus({ store }) {
+    const run = store.simulationStarting ? null : store.simulation;
+    if (!store.simulationStarting && !run) return null;
+    const labels = { running: 'Simulation läuft', cancelling: 'Abbruch angefordert', completed: 'Simulation abgeschlossen', cancelled: 'Simulation abgebrochen', failed: 'Simulation fehlgeschlagen' };
+    return h('div', { class: 'cm-simulation-status', role: 'status' },
+      h('span', null, store.simulationStarting ? 'Simulation wird vorbereitet' : labels[run.status]),
+      run && h('span', { class: 'cm-hint' }, run.scenarioName),
+      store.simulationRunning() && h('progress', { max: 1, value: run?.progress?.fraction, 'aria-label': 'Simulationsfortschritt' }),
+      run?.progress && h('span', { class: 'cm-hint' }, run.progress.completedReplications + ' von ' + run.progress.totalReplications + ' Wiederholungen abgeschlossen'),
+      run && store.simulationRunning() && h(Button, { id: 'cm-simulation-cancel', text: 'Abbrechen', disabled: run.status === 'cancelling', onClick: () => store.cancelSimulation() }));
+  }
+  function Results({ store }) {
+    const run = store.simulation, result = run?.result;
+    if (!result) return h(Section, { title: 'Ergebnisse' }, h(Note, null, run?.status === 'cancelled' ? 'Der Lauf wurde abgebrochen. Es liegt kein Ergebnis vor.' : 'Noch keine Simulationsergebnisse vorhanden.'));
+    const process = result.process;
+    const number = value => Number.isFinite(value) ? value.toLocaleString('de-DE', { maximumFractionDigits: 3 }) : 'Nicht verfügbar';
+    const metrics = [['Abgeschlossen', number(process.completed)], ['Nicht abgeschlossen', number(process.inFlight)], ['Mittlere Durchlaufzeit', process.completed > 0 ? number(process.cycleTime.mean) + ' s' : 'Nicht verfügbar'], ['Mittlere Wartezeit', process.completed > 0 ? number(process.waitTime.mean) + ' s' : 'Nicht verfügbar'], ['Prozesskosten', number(process.totalCost) + (run.currency ? ' ' + run.currency : '')]];
+    return h('div', null,
+      h(Section, { title: 'Lauf für ' + run.scenarioName }, h(Note, null, new Date(run.startedAt).toLocaleString('de-DE') + ' | ' + run.id),
+        run.status === 'cancelled' && h(Note, null, 'Teilergebnis eines abgebrochenen Laufs. Unvollständige Wiederholungen gehen nicht in die Konfidenzintervalle ein.'),
+        h('div', { class: 'cm-result-metrics' }, metrics.map(([label, value]) => h('div', { class: 'cm-card', key: label }, h('div', { class: 'cm-hint' }, label), h('strong', null, value)))),
+        run.outputPath && h(Note, null, 'Gespeichert unter: ' + run.outputPath),
+        h(Note, null, 'Engine-Version: ' + run.engineVersion + '. Zeiten in Sekunden; Kosten in der Währung des Laufs. Bei mehreren Wiederholungen zeigt die Engine gemittelte Kennzahlen.')),
+      h('div', { class: 'cm-workspace-grid' },
+        h(Section, { title: 'Ressourcenauslastung' }, Object.entries(result.resources).map(([id, resource]) => h('div', { class: 'cm-result-row', key: id }, h('span', { title: id }, run.labels?.resources?.[id] || id), h('strong', null, number(resource.utilization * 100) + ' %')))),
+        h(Section, { title: 'Aufgaben und Ereignisse' }, Object.entries(result.elements).map(([id, element]) => h('div', { class: 'cm-result-row', key: id }, h('span', { title: id }, run.labels?.elements?.[id] || id), h('span', null, number(element.processing.mean) + ' s Bearbeitung; ' + number(element.resourceWait.mean) + ' s Ressourcenwartezeit; ' + number(element.offHoursWait.mean) + ' s kalenderbedingte Wartezeit'))))),
+      result.warnings?.length > 0 && h(Section, { title: 'Hinweise der Engine' }, result.warnings.map((warning, i) => h(Note, { key: i }, warning))));
   }
   UI.Workspace = Workspace;
 })();

@@ -18,16 +18,16 @@ Die beiden Dateien werden nacheinander über Camundas Dateischnittstelle geschri
 
 `plugin/files.js` ergänzt ausschließlich die fehlenden Ordner- und Papierkorb-Funktionen über ein prozesslokales Electron-Protokoll mit privater Berechtigung. Es gibt keinen Netzwerkserver, keinen MCP-Zwang und keine Änderung der Camunda-IPC-Freigaben. Der Bootstrap wird temporär im beschreibbaren Plugin-Verzeichnis erzeugt und nicht in Git aufgenommen. Details und Grenzen stehen in [Simulationsansicht und Szenarien](SIMULATIONSANSICHT.md).
 
-## Geplante lokale Engine-Anbindung
+## Lokale Engine-Anbindung ab A07
 
-Die spätere Ausführung verwendet das offizielle Paket `@lila-modeler/engine`, keine eigene Simulationsengine. Ein abgegrenzter lokaler Ausführungsdienst soll BPMN-XML, natives Szenario und Laufkonfiguration entgegennehmen. Die Paket-Schnittstellen für BPMN, Schema, Projektauflösung und Ergebnisschema bilden die Integrationsgrenze. Vor Beginn wird die tatsächlich verwendete Paketversion festgelegt und ihre Kompatibilität mit dem eingebetteten Laufzeitsystem geprüft.
+Die Ausführung verwendet `@lila-modeler/engine@1.0.1`, keine eigene Simulationsengine. `plugin/engine-adapter.mjs` kapselt ausschließlich öffentliche Paketexporte. `plugin/simulation.cjs` verwaltet unabhängige Läufe und deren Dateien; `plugin/simulation-worker.mjs` führt die Engine in einem Worker-Thread aus. Modell- und Szenariovererbung werden vor der Übergabe im gemeinsamen Store aufgelöst. Details stehen in [Lokale Simulationsausführung](SIMULATIONSENGINE.md).
 
-Die Berechnung soll in einem getrennten Worker oder Prozess laufen, damit der Editor bedienbar bleibt und Läufe abgebrochen werden können. Dafür sind weder eine zusätzliche Lila-Anwendung noch ein MCP-Server, KI-Zugang oder externer Dienst erforderlich. Der geprüfte Engine-Quellstand `d5f6f69a294a7a7725d92382da9b0d20521c09fd` nennt Paketversion 1.0.2, Node.js ab Version 22 und Apache-2.0. Bei der Integration müssen die zugehörigen Lizenz- und NOTICE-Dateien mitgeliefert werden. Das Paket ist derzeit nicht installiert oder eingebunden.
+Der Worker verwendet die eingebettete Node-Laufzeit ab Version 22. Fortschritt stammt von der Engine; ein gemeinsames atomares Signal ermöglicht kooperativen Abbruch. Lizenz- und NOTICE-Dateien werden unter `licenses/` unverändert mitgeführt. Es sind weder eine zusätzliche Lila-Anwendung noch ein MCP-Server, KI-Zugang oder externer Dienst erforderlich.
 
 Lila MCP bleibt ein optionaler Adapter für OpenCode und andere kompatible Clients. Lokale und agentische Arbeitsabläufe verwenden dieselben nativen Dateien. Externe Änderungen werden abgeglichen; bei Konflikten bleiben ungespeicherte lokale Eingaben erhalten und ein ungeprüftes Überschreiben wird verhindert.
 
 ## Geplante Ansichten und Analysen
 
-Die zentrale Simulationsansicht bündelt seit A06 Szenario und Laufparameter. Der Ergebnisbereich zeigt bisher nur einen Verfügbarkeitshinweis. Später soll er echte Engine-Ergebnisse darstellen, einschließlich Ressourcenauslastung und Engpassanalyse. Heatmaps sollen diese Ergebnisse interaktiv auf das Diagramm beziehen, ohne Originalfarben oder Layout zu verändern.
+Die zentrale Simulationsansicht bündelt seit A06 Szenario und Laufparameter. Seit A07 zeigt der Ergebnisbereich eine kompakte Zusammenfassung echter Engine-Ergebnisse. Die ausführliche Ergebnisansicht, interaktive Heatmaps und weitergehende Analysen bleiben A08 vorbehalten. Diagrammfarben und Layout bleiben unverändert.
 
 Die vorhandene Szenarioverwaltung soll später um IST-SOLL-Vergleiche erweitert werden, die Eingabestand, Laufkonfiguration und echte Ergebnisse nachvollziehbar zuordnen. Vollständiger Import und Export sollen kompatible Lila-Projekte einschließlich Szenariovererbung erhalten. Die bestehende Aufteilung zwischen Dateizugriff, Editorzustand, UI-Komponenten und Diagrammindikatoren dient als Grundlage. Bis einschließlich A06 wurden keine Ausführungs-, Ergebnis-, Heatmap- oder Vergleichsfunktionen vorweggenommen.

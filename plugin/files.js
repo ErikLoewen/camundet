@@ -3,8 +3,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { app, protocol, shell } = require('electron');
+const { SimulationService } = require('./simulation.cjs');
 
 module.exports = function(bundle) {
+  const simulations = new SimulationService();
   const token = crypto.randomBytes(32).toString('hex');
   const script = path.join(__dirname, '.camundet-runtime-' + process.pid + '.js');
   const bootstrap = `window.CaMundetFiles = { async request(action, data) { const response = await fetch('camundet-files://local/' + action, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CaMundet-Token': '${token}' }, body: JSON.stringify(data) }); const result = await response.json(); if (!response.ok) throw new Error(result.error); return result; } };\n`;
@@ -19,6 +21,11 @@ module.exports = function(bundle) {
       const data = await request.json();
       const model = fs.realpathSync(data.modelPath);
       if (!/\.bpmn$/i.test(model) || !fs.statSync(model).isFile()) throw new Error('Bitte speichern Sie zuerst das BPMN-Modell.');
+      const route = new URL(request.url).pathname;
+      if (route === '/simulation/start') return reply(simulations.start(model, data.input));
+      if (route === '/simulation/status') return reply(simulations.view(simulations.get(model, data.id)));
+      if (route === '/simulation/cancel') return reply(simulations.cancel(model, data.id));
+      if (route === '/simulation/latest') return reply(await simulations.latest(model));
       const folder = fs.realpathSync(data.folder || path.dirname(model));
       const entries = fs.readdirSync(folder).filter(name => name.endsWith('.json') && !name.endsWith('.camundet.json')).flatMap(name => {
         const file = path.join(folder, name);
@@ -43,6 +50,6 @@ module.exports = function(bundle) {
       return reply({ deleted: true });
     } catch (error) { return reply({ error: error.message }, 400); }
   })).catch(error => console.error('CaMundet file protocol:', error));
-  app.once('will-quit', () => { try { fs.unlinkSync(script); } catch {} });
+  app.once('will-quit', () => { simulations.dispose(); try { fs.unlinkSync(script); } catch {} });
   return path.relative(__dirname, script);
 };

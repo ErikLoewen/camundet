@@ -1,12 +1,12 @@
 # Simulationsansicht und Szenarioverwaltung
 
-A05 ist einschließlich der visuellen Korrekturen abgeschlossen. A06 ergänzt eine integrierte Arbeitsumgebung, keine Simulationsausführung.
+A05 ist einschließlich der visuellen Korrekturen abgeschlossen. A06 ergänzt eine integrierte Arbeitsumgebung. Die anschließend in A07 integrierte lokale Ausführung beschreibt [Lokale Simulationsausführung](SIMULATIONSENGINE.md).
 
 ## Integration und Navigation
 
 **Simulation öffnen** im Properties Panel und **Plugins > CaMundet > Simulation öffnen** öffnen den nativen Panel-Reiter **CaMundet**. Der offizielle Slot `bottom-panel` bindet die Ansicht ein. Es gibt kein zusätzliches Fenster und keine Änderungen an Camundas Anwendungskern. Das Panel lässt sich an seinem oberen Rand vergrößern. Es verwendet den vorhandenen äußeren Scrollbereich; Cards und Listen erzeugen keine zusätzlichen Scrollbereiche.
 
-Die Navigation umfasst **Modellierung**, **Simulation** und **Ergebnisse**. Modellierung schließt das Panel und gibt dem unveränderten Editor wieder den Platz. Simulation enthält die Bereiche Szenarien, Einstellungen und Bereitschaft. Ergebnisse zeigt ausdrücklich an, dass noch keine Simulationsergebnisse verfügbar sind. **Simulation starten** bleibt deaktiviert, solange die lokale Ausführung fehlt.
+Die Navigation umfasst **Modellierung**, **Simulation** und **Ergebnisse**. Modellierung schließt das Panel und gibt dem unveränderten Editor wieder den Platz. Simulation enthält die Bereiche Szenarien, Einstellungen und Bereitschaft. Seit A07 führt **Simulation starten** das ausgewählte Szenario lokal aus. Ergebnisse zeigt anschließend eine kompakte Übersicht der tatsächlich verfügbaren Kennzahlen.
 
 Geprüfte Schnittstellen von Camunda Desktop Modeler **5.51.0 unter Linux**: `window.components.Fill`, der Slot `bottom-panel`, `open-panel` und `close-panel`, Client-Ereignisse sowie die native Datei-, Dialog- und Konfigurationsschnittstelle. Der aktive Szenariopfad wird über `config.getForFile` und `config.setForFile` je BPMN-Datei gemerkt. Das verändert weder Szenario noch BPMN-XML.
 
@@ -36,11 +36,11 @@ Ressourcen-Chips öffnen die vorhandenen Ressourcenprofile. Kalender-Schaltfläc
 
 Die Übersicht trennt **blockierende Fehler** und **Hinweise**. Sie prüft die vorhandenen Angaben, statt fehlende Werte zu ergänzen. Dazu gehören Laufgrenzen und Beginn, Instanzzahlen, Zeitverteilungen, Gateway-Summen, Ressourcenbedarf, Kapazitäten, Kalenderverweise und -intervalle sowie fehlende BPMN-IDs. Hinweise auf fehlende Bearbeitungszeiten oder einen nicht vorgegebenen Zufallsstartwert sind keine erfundenen Messwerte.
 
-Ein Fehler oder Hinweis führt möglichst direkt zum betroffenen Element, Ressourcenprofil, Kalender oder Einstellungsbereich. Die Prüfung ist kein vollständiger Lila-Linter. Eine fehlerfreie Parameterübersicht bedeutet noch nicht, dass eine Simulation ausgeführt werden kann. Der Hinweis auf die noch fehlende lokale Ausführung bleibt bestehen; Ergebnisse und Kennzahlen werden nicht erzeugt.
+Ein Fehler oder Hinweis führt möglichst direkt zum betroffenen Element, Ressourcenprofil, Kalender oder Einstellungsbereich. Die Prüfung ist kein vollständiger Lila-Linter. Seit A07 prüft zusätzlich die offizielle Engine Modell und Szenario vor dem tatsächlichen Lauf. Ihre Diagnosen erscheinen ebenfalls in der Übersicht.
 
 ## Begrenzte Dateischnittstelle
 
-Camundas native Dateischnittstelle unterstützt Lesen und Schreiben, aber weder Ordnerlisten noch den Papierkorb. Dafür registriert das Hauptprozess-Plugin ein eigenes lokales Electron-Protokoll `camundet-files`. Es lauscht an keinem Netzwerkport und verwendet keinen MCP-Server. Es bietet ausschließlich Szenariolisten und den geprüften Papierkorb-Vorgang. Modellpfad, Dateityp, Ordner, bekannte Ableitungen und erwartete Dateiinhalte begrenzen die Aktion; Originalreferenzen unter `fixtures/` sind geschützt.
+Camundas native Dateischnittstelle unterstützt Lesen und Schreiben, aber weder Ordnerlisten noch den Papierkorb. Dafür registriert das Hauptprozess-Plugin ein eigenes lokales Electron-Protokoll `camundet-files`. Es lauscht an keinem Netzwerkport und verwendet keinen MCP-Server. Es bietet Szenariolisten und den geprüften Papierkorb-Vorgang; seit A07 vermittelt es zusätzlich Start, Status, Abbruch und Wiederherstellung lokaler Simulationsläufe. Modellpfad, Dateityp, Ordner, bekannte Ableitungen und erwartete Dateiinhalte begrenzen Dateiaktionen; Originalreferenzen unter `fixtures/` sind geschützt.
 
 Eine zufällige Berechtigung gilt nur für den laufenden Modeler-Prozess. Der private Bootstrap liegt temporär als `plugin/.camundet-runtime-<PID>.js` mit Dateirechten `0600`. Das Plugin-Verzeichnis muss beschreibbar sein. Die Datei ist in `.gitignore` ausgeschlossen und wird beim regulären Beenden entfernt. Sie gehört nicht in Sicherungen oder Veröffentlichungen. Andere Plugin-Dateien werden nicht zur Laufzeit verändert. Ein Zugriff ohne Berechtigung wird abgewiesen.
 
@@ -50,6 +50,6 @@ Die Abnahmekopie liegt unter `work/a06/ankuenfte.bpmn`. Sie enthält eine Basis,
 
 Praktisch geprüft wurden Navigation, Erstellen eines unvollständigen Szenarios ohne Zahlenvorgaben, Umbenennen, Duplizieren, Ableiten, Szenariowechsel sowie Speichern und erneutes Laden. Wiederholungen wurden zentral geändert und im Properties Panel übernommen. Der Zufallsstartwert wurde umgekehrt im Properties Panel geändert und zentral übernommen. Ressourcen- und Kalenderzugriff verwenden die bestehenden Dialoge. Der Papierkorb-Vorgang wurde mit einer selbst erstellten Prüfdatei abgebrochen und anschließend bestätigt. Ein Protokollzugriff ohne Berechtigung wurde erwartungsgemäß abgewiesen. Die aktive Variante wurde bei einem frischen Start wiederhergestellt. Die Ansicht blieb bei 340 px Inhaltsbreite ohne horizontalen Überlauf; dunkle Theme-Farben wurden geprüft. Das BPMN-XML blieb unverändert.
 
-Ein zusätzlicher kurzer Round-Trip prüft native Vererbung, Kopieren in einen anderen Ordner, unbekannte Felder, Editor-Einstellungen, einen fehlgeschlagenen Wechsel und unvollständige Neuanlagen. Die bisherigen drei gezielten Tests bleiben bestehen. Keine neue Testsuite und keine Engine-Integration. Die visuelle Abnahme steht aus. A07 wurde nicht begonnen.
+Ein zusätzlicher kurzer Round-Trip prüft native Vererbung, Kopieren in einen anderen Ordner, unbekannte Felder, Editor-Einstellungen, einen fehlgeschlagenen Wechsel und unvollständige Neuanlagen. Die bisherigen drei gezielten Tests blieben bei A06 bestehen. Die Engine-Integration erfolgte erst in A07. Die visuelle Abnahme von A06 steht weiterhin aus.
 
 Native Referenz bleibt Lila-Szenarioversion 1, geprüft gegen `AlambritoDito/lila-modeler`, Commit `d5f6f69a294a7a7725d92382da9b0d20521c09fd`. Vollständiger Projektimport und -export, Engine-Ausführung, Heatmaps und Kennzahlen sind nicht Teil von A06.

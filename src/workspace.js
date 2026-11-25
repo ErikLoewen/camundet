@@ -12,6 +12,14 @@
       if (!success) { const message = this.message; Object.assign(this, previous); this.message = message; this.changed(); return false; }
       this.folders.add(T.dirname(this.path));
       await this.refreshCatalog();
+      if (!this.simulation && this.files) {
+        try {
+          this.simulation = await this.files.request('simulation/latest', { modelPath: this.modelPath });
+          if (this.simulation?.result) this.workspaceView = 'results';
+          if (this.simulationRunning()) this.pollSimulation();
+          this.changed();
+        } catch (error) { this.message = 'Der letzte Simulationslauf konnte nicht geladen werden. ' + error.message; this.changed(); }
+      }
       if (this.snapshots.has(this.path)) try { await this.rememberScenario?.(this.path); } catch (error) { this.message = 'Die aktive Szenarioauswahl konnte nicht gemerkt werden. ' + error.message; this.changed(); }
       return true;
     }
@@ -46,6 +54,54 @@
       return super.validateProject();
     }
     matchesModel() { try { return typeof this.effective?.model === 'string' && T.resolve(this.path, this.effective.model) === T.normalize(this.modelPath); } catch { return false; } }
+    simulationRunning() { return this.simulationStarting || ['running', 'cancelling'].includes(this.simulation?.status); }
+    async simulationInput() {
+      const revision = this.modelRevision || 0;
+      const path = this.path;
+      const data = T.clone(this.raw);
+      this.prepareSave(data);
+      const scenario = T.merge(this.inherited, data); delete scenario.extends;
+      const serialized = JSON.stringify(scenario);
+      for (const [file, expected] of this.snapshots || []) if ((await this.io.readFile(file)).contents !== expected) throw new Error('Die Szenariodateien wurden extern geändert. Laden Sie das Szenario erneut.');
+      const { xml } = await this.modeler.saveXML({ format: true });
+      const current = T.clone(this.raw); this.prepareSave(current);
+      const effective = T.merge(this.inherited, current); delete effective.extends;
+      if (path !== this.path || revision !== (this.modelRevision || 0) || serialized !== JSON.stringify(effective)) throw new Error('Die Eingaben wurden während der Vorbereitung geändert. Starten Sie den Lauf erneut.');
+      return { xml, scenario, scenarioPath: this.path, sourceRevisions: [...this.snapshots || []].map(([path, contents]) => ({ path, contents })) };
+    }
+    async startSimulation() {
+      if (!this.ready || this.busy || this.simulationRunning()) return;
+      this.simulationStarting = true; this.engineIssues = []; this.message = ''; this.changed();
+      try {
+        if (this.readiness().some(issue => issue.severity === 'error')) throw new Error('Bitte beheben Sie zuerst die blockierenden Parameterfehler.');
+        const input = await this.simulationInput();
+        this.simulation = await this.files.request('simulation/start', { modelPath: this.modelPath, input });
+        if (this.destroyed) await this.cancelSimulation();
+        else this.pollSimulation();
+      } catch (error) { this.message = 'Die Simulation konnte nicht gestartet werden. ' + error.message; }
+      finally { this.simulationStarting = false; if (!this.destroyed) this.changed(); }
+    }
+    async pollSimulation() {
+      clearTimeout(this.simulationTimer);
+      if (this.destroyed || !this.simulation?.id) return;
+      const id = this.simulation.id;
+      try {
+        const simulation = await this.files.request('simulation/status', { modelPath: this.modelPath, id });
+        if (this.destroyed || this.simulation?.id !== id) return;
+        this.simulation = simulation;
+        this.engineIssues = (simulation.issues || []).map(issue => ({ text: 'Letzter Lauf: ' + (issue.code ? issue.code + ': ' : '') + issue.message, id: issue.id || /^elements\.([^.]+)/.exec(issue.path || '')?.[1], resourceId: /^resources\.([^.]+)/.exec(issue.path || '')?.[1], calendarId: /^calendars\.([^.]+)/.exec(issue.path || '')?.[1], section: 'settings', severity: 'error', engine: true }));
+        if (this.simulation.status === 'completed' || this.simulation.result) this.workspaceView = 'results';
+        if (this.simulation.error) this.message = this.simulation.error;
+      } catch (error) { this.message = 'Der Laufstatus konnte nicht gelesen werden. ' + error.message; }
+      this.changed();
+      if (this.simulationRunning()) this.simulationTimer = setTimeout(() => this.pollSimulation(), 250);
+    }
+    async cancelSimulation() {
+      if (!this.simulation?.id) return;
+      const id = this.simulation.id;
+      try { const simulation = await this.files.request('simulation/cancel', { modelPath: this.modelPath, id }); if (this.simulation?.id === id) this.simulation = simulation; if (!this.destroyed) this.changed(); }
+      catch (error) { this.message = 'Der Abbruch konnte nicht angefordert werden. ' + error.message; if (!this.destroyed) this.changed(); }
+    }
     async switchScenario(path) {
       if (this.busy || (this.isDirty() && !await this.confirmDiscard())) return false;
       return this.load(path);
@@ -157,7 +213,7 @@
       const projectError = this.validateProject();
       if (projectError && !issues.some(issue => issue.text === projectError || projectError.endsWith(': ' + issue.text))) add(projectError);
       if (this.runValue('seed') === undefined) add('Kein Zufallsstartwert vorgegeben. Lila verwendet seinen nativen Standard.', '', 'settings', 'hint');
-      add('Die lokale Simulationsausführung ist noch nicht verfügbar.', '', 'settings', 'hint');
+      for (const issue of this.engineIssues || []) issues.push(issue);
       return issues;
     }
   }

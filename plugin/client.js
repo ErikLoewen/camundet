@@ -841,6 +841,14 @@
       if (!success) { const message = this.message; Object.assign(this, previous); this.message = message; this.changed(); return false; }
       this.folders.add(T.dirname(this.path));
       await this.refreshCatalog();
+      if (!this.simulation && this.files) {
+        try {
+          this.simulation = await this.files.request('simulation/latest', { modelPath: this.modelPath });
+          if (this.simulation?.result) this.workspaceView = 'results';
+          if (this.simulationRunning()) this.pollSimulation();
+          this.changed();
+        } catch (error) { this.message = 'Der letzte Simulationslauf konnte nicht geladen werden. ' + error.message; this.changed(); }
+      }
       if (this.snapshots.has(this.path)) try { await this.rememberScenario?.(this.path); } catch (error) { this.message = 'Die aktive Szenarioauswahl konnte nicht gemerkt werden. ' + error.message; this.changed(); }
       return true;
     }
@@ -875,6 +883,54 @@
       return super.validateProject();
     }
     matchesModel() { try { return typeof this.effective?.model === 'string' && T.resolve(this.path, this.effective.model) === T.normalize(this.modelPath); } catch { return false; } }
+    simulationRunning() { return this.simulationStarting || ['running', 'cancelling'].includes(this.simulation?.status); }
+    async simulationInput() {
+      const revision = this.modelRevision || 0;
+      const path = this.path;
+      const data = T.clone(this.raw);
+      this.prepareSave(data);
+      const scenario = T.merge(this.inherited, data); delete scenario.extends;
+      const serialized = JSON.stringify(scenario);
+      for (const [file, expected] of this.snapshots || []) if ((await this.io.readFile(file)).contents !== expected) throw new Error('Die Szenariodateien wurden extern geändert. Laden Sie das Szenario erneut.');
+      const { xml } = await this.modeler.saveXML({ format: true });
+      const current = T.clone(this.raw); this.prepareSave(current);
+      const effective = T.merge(this.inherited, current); delete effective.extends;
+      if (path !== this.path || revision !== (this.modelRevision || 0) || serialized !== JSON.stringify(effective)) throw new Error('Die Eingaben wurden während der Vorbereitung geändert. Starten Sie den Lauf erneut.');
+      return { xml, scenario, scenarioPath: this.path, sourceRevisions: [...this.snapshots || []].map(([path, contents]) => ({ path, contents })) };
+    }
+    async startSimulation() {
+      if (!this.ready || this.busy || this.simulationRunning()) return;
+      this.simulationStarting = true; this.engineIssues = []; this.message = ''; this.changed();
+      try {
+        if (this.readiness().some(issue => issue.severity === 'error')) throw new Error('Bitte beheben Sie zuerst die blockierenden Parameterfehler.');
+        const input = await this.simulationInput();
+        this.simulation = await this.files.request('simulation/start', { modelPath: this.modelPath, input });
+        if (this.destroyed) await this.cancelSimulation();
+        else this.pollSimulation();
+      } catch (error) { this.message = 'Die Simulation konnte nicht gestartet werden. ' + error.message; }
+      finally { this.simulationStarting = false; if (!this.destroyed) this.changed(); }
+    }
+    async pollSimulation() {
+      clearTimeout(this.simulationTimer);
+      if (this.destroyed || !this.simulation?.id) return;
+      const id = this.simulation.id;
+      try {
+        const simulation = await this.files.request('simulation/status', { modelPath: this.modelPath, id });
+        if (this.destroyed || this.simulation?.id !== id) return;
+        this.simulation = simulation;
+        this.engineIssues = (simulation.issues || []).map(issue => ({ text: 'Letzter Lauf: ' + (issue.code ? issue.code + ': ' : '') + issue.message, id: issue.id || /^elements\.([^.]+)/.exec(issue.path || '')?.[1], resourceId: /^resources\.([^.]+)/.exec(issue.path || '')?.[1], calendarId: /^calendars\.([^.]+)/.exec(issue.path || '')?.[1], section: 'settings', severity: 'error', engine: true }));
+        if (this.simulation.status === 'completed' || this.simulation.result) this.workspaceView = 'results';
+        if (this.simulation.error) this.message = this.simulation.error;
+      } catch (error) { this.message = 'Der Laufstatus konnte nicht gelesen werden. ' + error.message; }
+      this.changed();
+      if (this.simulationRunning()) this.simulationTimer = setTimeout(() => this.pollSimulation(), 250);
+    }
+    async cancelSimulation() {
+      if (!this.simulation?.id) return;
+      const id = this.simulation.id;
+      try { const simulation = await this.files.request('simulation/cancel', { modelPath: this.modelPath, id }); if (this.simulation?.id === id) this.simulation = simulation; if (!this.destroyed) this.changed(); }
+      catch (error) { this.message = 'Der Abbruch konnte nicht angefordert werden. ' + error.message; if (!this.destroyed) this.changed(); }
+    }
     async switchScenario(path) {
       if (this.busy || (this.isDirty() && !await this.confirmDiscard())) return false;
       return this.load(path);
@@ -986,7 +1042,7 @@
       const projectError = this.validateProject();
       if (projectError && !issues.some(issue => issue.text === projectError || projectError.endsWith(': ' + issue.text))) add(projectError);
       if (this.runValue('seed') === undefined) add('Kein Zufallsstartwert vorgegeben. Lila verwendet seinen nativen Standard.', '', 'settings', 'hint');
-      add('Die lokale Simulationsausführung ist noch nicht verfügbar.', '', 'settings', 'hint');
+      for (const issue of this.engineIssues || []) issues.push(issue);
       return issues;
     }
   }
@@ -1551,6 +1607,7 @@
     const act = action => async () => { try { await action(); } catch (error) { store.message = error.message; store.changed(); } };
     const section = store.workspaceSection || 'scenarios';
     const errors = store.readiness().filter(issue => issue.severity === 'error').length;
+    const blocking = store.readiness().filter(issue => issue.severity === 'error' && !issue.engine).length;
     return h('div', { class: 'cm-panel cm-workspace', id: 'cm-workspace' },
       h('div', { class: 'cm-workspace-header' },
         h('nav', { class: 'cm-actions', 'aria-label': 'CaMundet-Arbeitsbereiche' },
@@ -1559,9 +1616,38 @@
           h(Button, { id: 'cm-nav-results', text: 'Ergebnisse', primary: store.workspaceView === 'results', onClick: () => { store.workspaceView = 'results'; store.changed(); } })),
         h('div', { class: 'cm-actions' }, h('strong', null, store.effective?.name || 'Kein Szenario aktiv'), store.isDirty() && h('span', { class: 'cm-hint' }, 'Ungespeichert'), h(Button, { id: 'cm-workspace-save', icon: 'save', text: 'Speichern', disabled: !store.ready || store.busy, onClick: act(async () => { await store.save(); if (!store.isDirty()) await store.refreshCatalog(); }) }))),
       store.message && h('div', { role: 'status' }, h(Note, null, store.message)),
-      store.workspaceView === 'results' ? h(Section, { title: 'Ergebnisse' }, h(Note, null, 'Noch keine Simulationsergebnisse verfügbar. Die Simulationsausführung ist noch nicht verfügbar.')) : h('div', null,
-        h('div', { class: 'cm-workspace-header' }, h('nav', { class: 'cm-actions', 'aria-label': 'Simulationsbereiche' }, [['scenarios', 'Szenarien'], ['settings', 'Einstellungen'], ['readiness', 'Bereitschaft' + (errors ? ' (' + errors + ')' : '')]].map(([key, label]) => h(Button, { key, text: label, primary: section === key, onClick: () => { store.workspaceSection = key; store.changed(); } }))), h(Button, { text: 'Simulation starten', disabled: true, title: 'Die Simulationsausführung ist noch nicht verfügbar.' })),
+      h(SimulationStatus, { store }),
+      store.workspaceView === 'results' ? h(Results, { store }) : h('div', null,
+        h('div', { class: 'cm-workspace-header' }, h('nav', { class: 'cm-actions', 'aria-label': 'Simulationsbereiche' }, [['scenarios', 'Szenarien'], ['settings', 'Einstellungen'], ['readiness', 'Bereitschaft' + (errors ? ' (' + errors + ')' : '')]].map(([key, label]) => h(Button, { key, text: label, primary: section === key, onClick: () => { store.workspaceSection = key; store.changed(); } }))), h(Button, { id: 'cm-simulation-start', text: 'Simulation starten', disabled: !store.ready || store.busy || store.simulationRunning() || blocking > 0, onClick: () => store.startSimulation() })),
         section === 'scenarios' ? h(Scenarios, { store, act }) : section === 'settings' ? h('div', { class: 'cm-workspace-grid' }, h(UI.RunSettings, { store, prefix: 'cm-workspace-run' }), h(QuickAccess, { store })) : h(Readiness, { store })));
+  }
+  function SimulationStatus({ store }) {
+    const run = store.simulationStarting ? null : store.simulation;
+    if (!store.simulationStarting && !run) return null;
+    const labels = { running: 'Simulation läuft', cancelling: 'Abbruch angefordert', completed: 'Simulation abgeschlossen', cancelled: 'Simulation abgebrochen', failed: 'Simulation fehlgeschlagen' };
+    return h('div', { class: 'cm-simulation-status', role: 'status' },
+      h('span', null, store.simulationStarting ? 'Simulation wird vorbereitet' : labels[run.status]),
+      run && h('span', { class: 'cm-hint' }, run.scenarioName),
+      store.simulationRunning() && h('progress', { max: 1, value: run?.progress?.fraction, 'aria-label': 'Simulationsfortschritt' }),
+      run?.progress && h('span', { class: 'cm-hint' }, run.progress.completedReplications + ' von ' + run.progress.totalReplications + ' Wiederholungen abgeschlossen'),
+      run && store.simulationRunning() && h(Button, { id: 'cm-simulation-cancel', text: 'Abbrechen', disabled: run.status === 'cancelling', onClick: () => store.cancelSimulation() }));
+  }
+  function Results({ store }) {
+    const run = store.simulation, result = run?.result;
+    if (!result) return h(Section, { title: 'Ergebnisse' }, h(Note, null, run?.status === 'cancelled' ? 'Der Lauf wurde abgebrochen. Es liegt kein Ergebnis vor.' : 'Noch keine Simulationsergebnisse vorhanden.'));
+    const process = result.process;
+    const number = value => Number.isFinite(value) ? value.toLocaleString('de-DE', { maximumFractionDigits: 3 }) : 'Nicht verfügbar';
+    const metrics = [['Abgeschlossen', number(process.completed)], ['Nicht abgeschlossen', number(process.inFlight)], ['Mittlere Durchlaufzeit', process.completed > 0 ? number(process.cycleTime.mean) + ' s' : 'Nicht verfügbar'], ['Mittlere Wartezeit', process.completed > 0 ? number(process.waitTime.mean) + ' s' : 'Nicht verfügbar'], ['Prozesskosten', number(process.totalCost) + (run.currency ? ' ' + run.currency : '')]];
+    return h('div', null,
+      h(Section, { title: 'Lauf für ' + run.scenarioName }, h(Note, null, new Date(run.startedAt).toLocaleString('de-DE') + ' | ' + run.id),
+        run.status === 'cancelled' && h(Note, null, 'Teilergebnis eines abgebrochenen Laufs. Unvollständige Wiederholungen gehen nicht in die Konfidenzintervalle ein.'),
+        h('div', { class: 'cm-result-metrics' }, metrics.map(([label, value]) => h('div', { class: 'cm-card', key: label }, h('div', { class: 'cm-hint' }, label), h('strong', null, value)))),
+        run.outputPath && h(Note, null, 'Gespeichert unter: ' + run.outputPath),
+        h(Note, null, 'Engine-Version: ' + run.engineVersion + '. Zeiten in Sekunden; Kosten in der Währung des Laufs. Bei mehreren Wiederholungen zeigt die Engine gemittelte Kennzahlen.')),
+      h('div', { class: 'cm-workspace-grid' },
+        h(Section, { title: 'Ressourcenauslastung' }, Object.entries(result.resources).map(([id, resource]) => h('div', { class: 'cm-result-row', key: id }, h('span', { title: id }, run.labels?.resources?.[id] || id), h('strong', null, number(resource.utilization * 100) + ' %')))),
+        h(Section, { title: 'Aufgaben und Ereignisse' }, Object.entries(result.elements).map(([id, element]) => h('div', { class: 'cm-result-row', key: id }, h('span', { title: id }, run.labels?.elements?.[id] || id), h('span', null, number(element.processing.mean) + ' s Bearbeitung; ' + number(element.resourceWait.mean) + ' s Ressourcenwartezeit; ' + number(element.offHoursWait.mean) + ' s kalenderbedingte Wartezeit'))))),
+      result.warnings?.length > 0 && h(Section, { title: 'Hinweise der Engine' }, result.warnings.map((warning, i) => h(Note, { key: i }, warning))));
   }
   UI.Workspace = Workspace;
 })();
@@ -1603,7 +1689,8 @@
         requestAnimationFrame(() => { store.overlayPending = false; if (!store.destroyed) drawIndicators(store); });
       }
     });
-    eventBus.on('diagram.destroy', () => { store.destroyed = true; });
+    eventBus.on('diagram.destroy', () => { store.destroyed = true; clearTimeout(store.simulationTimer); if (store.simulationRunning()) store.cancelSimulation(); });
+    eventBus.on('commandStack.changed', () => { store.modelRevision = (store.modelRevision || 0) + 1; });
     return store;
   }
   CaMundetScenario.$inject = [ 'eventBus' ];

@@ -35,7 +35,8 @@
         requestAnimationFrame(() => { store.overlayPending = false; if (!store.destroyed) drawIndicators(store); });
       }
     });
-    eventBus.on('diagram.destroy', () => { store.destroyed = true; });
+    eventBus.on('diagram.destroy', () => { store.destroyed = true; clearTimeout(store.simulationTimer); if (store.simulationRunning()) store.cancelSimulation(); });
+    eventBus.on('commandStack.changed', () => { store.modelRevision = (store.modelRevision || 0) + 1; });
     return store;
   }
   CaMundetScenario.$inject = [ 'eventBus' ];

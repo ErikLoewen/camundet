@@ -15,9 +15,10 @@ Die bisherigen A04-Abnahmeschritte stehen in [Benutzerführung und Wochenplanung
 
 A05.1 ist nach visueller Freigabe und Vergrößerung der Keile abgeschlossen. Zweigfarben gelten für Zahlenfelder, Regler, Verteilungsbalken und Diagrammindikatoren. Temporäre Keile folgen dem ersten Flusssegment und skalieren von 9 bis 27 px bei 100 Prozent Zoom. Ressourcenindikatoren, Keile und zusätzliche Prozentwerte sind unabhängig schaltbar.
 
+**A07 ist integriert und tatsächlich geprüft.** Die lokale Ausführung verwendet das offizielle Paket `@lila-modeler/engine@1.0.1` in einem isolierten Worker. Eingabesnapshots, Fortschritt, Abbruch, native Ergebnisdateien und kompakte Kennzahlen sind verfügbar. Der Referenzlauf mit 30 Wiederholungen und Seed 42 ist kennzahlengleich zur unveränderten Engine. CaMundet-Beispiel und Parameteränderung wurden in Camunda ausgeführt. Die visuelle und funktionale Abnahme steht aus. Details stehen in [Lokale Simulationsausführung](SIMULATIONSENGINE.md). A08 wurde nicht begonnen.
+
 ## Geplante Meilensteine
 
-- **A07:** Das offizielle Paket `@lila-modeler/engine` lokal anbinden. Die vorhandene Simulationsansicht um Ausführung, Fortschritt und Abbruch ergänzen. Die Berechnung vom Editor entkoppeln. Kein MCP-Server, keine zusätzliche Lila-Anwendung und kein KI-Zugang als Voraussetzung. Nur tatsächliche Engine-Ergebnisse ausgeben. Noch nicht begonnen.
 - **A08:** Eine separate Ergebnisansicht und interaktive Heatmaps ergänzen. Ressourcenauslastung und Engpässe anhand der echten Ergebnisse darstellen. Diagrammdarstellungen temporär halten und Originalfarben sowie Layout erhalten.
 - **A09:** Die vorhandene Szenarioverwaltung um IST-SOLL-Vergleiche mit nachvollziehbaren Eingabeständen und echten Ergebnissen ergänzen. Die optionale MCP-Anbindung für agentisches Arbeiten berücksichtigen.
 - **A10:** Paketierung und Installation unter Linux und Windows dokumentieren. Tatsächlich getestete Plattformen ausweisen. Engine-Lizenz, NOTICE-Dateien und Rechte an Beispieldaten vor einer Veröffentlichung prüfen.
