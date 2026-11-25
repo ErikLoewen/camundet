@@ -19,6 +19,8 @@ A05.1 ist nach visueller Freigabe und Vergrößerung der Keile abgeschlossen. Zw
 
 - **A08 ist implementiert und praktisch geprüft.** Der integrierte Analysebereich zeigt native Prozesskennzahlen, sortierbare Aufgabenanalysen, Ressourcenkennzahlen und gespeicherte Laufparameter. Temporäre Heatmaps verwenden vier tatsächlich verfügbare Aufgabenmetriken. Fehlende Beobachtungen und veraltete Eingabestände werden getrennt gekennzeichnet. Die Laufauswahl verändert weder Szenarien noch Ergebnisse. Die visuelle Abnahme steht aus. Details stehen in [Ergebnisanalyse und Heatmaps](ERGEBNISANALYSE.md).
 
+A08.1 überarbeitet Dashboard und Szenario-Cards mit größeren Kennzahlen, Ring- und Balkendiagrammen, einheitlicher Zahlenformatierung und kompakter Navigation. Die Statistiken bleiben aufklappbar erhalten. Engine und Diagramm-Heatmap bleiben unverändert. Die visuelle Abnahme steht aus. Siehe [Analyse-Dashboard](ANALYSE-DASHBOARD.md).
+
 ## Geplante Meilensteine
 
 - **A09:** Die vorhandene Szenarioverwaltung um IST-SOLL-Vergleiche mit nachvollziehbaren Eingabeständen und echten Ergebnissen ergänzen. Die optionale MCP-Anbindung für agentisches Arbeiten berücksichtigen.

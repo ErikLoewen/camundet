@@ -22,14 +22,20 @@
     copy: [ 'M9 9h12v12H9z', 'M5 15H3V3h12v2' ],
     pencil: [ 'M4 16 16 4l4 4L8 20H4z', 'M13 7l4 4' ],
     target: [ 'M21 12a9 9 0 1 1-9-9', 'M16 3h5v5M21 3l-9 9', 'M16 12a4 4 0 1 1-4-4' ],
-    sort: [ 'M8 4v16M4 8l4-4 4 4M16 20V4M12 16l4 4 4-4' ]
+    sort: [ 'M8 4v16M4 8l4-4 4 4M16 20V4M12 16l4 4 4-4' ],
+    chart: [ 'M4 3v18h17M8 16v-5M13 16V7M18 16V4' ],
+    clock: [ 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0', 'M12 6v6l4 2' ],
+    waiting: [ 'M6 3h12M6 21h12M8 3v5l4 4-4 4v5M16 3v5l-4 4 4 4v5' ],
+    coins: [ 'M20 6c0 2-4 3-8 3S4 8 4 6s4-3 8-3 8 1 8 3z', 'M4 6v6c0 2 4 3 8 3s8-1 8-3V6M4 12v6c0 2 4 3 8 3s8-1 8-3v-6' ],
+    check: [ 'M20 6 9 17l-5-5' ],
+    branch: [ 'M6 3v12c0 4 12 4 12 0V9M3 6l3-3 3 3M15 12l3-3 3 3' ]
   };
   function Icon({ name = 'user', size = 16 }) {
     return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
       (paths[name] || paths.user).map((d, index) => h('path', { key: index, d })));
   }
-  function Button({ text, icon, title, onClick, disabled, id, primary = false }) {
-    return h('button', { id, type: 'button', class: 'cm-button' + (primary ? ' cm-button-primary' : ''), title: title || text, onClick, disabled, 'aria-label': title || text }, icon && h(Icon, { name: icon }), text);
+  function Button({ text, icon, title, onClick, disabled, id, primary = false, current }) {
+    return h('button', { id, type: 'button', class: 'cm-button' + (primary ? ' cm-button-primary' : ''), title: title || text, onClick, disabled, 'aria-label': title || text, 'aria-current': current ? 'page' : undefined }, icon && h(Icon, { name: icon }), text);
   }
   function Field({ label, value, onChange, type = 'text', options, help, disabled, id, placeholder, min, max, step, rows, invalid, suffix }) {
     const error = type === 'number' && value !== undefined && (!Number.isFinite(value) || (min !== undefined && value < min) || (step === 1 && !Number.isInteger(value))) ? step === 1 ? 'Bitte eine ganze Zahl ab ' + (min ?? 1) + ' eingeben.' : 'Bitte eine Zahl ab ' + (min ?? 0) + ' eingeben.' : '';
@@ -65,8 +71,19 @@
   }
   const Note = ({ children, error = false }) => h('p', { class: error ? 'cm-note cm-error' : 'cm-note', role: error ? 'alert' : undefined }, children);
   function Section({ title, children, action }) { return h('section', { class: 'cm-section' }, h('div', { class: 'cm-section-heading' }, h('h3', null, title), action), children); }
-  function MetricCard({ label, value, help, detail }) {
-    return h('article', { class: 'cm-card cm-metric-card' }, h('div', { class: 'cm-metric-label' }, label, help && h(Info, { text: help })), h('strong', null, value), detail && h('span', { class: 'cm-hint' }, detail));
+  function Value({ text, exact }) { return h('span', { class: 'cm-value', title: exact ? 'Exakter Wert: ' + exact : undefined }, text); }
+  function MetricCard({ label, value, help, detail, icon }) {
+    return h('article', { class: 'cm-card cm-metric-card' }, h('div', { class: 'cm-metric-label' }, icon && h(Icon, { name: icon }), label, help && h(Info, { text: help })), h('strong', null, value), detail && h('span', { class: 'cm-hint' }, detail));
+  }
+  function ChartCard({ title, icon, action, caption, className = '', children }) {
+    return h('section', { class: 'cm-card cm-chart-card ' + className }, h('div', { class: 'cm-section-heading' }, h('h3', null, icon && h(Icon, { name: icon }), title), action), caption && h('p', { class: 'cm-chart-caption cm-hint' }, caption), children);
+  }
+  function Ring({ fraction, value, caption, label, exact }) {
+    const valid = Number.isFinite(fraction) && fraction >= 0 && fraction <= 1, circumference = 2 * Math.PI * 46;
+    return h('div', { class: 'cm-ring', role: 'img', 'aria-label': label, title: exact }, h('svg', { viewBox: '0 0 112 112', 'aria-hidden': true },
+      h('circle', { class: 'cm-ring-track', cx: 56, cy: 56, r: 46, fill: 'none', strokeWidth: 10 }),
+      valid && h('circle', { class: 'cm-ring-completed', cx: 56, cy: 56, r: 46, fill: 'none', strokeWidth: 10, strokeDasharray: (fraction * circumference) + ' ' + circumference, transform: 'rotate(-90 56 56)' })),
+      h('div', { class: 'cm-ring-label' }, h('strong', null, value), h('span', null, caption)));
   }
   function Bar({ fraction, color, label }) {
     return h('span', { class: 'cm-analysis-bar', role: 'img', 'aria-label': label, style: color ? { '--cm-bar-color': color } : undefined }, h('span', { style: { width: Number.isFinite(fraction) ? Math.min(100, Math.max(0, fraction * 100)) + '%' : '0%' } }));
@@ -224,5 +241,5 @@
         disabled: store.busy, onChange: number => store.setBinding(id, 'fixedCost', 'own', number), suffix: store.runValue('currency') }) : value !== undefined && h('div', { class: 'cm-inherited-value' }, value.toLocaleString('de-DE') + (store.runValue('currency') ? ' ' + store.runValue('currency') : '')));
   }
   function DialogHost({ store }) { return h('div', null, h(ProfilePopover, { store }), h(window.CaMundetUI.CalendarDialog, { store })); }
-  window.CaMundetUI = { h, Icon, Button, Field, Note, Section, MetricCard, Bar, Toggle, Modal, Info, Stepper, duration, timeUnit, Chip, ProfilePopover, ResourceManager, Inheritance, Assignments, FixedCost, DialogHost };
+  window.CaMundetUI = { h, Icon, Button, Field, Note, Section, MetricCard, ChartCard, Ring, Value, Bar, Toggle, Modal, Info, Stepper, duration, timeUnit, Chip, ProfilePopover, ResourceManager, Inheritance, Assignments, FixedCost, DialogHost };
 })();

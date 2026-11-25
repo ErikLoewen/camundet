@@ -17,6 +17,31 @@
     return number(display) + ' ' + (selected === 'day' && Math.abs(display) === 1 ? 'Tag' : unitLabels[selected]);
   };
   const money = (value, currency) => finite(value) ? number(value) + (currency ? ' ' + currency : ' (ohne Währung)') : 'Nicht verfügbar';
+  // Dashboard formatting is separate so the approved diagram heatmap stays unchanged.
+  const display = {
+    number: value => finite(value) ? value.toLocaleString('de-DE', { maximumFractionDigits: 2 }) : 'Nicht verfügbar',
+    exact: (value, suffix = '') => finite(value) ? String(value).replace('.', ',') + suffix : 'Nicht verfügbar',
+    percent: value => finite(value) ? (value * 100).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' %' : 'Nicht verfügbar',
+    money(value, currency) {
+      if (!finite(value)) return 'Nicht verfügbar';
+      if (currency) try { return new Intl.NumberFormat('de-DE', { style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value); } catch {}
+      return value.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + (currency ? ' ' + currency : ' (ohne Währung)');
+    },
+    time(value, unit) {
+      if (!finite(value)) return 'Nicht verfügbar';
+      const selected = unitFor(value, unit), amount = value / factors[selected];
+      return display.number(amount) + ' ' + (selected === 'day' && Math.abs(Number(amount.toFixed(2))) === 1 ? 'Tag' : unitLabels[selected]);
+    }
+  };
+  function costParts(run) {
+    const elements = Object.values(run?.result?.elements || {}), resources = Object.values(run?.result?.resources || {});
+    if (elements.some(item => !finite(item.fixedCostTotal)) || resources.some(item => !finite(item.fixedCost) || !finite(item.unitCost))) return null;
+    return [
+      { key: 'tasks', label: 'Aufgabenfixkosten', value: elements.reduce((sum, item) => sum + item.fixedCostTotal, 0) },
+      { key: 'fixed', label: 'Ressourcenfixkosten', value: resources.reduce((sum, item) => sum + item.fixedCost, 0) },
+      { key: 'time', label: 'Zeitabhängige Ressourcenkosten', value: resources.reduce((sum, item) => sum + item.unitCost, 0) }
+    ];
+  }
   function canonical(value) {
     if (Array.isArray(value)) return value.map(canonical);
     if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])]));
@@ -66,7 +91,7 @@
   function resourceTasks(run, id) {
     return tasks(run).filter(task => run.parameters?.elements?.[task.id]?.resources?.some(item => item.ref === id));
   }
-  const api = { metrics, factors, unitLabels, finite, number, unitFor, time, money, equal, modelEqual, escapeId, observed, tasks, sorted, scale, color, metricText, resourceTasks };
+  const api = { metrics, factors, unitLabels, finite, number, unitFor, time, money, display, costParts, equal, modelEqual, escapeId, observed, tasks, sorted, scale, color, metricText, resourceTasks };
   if (typeof module !== 'undefined') module.exports = api;
   else root.CaMundetResults = api;
 })(typeof window === 'undefined' ? globalThis : window);

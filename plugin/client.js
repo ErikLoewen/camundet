@@ -846,6 +846,31 @@
     return number(display) + ' ' + (selected === 'day' && Math.abs(display) === 1 ? 'Tag' : unitLabels[selected]);
   };
   const money = (value, currency) => finite(value) ? number(value) + (currency ? ' ' + currency : ' (ohne Währung)') : 'Nicht verfügbar';
+  // Dashboard formatting is separate so the approved diagram heatmap stays unchanged.
+  const display = {
+    number: value => finite(value) ? value.toLocaleString('de-DE', { maximumFractionDigits: 2 }) : 'Nicht verfügbar',
+    exact: (value, suffix = '') => finite(value) ? String(value).replace('.', ',') + suffix : 'Nicht verfügbar',
+    percent: value => finite(value) ? (value * 100).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' %' : 'Nicht verfügbar',
+    money(value, currency) {
+      if (!finite(value)) return 'Nicht verfügbar';
+      if (currency) try { return new Intl.NumberFormat('de-DE', { style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value); } catch {}
+      return value.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + (currency ? ' ' + currency : ' (ohne Währung)');
+    },
+    time(value, unit) {
+      if (!finite(value)) return 'Nicht verfügbar';
+      const selected = unitFor(value, unit), amount = value / factors[selected];
+      return display.number(amount) + ' ' + (selected === 'day' && Math.abs(Number(amount.toFixed(2))) === 1 ? 'Tag' : unitLabels[selected]);
+    }
+  };
+  function costParts(run) {
+    const elements = Object.values(run?.result?.elements || {}), resources = Object.values(run?.result?.resources || {});
+    if (elements.some(item => !finite(item.fixedCostTotal)) || resources.some(item => !finite(item.fixedCost) || !finite(item.unitCost))) return null;
+    return [
+      { key: 'tasks', label: 'Aufgabenfixkosten', value: elements.reduce((sum, item) => sum + item.fixedCostTotal, 0) },
+      { key: 'fixed', label: 'Ressourcenfixkosten', value: resources.reduce((sum, item) => sum + item.fixedCost, 0) },
+      { key: 'time', label: 'Zeitabhängige Ressourcenkosten', value: resources.reduce((sum, item) => sum + item.unitCost, 0) }
+    ];
+  }
   function canonical(value) {
     if (Array.isArray(value)) return value.map(canonical);
     if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])]));
@@ -895,7 +920,7 @@
   function resourceTasks(run, id) {
     return tasks(run).filter(task => run.parameters?.elements?.[task.id]?.resources?.some(item => item.ref === id));
   }
-  const api = { metrics, factors, unitLabels, finite, number, unitFor, time, money, equal, modelEqual, escapeId, observed, tasks, sorted, scale, color, metricText, resourceTasks };
+  const api = { metrics, factors, unitLabels, finite, number, unitFor, time, money, display, costParts, equal, modelEqual, escapeId, observed, tasks, sorted, scale, color, metricText, resourceTasks };
   if (typeof module !== 'undefined') module.exports = api;
   else root.CaMundetResults = api;
 })(typeof window === 'undefined' ? globalThis : window);
@@ -1221,14 +1246,20 @@
     copy: [ 'M9 9h12v12H9z', 'M5 15H3V3h12v2' ],
     pencil: [ 'M4 16 16 4l4 4L8 20H4z', 'M13 7l4 4' ],
     target: [ 'M21 12a9 9 0 1 1-9-9', 'M16 3h5v5M21 3l-9 9', 'M16 12a4 4 0 1 1-4-4' ],
-    sort: [ 'M8 4v16M4 8l4-4 4 4M16 20V4M12 16l4 4 4-4' ]
+    sort: [ 'M8 4v16M4 8l4-4 4 4M16 20V4M12 16l4 4 4-4' ],
+    chart: [ 'M4 3v18h17M8 16v-5M13 16V7M18 16V4' ],
+    clock: [ 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0', 'M12 6v6l4 2' ],
+    waiting: [ 'M6 3h12M6 21h12M8 3v5l4 4-4 4v5M16 3v5l-4 4 4 4v5' ],
+    coins: [ 'M20 6c0 2-4 3-8 3S4 8 4 6s4-3 8-3 8 1 8 3z', 'M4 6v6c0 2 4 3 8 3s8-1 8-3V6M4 12v6c0 2 4 3 8 3s8-1 8-3v-6' ],
+    check: [ 'M20 6 9 17l-5-5' ],
+    branch: [ 'M6 3v12c0 4 12 4 12 0V9M3 6l3-3 3 3M15 12l3-3 3 3' ]
   };
   function Icon({ name = 'user', size = 16 }) {
     return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
       (paths[name] || paths.user).map((d, index) => h('path', { key: index, d })));
   }
-  function Button({ text, icon, title, onClick, disabled, id, primary = false }) {
-    return h('button', { id, type: 'button', class: 'cm-button' + (primary ? ' cm-button-primary' : ''), title: title || text, onClick, disabled, 'aria-label': title || text }, icon && h(Icon, { name: icon }), text);
+  function Button({ text, icon, title, onClick, disabled, id, primary = false, current }) {
+    return h('button', { id, type: 'button', class: 'cm-button' + (primary ? ' cm-button-primary' : ''), title: title || text, onClick, disabled, 'aria-label': title || text, 'aria-current': current ? 'page' : undefined }, icon && h(Icon, { name: icon }), text);
   }
   function Field({ label, value, onChange, type = 'text', options, help, disabled, id, placeholder, min, max, step, rows, invalid, suffix }) {
     const error = type === 'number' && value !== undefined && (!Number.isFinite(value) || (min !== undefined && value < min) || (step === 1 && !Number.isInteger(value))) ? step === 1 ? 'Bitte eine ganze Zahl ab ' + (min ?? 1) + ' eingeben.' : 'Bitte eine Zahl ab ' + (min ?? 0) + ' eingeben.' : '';
@@ -1264,8 +1295,19 @@
   }
   const Note = ({ children, error = false }) => h('p', { class: error ? 'cm-note cm-error' : 'cm-note', role: error ? 'alert' : undefined }, children);
   function Section({ title, children, action }) { return h('section', { class: 'cm-section' }, h('div', { class: 'cm-section-heading' }, h('h3', null, title), action), children); }
-  function MetricCard({ label, value, help, detail }) {
-    return h('article', { class: 'cm-card cm-metric-card' }, h('div', { class: 'cm-metric-label' }, label, help && h(Info, { text: help })), h('strong', null, value), detail && h('span', { class: 'cm-hint' }, detail));
+  function Value({ text, exact }) { return h('span', { class: 'cm-value', title: exact ? 'Exakter Wert: ' + exact : undefined }, text); }
+  function MetricCard({ label, value, help, detail, icon }) {
+    return h('article', { class: 'cm-card cm-metric-card' }, h('div', { class: 'cm-metric-label' }, icon && h(Icon, { name: icon }), label, help && h(Info, { text: help })), h('strong', null, value), detail && h('span', { class: 'cm-hint' }, detail));
+  }
+  function ChartCard({ title, icon, action, caption, className = '', children }) {
+    return h('section', { class: 'cm-card cm-chart-card ' + className }, h('div', { class: 'cm-section-heading' }, h('h3', null, icon && h(Icon, { name: icon }), title), action), caption && h('p', { class: 'cm-chart-caption cm-hint' }, caption), children);
+  }
+  function Ring({ fraction, value, caption, label, exact }) {
+    const valid = Number.isFinite(fraction) && fraction >= 0 && fraction <= 1, circumference = 2 * Math.PI * 46;
+    return h('div', { class: 'cm-ring', role: 'img', 'aria-label': label, title: exact }, h('svg', { viewBox: '0 0 112 112', 'aria-hidden': true },
+      h('circle', { class: 'cm-ring-track', cx: 56, cy: 56, r: 46, fill: 'none', strokeWidth: 10 }),
+      valid && h('circle', { class: 'cm-ring-completed', cx: 56, cy: 56, r: 46, fill: 'none', strokeWidth: 10, strokeDasharray: (fraction * circumference) + ' ' + circumference, transform: 'rotate(-90 56 56)' })),
+      h('div', { class: 'cm-ring-label' }, h('strong', null, value), h('span', null, caption)));
   }
   function Bar({ fraction, color, label }) {
     return h('span', { class: 'cm-analysis-bar', role: 'img', 'aria-label': label, style: color ? { '--cm-bar-color': color } : undefined }, h('span', { style: { width: Number.isFinite(fraction) ? Math.min(100, Math.max(0, fraction * 100)) + '%' : '0%' } }));
@@ -1423,7 +1465,7 @@
         disabled: store.busy, onChange: number => store.setBinding(id, 'fixedCost', 'own', number), suffix: store.runValue('currency') }) : value !== undefined && h('div', { class: 'cm-inherited-value' }, value.toLocaleString('de-DE') + (store.runValue('currency') ? ' ' + store.runValue('currency') : '')));
   }
   function DialogHost({ store }) { return h('div', null, h(ProfilePopover, { store }), h(window.CaMundetUI.CalendarDialog, { store })); }
-  window.CaMundetUI = { h, Icon, Button, Field, Note, Section, MetricCard, Bar, Toggle, Modal, Info, Stepper, duration, timeUnit, Chip, ProfilePopover, ResourceManager, Inheritance, Assignments, FixedCost, DialogHost };
+  window.CaMundetUI = { h, Icon, Button, Field, Note, Section, MetricCard, ChartCard, Ring, Value, Bar, Toggle, Modal, Info, Stepper, duration, timeUnit, Chip, ProfilePopover, ResourceManager, Inheritance, Assignments, FixedCost, DialogHost };
 })();
 
 (function() {
@@ -1686,12 +1728,19 @@
   'use strict';
   const UI = window.CaMundetUI, R = window.CaMundetResults, P = window.CaMundetProject;
   const { h, Button, Field, Section, Note, Info, Toggle, Chip } = UI;
-  const { MetricCard, Bar } = UI;
+  const { MetricCard, ChartCard, Ring, Value, Bar } = UI;
+  const F = R.display;
   const { useState } = window.vendor.propertiesPanel.preact.hooks;
   const date = value => Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString('de-DE') : 'Nicht verfügbar';
   const set = (store, key, value) => { store[key] = value; store.changed(); };
   const runOf = store => store.analysisRun;
   const multi = run => (run.result.replications?.count || run.parameters?.run?.replications || 1) > 1;
+  const numeric = value => h(Value, { text: F.number(value), exact: F.exact(value) });
+  const timed = (value, unit) => h(Value, { text: F.time(value, unit), exact: F.exact(value, ' s') });
+  const priced = (value, currency) => h(Value, { text: F.money(value, currency), exact: F.exact(value, currency ? ' ' + currency : ' (ohne Währung)') });
+  const percent = value => h(Value, { text: F.percent(value), exact: F.exact(value * 100, ' %') + ' (Anteil: ' + F.exact(value) + ')' });
+  const metricValue = (value, metric, run, unit) => R.metrics[metric]?.unit === 'time' ? timed(value, unit) : R.metrics[metric]?.unit === 'cost' ? priced(value, run.currency) : numeric(value);
+  const metricLabel = (value, metric, run, unit) => R.metrics[metric]?.unit === 'time' ? F.time(value, unit) : R.metrics[metric]?.unit === 'cost' ? F.money(value, run.currency) : F.number(value);
   function ResourceChip({ store, run, id }) {
     const proxy = { resources: run.parameters?.resources || {}, appearance: run.appearance || {}, visual(id) { return store.resources[id] ? store.visual(id) : P.ProjectStore.prototype.visual.call(this, id); }, openProfile: key => store.openProfile(key) };
     const editable = Boolean(store.ready && store.resources[id]);
@@ -1707,43 +1756,82 @@
       run.scenarioPath !== store.path && h('span', { class: 'cm-hint' }, 'Anderes Szenario aktiv'),
       run.status === 'cancelled' && h('span', { class: 'cm-error' }, 'Teilergebnis eines abgebrochenen Laufs'));
   }
-  function HeatmapControls({ store, run, rows }) {
+  function HeatmapControls({ store, run, rows, hideToggle = false }) {
     const metric = store.heatmapMetric || 'waiting', range = R.scale(rows, metric);
     const unit = R.unitFor(range.max || 0, store.resultTimeUnit);
     return h('div', { class: 'cm-heatmap-controls' },
-      h(Toggle, { id: 'cm-heatmap-enabled', label: 'Heatmap im Diagramm', checked: Boolean(store.heatmapEnabled), onChange: value => set(store, 'heatmapEnabled', value) }),
+      !hideToggle && h(Toggle, { id: 'cm-heatmap-enabled', label: 'Heatmap im Diagramm', checked: Boolean(store.heatmapEnabled), onChange: value => set(store, 'heatmapEnabled', value) }),
       h(Field, { id: 'cm-heatmap-metric', label: 'Heatmap-Metrik', value: metric, options: Object.entries(R.metrics).map(([value, spec]) => ({ value, label: spec.label })), onChange: value => set(store, 'heatmapMetric', value) }),
       h(Info, { text: R.metrics[metric].scope + '. Höhere Werte sind stärker eingefärbt, nicht automatisch schlechter. Kosten enthalten nur Aufgabenfixkosten.' }),
       h('div', { class: 'cm-heatmap-legend', 'aria-label': 'Farbskala für ' + R.metrics[metric].label },
         range.count ? h('div', null, h('div', { class: 'cm-heatmap-gradient' }), h('div', { class: 'cm-heatmap-scale' }, h('span', null, R.metricText(range.min, metric, run, unit)), h('span', null, range.max === range.min ? 'Werte gleich' : R.metricText(range.max, metric, run, unit)))) : h('span', { class: 'cm-hint' }, 'Keine beobachteten Werte'),
         h('span', { class: 'cm-heatmap-empty' }, h('i', null), 'Keine abgeschlossene Ausführung oder fehlender Wert')));
   }
+  function InstanceChart({ run }) {
+    const process = run.result.process, total = process.completed + process.inFlight;
+    const fraction = R.finite(total) && total > 0 ? process.completed / total : null;
+    const averaged = multi(run);
+    return h(ChartCard, { title: 'Prozessinstanzen', icon: 'check', className: 'cm-dashboard-instances' },
+      h(Ring, { fraction, value: fraction === null ? '—' : F.percent(fraction), caption: fraction === null ? 'Keine Instanzen' : 'abgeschlossen', exact: fraction === null ? undefined : F.exact(fraction * 100, ' %'), label: F.number(process.completed) + ' abgeschlossene und ' + F.number(process.inFlight) + ' nicht abgeschlossene Instanzen' + (averaged ? ', im Mittel je Wiederholung' : '') }),
+      h('div', { class: 'cm-instance-legend' },
+        h('div', null, h('span', { class: 'cm-completed-label' }, averaged ? 'Ø abgeschlossen' : 'Abgeschlossen'), h('strong', null, numeric(process.completed))),
+        h('div', null, h('span', { class: 'cm-inflight-label' }, averaged ? 'Ø nicht abgeschlossen' : 'Nicht abgeschlossen'), h('strong', null, numeric(process.inFlight)))),
+      h('dl', { class: 'cm-analysis-facts cm-instance-facts' }, h('dt', null, averaged ? 'Ø begonnen' : 'Begonnen'), h('dd', null, numeric(process.started)), h('dt', null, 'Durchsatz'), h('dd', null, process.started > 0 ? h('span', null, numeric(process.throughputPerHour), ' Instanzen/h') : 'Nicht verfügbar')));
+  }
+  function TimeCharts({ store, run, rows }) {
+    return h(ChartCard, { title: 'Aufgabenzeiten', icon: 'clock', className: 'cm-dashboard-times', action: h(Button, { text: 'Alle Aufgaben', onClick: () => set(store, 'resultSection', 'tasks') }), caption: 'Mittelwerte abgeschlossener Ausführungen' },
+      h('div', { class: 'cm-time-panels' }, [['processing', 'Bearbeitungszeit'], ['waiting', 'Wartezeit']].map(([metric, label]) => {
+        const sorted = R.sorted(rows, metric).slice(0, 5), range = R.scale(rows, metric);
+        return h('div', { key: metric, class: 'cm-time-chart cm-time-chart-' + metric }, h('h4', null, label, h(Info, { text: 'Eigene Skala je Diagramm. ' + (metric === 'waiting' ? 'Ressourcen- und Kalenderwartezeit werden addiert.' : 'Tatsächlich bereitgestellte Bearbeitungszeiten der Aufgaben.') + (rows.length > 5 ? ' Die fünf höchsten Werte sind sichtbar.' : '') })),
+          sorted.length ? h('div', { class: 'cm-chart-rows' }, sorted.map(task => h('div', { key: task.id, class: 'cm-time-row', 'data-chart-task': task.id, 'data-chart-metric': metric, 'data-chart-value': task[metric] ?? '' },
+            h('div', { class: 'cm-chart-row-heading' }, h('button', { type: 'button', title: task.name, onClick: () => store.selectResultTask(task.id) }, task.name), h('strong', null, task[metric] === null ? 'Keine Beobachtung' : timed(task[metric], store.resultTimeUnit))),
+            R.finite(task[metric]) && h(Bar, { fraction: range.max > 0 ? task[metric] / range.max : 0, label: label + ': ' + F.time(task[metric], store.resultTimeUnit) })))) : h(Note, null, 'Keine Aufgabenkennzahlen vorhanden.'));
+      })));
+  }
+  function ResourceChart({ store, run }) {
+    const resources = Object.entries(run.result.resources || {}).sort((a, b) => b[1].utilization - a[1].utilization).slice(0, 5);
+    return h(ChartCard, { title: 'Ressourcenauslastung', icon: 'users', className: 'cm-dashboard-resources', action: h(Button, { icon: 'target', title: 'Ressourcenanalyse öffnen', onClick: () => set(store, 'resultSection', 'resources') }) },
+      resources.length ? h('div', { class: 'cm-chart-rows' }, resources.map(([id, resource]) => {
+        const visual = store.resources[id] ? store.visual(id) : P.ProjectStore.prototype.visual.call({ resources: run.parameters?.resources || {}, appearance: run.appearance || {} }, id);
+        return h('div', { key: id, class: 'cm-resource-chart-row', 'data-chart-resource': id }, h('div', { class: 'cm-chart-row-heading' }, h(ResourceChip, { store, run, id }), h('strong', null, percent(resource.utilization))),
+          h(Bar, { fraction: resource.utilization, color: /^#[0-9a-f]{6}$/i.test(visual.color) ? visual.color : P.colors[0], label: 'Auslastung: ' + F.percent(resource.utilization) }));
+      })) : h(Note, null, 'Keine Ressourcenkennzahlen vorhanden.'));
+  }
+  function CostChart({ run }) {
+    const parts = R.costParts(run), total = run.result.process.totalCost;
+    const sum = parts?.reduce((value, part) => value + part.value, 0);
+    const reconciled = parts && R.finite(total) && total >= 0 && parts.every(part => part.value >= 0) && Math.abs(sum - total) <= Math.max(1, total) * 1e-8;
+    return h(ChartCard, { title: 'Kostenstruktur', icon: 'coins', className: 'cm-dashboard-costs', action: h(Info, { text: 'Native Kostensummen, bei mehreren Wiederholungen gemittelt je Wiederholung. Aufgabenfixkosten enthalten keine anteiligen Ressourcenkosten.' }) },
+      reconciled ? h('div', null,
+        total > 0 && h('div', { class: 'cm-cost-stack', role: 'img', 'aria-label': parts.map(part => part.label + ': ' + F.money(part.value, run.currency)).join(', ') }, parts.map(part => h('span', { key: part.key, class: 'cm-cost-' + part.key, style: { width: (part.value / total * 100) + '%' }, title: part.label + ': ' + F.money(part.value, run.currency) }))),
+        h('dl', { class: 'cm-cost-legend' }, parts.map(part => h('div', { key: part.key, 'data-cost-part': part.key, 'data-cost-value': part.value }, h('dt', { class: 'cm-cost-label cm-cost-' + part.key }, part.label), h('dd', null, priced(part.value, run.currency)))))) : h(Note, null, 'Kostenbestandteile sind nicht vollständig zuordenbar. Die Gesamtkosten bleiben als native Kennzahl verfügbar.'));
+  }
   function Overview({ store, run }) {
     const process = run.result.process, unit = store.resultTimeUnit;
     const observed = process.completed > 0 && run.result.replications?.kpis?.['process.cycleTime.mean']?.n !== 0;
-    const t = value => R.time(observed ? value : null, unit);
+    const t = value => timed(observed ? value : null, unit);
     const repeat = multi(run) ? 'Mittel je Wiederholung' : 'Einzellauf';
     const cards = [
-      ['Abgeschlossene Instanzen', R.number(process.completed), repeat],
-      ['Nicht abgeschlossene Instanzen', R.number(process.inFlight), repeat],
-      ['Durchschnittliche Durchlaufzeit', t(process.cycleTime?.mean), 'Abgeschlossene Instanzen'],
-      ['Durchschnittliche Bearbeitungszeit', 'Nicht verfügbar', 'Prozessbezogen', 'Die Engine liefert keine prozessbezogene Bearbeitungszeit. Durchlaufzeit minus Wartezeit wäre bei parallelen Pfaden kein verlässlicher Ersatz. Die Aufgabenanalyse zeigt die verfügbaren Bearbeitungszeiten.'],
-      ['Durchschnittliche Wartezeit', t(process.waitTime?.mean), 'Abgeschlossene Instanzen'],
-      ['Durchschnittliche Prozesskosten', R.money(observed ? process.costPerCase : null, run.currency), 'Je abgeschlossener Instanz'],
-      ['Gesamtkosten', R.money(process.totalCost, run.currency), multi(run) ? 'Kostensumme, gemittelt je Wiederholung' : 'Kostensumme im Lauf', 'Enthält bereits angefallene Kosten nicht abgeschlossener Instanzen. Keine Summe über sämtliche Wiederholungen.']
+      ['Ø Durchlaufzeit', t(process.cycleTime?.mean), 'Abgeschlossene Instanzen', null, 'clock'],
+      ['Ø Wartezeit', t(process.waitTime?.mean), 'Abgeschlossene Instanzen', null, 'waiting'],
+      ['Ø Prozesskosten', priced(observed ? process.costPerCase : null, run.currency), 'Je abgeschlossener Instanz', null, 'coins'],
+      ['Gesamtkosten', priced(process.totalCost, run.currency), multi(run) ? 'Ø Summe je Wiederholung' : 'Kostensumme im Lauf', 'Enthält bereits angefallene Kosten nicht abgeschlossener Instanzen. Keine Summe über sämtliche Wiederholungen.', 'coins']
     ];
     const statistics = [['mean', 'Mittelwert'], ['min', multi(run) ? 'Ø Minimum je Wiederholung' : 'Minimum'], ['max', multi(run) ? 'Ø Maximum je Wiederholung' : 'Maximum'], ['sd', multi(run) ? 'Ø Standardabweichung je Wiederholung' : 'Standardabweichung'], ['p50', multi(run) ? 'Ø 50. Perzentil je Wiederholung' : '50. Perzentil'], ['p90', multi(run) ? 'Ø 90. Perzentil je Wiederholung' : '90. Perzentil'], ['p95', multi(run) ? 'Ø 95. Perzentil je Wiederholung' : '95. Perzentil']];
     const cycleCI = run.result.replications?.kpis?.['process.cycleTime.mean'], waitCI = run.result.replications?.kpis?.['process.waitTime.mean'];
-    return h('div', null,
-      h('div', { class: 'cm-kpi-grid' }, cards.map(([label, value, detail, help]) => h(MetricCard, { key: label, label, value, detail, help }))),
+    return h('div', { class: 'cm-dashboard' },
+      h('div', { class: 'cm-kpi-grid' }, cards.map(([label, value, detail, help, icon]) => h(MetricCard, { key: label, label, value, detail, help, icon }))),
+      h('div', { class: 'cm-dashboard-visuals' }, h(InstanceChart, { run }), h(TimeCharts, { store, run, rows: R.tasks(run) }), h(CostChart, { run }), h(ResourceChart, { store, run })),
+      h('details', { class: 'cm-statistics-details' }, h('summary', null, h(UI.Icon, { name: 'chart' }), 'Statistik und Beobachtungsumfang', h('span', { class: 'cm-hint' }, repeat)),
       h('div', { class: 'cm-analysis-columns' },
         h(Section, { title: 'Zeitstatistik', action: h(Info, { text: 'Zeiten beziehen sich auf abgeschlossene Instanzen. Bei mehreren Wiederholungen mittelt die Engine jede Kennzahl über die Wiederholungen mit Beobachtungen. Minima, Maxima und Perzentile sind deshalb keine gepoolten Extremwerte oder Perzentile sämtlicher Instanzen.' }) },
           h('table', { class: 'cm-analysis-table cm-stat-table' }, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Kennzahl'), h('th', { scope: 'col' }, 'Durchlaufzeit'), h('th', { scope: 'col' }, 'Wartezeit'))),
             h('tbody', null, statistics.map(([key, label]) => h('tr', { key }, h('th', { scope: 'row' }, label), h('td', null, t(process.cycleTime?.[key])), h('td', null, t(process.waitTime?.[key])))),
-              run.result.replications && h('tr', null, h('th', { scope: 'row' }, '95-%-Konfidenzintervall des Mittelwerts'), h('td', null, cycleCI?.n >= 2 && cycleCI.ci95 ? cycleCI.ci95.map(value => R.time(value, unit)).join(' bis ') : 'Nicht verfügbar'), h('td', null, waitCI?.n >= 2 && waitCI.ci95 ? waitCI.ci95.map(value => R.time(value, unit)).join(' bis ') : 'Nicht verfügbar'))))),
+              run.result.replications && h('tr', null, h('th', { scope: 'row' }, '95-%-Konfidenzintervall des Mittelwerts'), h('td', null, cycleCI?.n >= 2 && cycleCI.ci95 ? h('span', null, timed(cycleCI.ci95[0], unit), ' bis ', timed(cycleCI.ci95[1], unit)) : 'Nicht verfügbar'), h('td', null, waitCI?.n >= 2 && waitCI.ci95 ? h('span', null, timed(waitCI.ci95[0], unit), ' bis ', timed(waitCI.ci95[1], unit)) : 'Nicht verfügbar'))))),
         h(Section, { title: 'Beobachtungsumfang' },
-          h('dl', { class: 'cm-analysis-facts' }, h('dt', null, 'Begonnene Instanzen'), h('dd', null, R.number(process.started)), h('dt', null, 'Abgeschlossene Wiederholungen'), h('dd', null, R.number(run.result.completedReplications ?? run.result.replications?.count ?? (run.status === 'completed' ? 1 : 0))), h('dt', null, 'Durchsatz'), h('dd', null, process.started > 0 ? R.number(process.throughputPerHour) + ' Instanzen/h' : 'Nicht verfügbar'), cycleCI && h('dt', null, 'Wiederholungen mit Durchlaufzeit'), cycleCI && h('dd', null, R.number(cycleCI.n))),
-          h(Note, null, multi(run) ? 'Instanzzahlen und Kostensummen sind Mittelwerte je Wiederholung.' : 'Kennzahlen stammen aus einer Wiederholung.'))),
+          h('dl', { class: 'cm-analysis-facts' }, h('dt', null, 'Begonnene Instanzen'), h('dd', null, numeric(process.started)), h('dt', null, 'Abgeschlossene Wiederholungen'), h('dd', null, numeric(run.result.completedReplications ?? run.result.replications?.count ?? (run.status === 'completed' ? 1 : 0))), h('dt', null, 'Durchsatz'), h('dd', null, process.started > 0 ? h('span', null, numeric(process.throughputPerHour), ' Instanzen/h') : 'Nicht verfügbar'), cycleCI && h('dt', null, 'Wiederholungen mit Durchlaufzeit'), cycleCI && h('dd', null, numeric(cycleCI.n))),
+          h(Note, null, multi(run) ? 'Instanzzahlen und Kostensummen sind Mittelwerte je Wiederholung.' : 'Kennzahlen stammen aus einer Wiederholung.'),
+          h(Note, null, 'Die Engine liefert keine durchschnittliche Bearbeitungszeit je Prozess. Die Aufgabenanalyse enthält die verfügbaren Bearbeitungszeiten.')))),
       run.result.warnings?.length > 0 && h(Section, { title: 'Hinweise der Engine' }, h('ul', { class: 'cm-engine-warnings' }, run.result.warnings.map((warning, i) => h('li', { key: i }, warning)))));
   }
   function TaskDetail({ store, run, task }) {
@@ -1753,9 +1841,10 @@
     const assignments = run.parameters?.elements?.[task.id]?.resources || [];
     return h(Section, { title: task.name, action: h(Button, { icon: 'target', title: 'Aufgabe im Diagramm auswählen', disabled: !store.modeler?.get('elementRegistry').get(task.id), onClick: () => store.selectResultTask(task.id, true) }) },
       !has && h(Note, null, 'Keine abgeschlossene Ausführung. Zeitmittelwerte sind nicht verfügbar.'),
-      h('dl', { class: 'cm-analysis-facts' }, h('dt', null, 'Gestartet'), h('dd', null, R.number(element.started)), h('dt', null, 'Abgeschlossen'), h('dd', null, R.number(element.completed)), h('dt', null, 'Aufgabenfixkosten, Summe'), h('dd', null, R.money(element.fixedCostTotal, run.currency)), h('dt', null, 'Ressourcenkosten dieser Aufgabe'), h('dd', null, 'Nicht verfügbar'), h('dt', null, 'Ø Warteschlangenlänge'), h('dd', null, R.number(element.queueLength?.mean)), h('dt', null, multi(run) ? 'Ø maximale Warteschlangenlänge' : 'Maximale Warteschlangenlänge'), h('dd', null, R.number(element.queueLength?.max))),
+      h('dl', { class: 'cm-analysis-facts' }, h('dt', null, 'Gestartet'), h('dd', null, numeric(element.started)), h('dt', null, 'Abgeschlossen'), h('dd', null, numeric(element.completed)), h('dt', null, 'Aufgabenfixkosten, Summe'), h('dd', null, priced(element.fixedCostTotal, run.currency)), h('dt', null, 'Ø Warteschlangenlänge'), h('dd', null, numeric(element.queueLength?.mean)), h('dt', null, multi(run) ? 'Ø maximale Warteschlangenlänge' : 'Maximale Warteschlangenlänge'), h('dd', null, numeric(element.queueLength?.max))),
+      h('details', { class: 'cm-statistics-details' }, h('summary', null, 'Ausführliche Zeitstatistik'),
       h('table', { class: 'cm-analysis-table cm-stat-table' }, h('caption', null, 'Zeiten abgeschlossener Ausführungen'), h('thead', null, h('tr', null, ['Kennzahl', 'Bearbeitung', 'Ressourcenwartezeit', 'Kalenderwartezeit'].map(label => h('th', { scope: 'col', key: label }, label)))),
-        h('tbody', null, rows.map(([label, key]) => h('tr', { key }, h('th', { scope: 'row' }, label), ['processing', 'resourceWait', 'offHoursWait'].map(field => h('td', { key: field }, R.time(has ? element[field]?.[key] : null, unit))))))),
+        h('tbody', null, rows.map(([label, key]) => h('tr', { key }, h('th', { scope: 'row' }, label), ['processing', 'resourceWait', 'offHoursWait'].map(field => h('td', { key: field }, timed(has ? element[field]?.[key] : null, unit)))))))),
       assignments.length > 0 && h('div', null, h('h4', null, 'Zuordnung im Lauf'), h('div', { class: 'cm-actions' }, assignments.map(item => h(ResourceChip, { key: item.ref, store, run, id: item.ref })))),
       h('span', { class: 'cm-hint', title: task.id }, task.id));
   }
@@ -1771,8 +1860,8 @@
         h('table', { class: 'cm-analysis-table cm-task-table' }, h('thead', null, h('tr', null, columns.map(([key, label]) => h('th', { key, scope: 'col', 'aria-sort': sort.key === key ? sort.direction === 'asc' ? 'ascending' : 'descending' : 'none' }, h('button', { type: 'button', onClick: () => change(key) }, label, sort.key === key ? sort.direction === 'asc' ? ' ↑' : ' ↓' : ''))), h('th', { scope: 'col' }, 'Diagramm'))),
           h('tbody', null, sorted.map(task => h('tr', { key: task.id, class: store.resultTask === task.id ? 'is-selected' : '', 'data-task': task.id },
             h('th', { scope: 'row' }, h('button', { type: 'button', class: 'cm-table-link', 'aria-current': store.resultTask === task.id ? 'true' : undefined, onClick: () => store.selectResultTask(task.id) }, task.name)),
-            h('td', { 'data-label': 'Abgeschlossen' }, R.number(task.completed)),
-            ...['processing', 'waiting', 'cost'].map(key => h('td', { key, 'data-label': key === 'processing' ? 'Ø Bearbeitung' : key === 'waiting' ? 'Ø Wartezeit' : 'Fixkosten, Summe' }, R.metricText(task[key], key, run, store.resultTimeUnit), key === metric && R.finite(task[key]) && h(Bar, { fraction: range.max > 0 ? task[key] / range.max : 0, color: R.color(task[key], range), label: R.metrics[key].label + ': ' + R.metricText(task[key], key, run, store.resultTimeUnit) }))),
+            h('td', { 'data-label': 'Abgeschlossen' }, numeric(task.completed)),
+            ...['processing', 'waiting', 'cost'].map(key => h('td', { key, 'data-label': key === 'processing' ? 'Ø Bearbeitung' : key === 'waiting' ? 'Ø Wartezeit' : 'Fixkosten, Summe' }, metricValue(task[key], key, run, store.resultTimeUnit), key === metric && R.finite(task[key]) && h(Bar, { fraction: range.max > 0 ? task[key] / range.max : 0, color: R.color(task[key], range), label: R.metrics[key].label + ': ' + metricLabel(task[key], key, run, store.resultTimeUnit) }))),
             h('td', { 'data-label': 'Diagramm' }, h(Button, { icon: 'target', title: 'Im Diagramm auswählen: ' + task.name, disabled: !store.modeler?.get('elementRegistry').get(task.id), onClick: () => store.selectResultTask(task.id, true) }))))))),
       h('div', { class: 'cm-task-detail', 'data-selected-task': selected?.id || '' }, h(TaskDetail, { store, run, task: selected })));
   }
@@ -1785,10 +1874,10 @@
         const visual = store.resources[id] ? store.visual(id) : P.ProjectStore.prototype.visual.call({ resources: run.parameters?.resources || {}, appearance: run.appearance || {} }, id);
         const capacity = Array.isArray(profile?.capacity) ? profile.capacity.map(slice => R.number(slice.capacity) + ' (' + (run.calendarNames?.[slice.calendar] || slice.calendar) + ')').join(', ') : R.number(profile?.capacity);
         return h('article', { key: id, class: 'cm-card cm-resource-result', 'data-result-resource': id },
-          h('div', { class: 'cm-section-heading' }, h(ResourceChip, { store, run, id }), h('strong', null, R.number(resource.utilization * 100) + ' %')),
-          h(Bar, { fraction: resource.utilization, color: /^#[0-9a-f]{6}$/i.test(visual.color) ? visual.color : P.colors[0], label: 'Auslastung: ' + R.number(resource.utilization * 100) + ' %' }),
-          h('dl', { class: 'cm-analysis-facts' }, h('dt', null, 'Kapazität im Lauf'), h('dd', null, capacity), h('dt', null, 'Belegte Ressourcenzeit'), h('dd', null, R.time(resource.busyTime, store.resultTimeUnit)), h('dt', null, 'Ressourcenfixkosten'), h('dd', null, R.money(resource.fixedCost, run.currency)), h('dt', null, 'Zeitabhängige Kosten'), h('dd', null, R.money(resource.unitCost, run.currency)), h('dt', null, 'Gesamtkosten'), h('dd', null, R.money(resource.totalCost, run.currency))),
-          waiting.length ? h('div', null, h('strong', null, 'Wartezeiten prüfen'), h(Info, { text: 'Zugeordnete Aufgaben mit tatsächlich beobachteter Ressourcenwartezeit. Dies ist ein Prüfhinweis, kein Beweis für einen Engpass dieses Ressourcenprofils. Kalenderwartezeit ist nicht enthalten.' }), h('ul', { class: 'cm-result-task-links' }, waiting.map(task => h('li', { key: task.id }, h('button', { type: 'button', onClick: () => store.selectResultTask(task.id, true) }, task.name + ': ' + R.time(task.raw.resourceWait.mean, store.resultTimeUnit) + ' im Mittel'))))) : h(Note, null, resource.busyTime === 0 ? 'Keine beobachtete Belegung.' : 'Keine Ressourcenwartezeit an zugeordneten Aufgaben beobachtet.'));
+          h('div', { class: 'cm-section-heading' }, h(ResourceChip, { store, run, id }), h('strong', null, percent(resource.utilization))),
+          h(Bar, { fraction: resource.utilization, color: /^#[0-9a-f]{6}$/i.test(visual.color) ? visual.color : P.colors[0], label: 'Auslastung: ' + F.percent(resource.utilization) }),
+          h('dl', { class: 'cm-analysis-facts' }, h('dt', null, 'Kapazität im Lauf'), h('dd', null, capacity), h('dt', null, 'Belegte Ressourcenzeit'), h('dd', null, timed(resource.busyTime, store.resultTimeUnit)), h('dt', null, 'Ressourcenfixkosten'), h('dd', null, priced(resource.fixedCost, run.currency)), h('dt', null, 'Zeitabhängige Kosten'), h('dd', null, priced(resource.unitCost, run.currency)), h('dt', null, 'Gesamtkosten'), h('dd', null, priced(resource.totalCost, run.currency))),
+          waiting.length ? h('div', null, h('strong', null, 'Wartezeiten prüfen'), h(Info, { text: 'Zugeordnete Aufgaben mit tatsächlich beobachteter Ressourcenwartezeit. Dies ist ein Prüfhinweis, kein Beweis für einen Engpass dieses Ressourcenprofils. Kalenderwartezeit ist nicht enthalten.' }), h('ul', { class: 'cm-result-task-links' }, waiting.map(task => h('li', { key: task.id }, h('button', { type: 'button', onClick: () => store.selectResultTask(task.id, true) }, task.name + ': ', timed(task.raw.resourceWait.mean, store.resultTimeUnit), ' im Mittel'))))) : h(Note, null, resource.busyTime === 0 ? 'Keine beobachtete Belegung.' : 'Keine Ressourcenwartezeit an zugeordneten Aufgaben beobachtet.'));
       })),
       !Object.keys(run.result.resources || {}).length && h(Note, null, 'Dieser Lauf enthält keine Ressourcenkennzahlen.'));
   }
@@ -1797,7 +1886,7 @@
     return h(Section, { title: 'Verwendeter Eingabestand' },
       h('dl', { class: 'cm-analysis-facts' }, [
         ['Szenario', run.scenarioName], ['Ausgeführt am', date(run.startedAt)], ['Beendet am', date(run.finishedAt)], ['Lauf-ID', run.id],
-        ['Simulationsbeginn', parameters.start || 'Nicht angegeben'], ['Simulationsdauer', R.time(parameters.duration)], ['Aufwärmphase', parameters.warmup === undefined ? 'Nativer Standard' : R.time(parameters.warmup)],
+        ['Simulationsbeginn', parameters.start || 'Nicht angegeben'], ['Simulationsdauer', timed(parameters.duration)], ['Aufwärmphase', parameters.warmup === undefined ? 'Nativer Standard' : timed(parameters.warmup)],
         ['Angeforderte Wiederholungen', parameters.replications === undefined ? 'Nativer Standard' : R.number(parameters.replications)], ['Zufallsstartwert', parameters.seed === undefined ? 'Nativer Standard' : R.number(parameters.seed)], ['Währung', run.currency || 'Nicht angegeben']
       ].flatMap(([label, value]) => [h('dt', { key: label + '-label' }, label), h('dd', { key: label }, value)])),
       h('details', null, h('summary', null, 'Aufgelöste Szenarioparameter'), h('pre', { class: 'cm-parameter-json' }, JSON.stringify(run.parameters, null, 2))),
@@ -1809,16 +1898,26 @@
     const status = { completed: 'Abgeschlossen', cancelled: 'Abgebrochen', failed: 'Fehlgeschlagen', running: 'Läuft', cancelling: 'Abbruch angefordert' };
     const runs = [...store.runs];
     if (run && !runs.some(item => item.id === run.id)) runs.unshift({ ...run, hasResult: Boolean(run.result) });
+    const labels = new Map(), occurrences = new Map();
+    for (const item of runs) {
+      const base = (item.scenarioName || 'Unbenannt') + ' | ' + date(item.startedAt) + (item.status === 'completed' ? '' : ' | ' + status[item.status]);
+      const occurrence = (occurrences.get(base) || 0) + 1; occurrences.set(base, occurrence);
+      labels.set(item.id, base + (occurrence > 1 ? ' (' + occurrence + ')' : ''));
+    }
     return h('div', { class: 'cm-results', id: 'cm-results' },
       h('div', { class: 'cm-analysis-toolbar' },
-        h(Field, { id: 'cm-result-run', label: 'Simulationslauf', value: run?.id || '', disabled: store.runLoading, options: [{ value: '', label: 'Lauf auswählen', disabled: true }, ...runs.map(item => ({ value: item.id, label: (item.scenarioName || 'Unbenannt') + ' | ' + date(item.startedAt) + ' | ' + status[item.status] + ' | ' + item.id.slice(0, 8), disabled: !item.hasResult }))], onChange: id => store.selectRun(id) }),
-        h(Button, { icon: 'reset', title: 'Simulationsläufe aktualisieren', disabled: store.runsLoading, onClick: () => store.refreshRuns() }),
-        h(Field, { id: 'cm-result-time-unit', label: 'Zeitanzeige', value: store.resultTimeUnit, options: [['auto', 'Automatisch'], ['s', 'Sekunden'], ['min', 'Minuten'], ['h', 'Stunden'], ['day', 'Tage']].map(([value, label]) => ({ value, label })), onChange: value => set(store, 'resultTimeUnit', value) })),
+        h('div', { class: 'cm-analysis-title' }, h('h2', null, 'Prozessanalyse')),
+        h(Field, { id: 'cm-result-run', label: 'Simulationslauf', value: run?.id || '', disabled: store.runLoading, options: [{ value: '', label: 'Lauf auswählen', disabled: true }, ...runs.map(item => ({ value: item.id, label: labels.get(item.id), disabled: !item.hasResult }))], onChange: id => store.selectRun(id) }),
+        h(Button, { icon: 'reset', title: 'Simulationsläufe aktualisieren', disabled: store.runsLoading, onClick: () => store.refreshRuns() })),
       store.runsError && h(Note, { error: true }, store.runsError),
       !run?.result ? h(Note, null, 'Wählen Sie einen abgeschlossenen Lauf oder starten Sie eine Simulation.') : h('div', null,
         h(Freshness, { store, run }),
-        h(HeatmapControls, { store, run, rows }),
-        h('nav', { class: 'cm-actions cm-result-tabs', 'aria-label': 'Ergebnisanalysen' }, [['overview', 'Überblick'], ['tasks', 'Aufgaben (' + rows.length + ')'], ['resources', 'Ressourcen (' + Object.keys(run.result.resources).length + ')'], ['parameters', 'Laufparameter']].map(([value, label]) => h(Button, { key: value, text: label, primary: store.resultSection === value, onClick: () => set(store, 'resultSection', value) }))),
+        h('div', { class: 'cm-result-control-row' },
+          h('nav', { class: 'cm-actions cm-result-tabs cm-subnav', 'aria-label': 'Ergebnisanalysen' }, [['overview', 'Überblick'], ['tasks', 'Aufgaben (' + rows.length + ')'], ['resources', 'Ressourcen (' + Object.keys(run.result.resources).length + ')'], ['parameters', 'Laufdetails']].map(([value, label]) => h(Button, { key: value, text: label, primary: store.resultSection === value, current: store.resultSection === value, onClick: () => set(store, 'resultSection', value) }))),
+          h('div', { class: 'cm-result-display-controls' }, h(Toggle, { id: 'cm-heatmap-enabled', label: 'Heatmap', checked: Boolean(store.heatmapEnabled), onChange: value => set(store, 'heatmapEnabled', value) }),
+            h('details', { class: 'cm-display-settings', onKeyDown: event => { if (event.key === 'Escape') { event.currentTarget.open = false; event.currentTarget.querySelector('summary').focus(); } } }, h('summary', null, h(UI.Icon, { name: 'settings' }), 'Darstellung'), h('div', { class: 'cm-display-settings-body' },
+              h(HeatmapControls, { store, run, rows, hideToggle: true }),
+              h(Field, { id: 'cm-result-time-unit', label: 'Zeitanzeige', value: store.resultTimeUnit, options: [['auto', 'Automatisch'], ['s', 'Sekunden'], ['min', 'Minuten'], ['h', 'Stunden'], ['day', 'Tage']].map(([value, label]) => ({ value, label })), onChange: value => set(store, 'resultTimeUnit', value) }))))),
         store.resultSection === 'tasks' ? h(TaskAnalysis, { store, run, rows }) : store.resultSection === 'resources' ? h(Resources, { store, run }) : store.resultSection === 'parameters' ? h(Parameters, { run }) : h(Overview, { store, run })));
   }
   UI.Results = Results;
@@ -1940,32 +2039,37 @@
   function Scenarios({ store, act }) {
     const [mode, setMode] = useState('');
     return h('div', null,
+      h('div', { class: 'cm-scenario-heading' }, h('div', null, h('h2', null, 'Szenarien'), h('span', { class: 'cm-hint' }, store.catalog.length + (store.catalog.length === 1 ? ' gespeichertes Szenario' : ' gespeicherte Szenarien'))),
       h('div', { class: 'cm-actions cm-workspace-actions' },
-        h(Button, { id: 'cm-scenario-new', icon: 'plus', text: 'Erstellen', disabled: !store.modelPath || store.busy, onClick: () => setMode('new') }),
+        h(Button, { id: 'cm-scenario-new', icon: 'plus', text: 'Szenario erstellen', primary: true, disabled: !store.modelPath || store.busy, onClick: () => setMode('new') }),
         h(Button, { id: 'cm-scenario-open', icon: 'folder', text: 'Öffnen', disabled: store.busy, onClick: act(async () => { const paths = await store.dialog.showOpenFilesDialog({ title: 'Szenario öffnen', filters: [{ name: 'Lila-Szenario', extensions: ['json'] }], properties: ['openFile'] }); if (paths.length) await store.switchScenario(paths[0]); }) }),
-        h(Button, { id: 'cm-scenario-duplicate', icon: 'copy', text: 'Duplizieren', disabled: !store.ready || store.busy, onClick: () => setMode('duplicate') }),
-        h(Button, { id: 'cm-scenario-derive', text: 'Ableiten', disabled: !store.ready || store.busy, onClick: () => setMode('derived') }),
-        h(Button, { icon: 'reset', title: 'Szenarioliste aktualisieren', disabled: store.busy, onClick: act(() => store.refreshCatalog()) })),
+        h(Button, { icon: 'reset', title: 'Szenarioliste aktualisieren', disabled: store.busy, onClick: act(() => store.refreshCatalog()) }))),
       store.catalogError && h(Note, { error: true }, store.catalogError),
-      h('div', { class: 'cm-workspace-grid' },
-        h(Section, { title: 'Szenarien' },
+      h('div', { class: 'cm-scenario-overview' },
+        h('section', { 'aria-label': 'Gespeicherte Szenarien' },
           !store.catalog.length && h(Note, null, 'Noch keine gespeicherten Szenarien gefunden.'),
           h('div', { class: 'cm-scenario-cards' }, store.catalog.map(entry => {
             const active = entry.path === store.path;
             const description = active ? store.effective?.description : entry.description;
             const base = entry.extends && T.resolve(entry.path, entry.extends);
             return h('article', { key: entry.path, class: 'cm-card cm-scenario-card' + (active ? ' is-active' : ''), 'data-scenario': entry.path },
-              h('div', { class: 'cm-section-heading' }, h('button', { type: 'button', class: 'cm-scenario-select', disabled: store.busy || active, onClick: act(() => store.switchScenario(entry.path)), title: entry.path, 'aria-current': active ? 'true' : undefined }, active ? store.effective?.name || entry.name : entry.name),
-                active ? h('span', { class: 'cm-hint' }, 'Aktiv') : null),
-              description && h(Note, null, description),
-              h('div', { class: 'cm-hint' }, base ? 'Abgeleitet von: ' + (store.catalog.find(item => item.path === base)?.name || T.basename(base)) : 'Basisszenario'),
+              h('div', { class: 'cm-scenario-kind' }, h(UI.Icon, { name: base ? 'branch' : 'folder' }), base ? 'Variante' : 'Basisszenario', active && h('span', { class: 'cm-scenario-active' }, h(UI.Icon, { name: 'check', size: 14 }), 'Aktiv')),
+              h('h3', null, h('button', { type: 'button', class: 'cm-scenario-select', disabled: store.busy || active, onClick: act(() => store.switchScenario(entry.path)), title: entry.path, 'aria-current': active ? 'true' : undefined }, active ? store.effective?.name || entry.name : entry.name)),
+              description && h('p', { class: 'cm-scenario-description', title: description }, description),
+              base && h('div', { class: 'cm-hint' }, 'Basis: ' + (store.catalog.find(item => item.path === base)?.name || T.basename(base))),
               entry.error && h(Note, { error: true }, entry.error),
-              h('div', { class: 'cm-actions' }, h(Button, { icon: 'close', title: 'Szenario löschen', disabled: store.busy, onClick: act(() => store.deleteScenario(entry)) })));
+              h('div', { class: 'cm-actions cm-scenario-card-actions' },
+                active && h(Button, { id: 'cm-scenario-duplicate', icon: 'copy', text: 'Duplizieren', disabled: !store.ready || store.busy, onClick: () => setMode('duplicate') }),
+                active && h(Button, { id: 'cm-scenario-derive', icon: 'branch', text: 'Ableiten', disabled: !store.ready || store.busy, onClick: () => setMode('derived') }),
+                !active && h(Button, { text: 'Auswählen', disabled: store.busy, onClick: act(() => store.switchScenario(entry.path)) }),
+                h(Button, { icon: 'close', title: 'Szenario löschen', disabled: store.busy, onClick: act(() => store.deleteScenario(entry)) })));
           }))),
-        store.ready && h(Section, { title: 'Aktives Szenario' },
+        store.ready && h('details', { class: 'cm-scenario-editor', open: !store.effective?.name?.trim() ? true : undefined }, h('summary', null, h(UI.Icon, { name: 'pencil' }), 'Aktives Szenario bearbeiten'),
+          h('div', { class: 'cm-scenario-editor-fields' },
           h(Field, { id: 'cm-active-scenario-name', label: 'Name', value: store.effective?.name || '', disabled: store.busy, invalid: !store.effective?.name?.trim(), onChange: value => store.setScenario('name', value) }),
-          h(Field, { id: 'cm-active-scenario-description', label: 'Beschreibung', type: 'textarea', rows: 3, value: store.effective?.description || '', disabled: store.busy, onChange: value => store.setScenario('description', value) }),
+          h(Field, { id: 'cm-active-scenario-description', label: 'Beschreibung', type: 'textarea', rows: 2, value: store.effective?.description || '', disabled: store.busy, onChange: value => store.setScenario('description', value) })),
           h('div', { class: 'cm-hint', title: store.path }, T.basename(store.path)),
+          !store.catalog.some(entry => entry.path === store.path) && h('div', { class: 'cm-actions' }, h(Button, { id: 'cm-scenario-duplicate', icon: 'copy', text: 'Duplizieren', disabled: store.busy, onClick: () => setMode('duplicate') }), h(Button, { id: 'cm-scenario-derive', icon: 'branch', text: 'Ableiten', disabled: store.busy, onClick: () => setMode('derived') })),
           h(Button, { text: 'Neu laden', icon: 'reset', disabled: store.busy, onClick: act(() => store.switchScenario(store.path)) }))),
       mode && h(ScenarioForm, { store, mode, close: () => setMode('') }));
   }
@@ -1988,15 +2092,15 @@
     const blocking = store.readiness().filter(issue => issue.severity === 'error' && !issue.engine).length;
     return h('div', { class: 'cm-panel cm-workspace', id: 'cm-workspace' },
       h('div', { class: 'cm-workspace-header' },
-        h('nav', { class: 'cm-actions', 'aria-label': 'CaMundet-Arbeitsbereiche' },
-          h(Button, { id: 'cm-nav-modeling', text: 'Modellierung', onClick: () => store.closeWorkspace() }),
-          h(Button, { id: 'cm-nav-simulation', text: 'Simulation', primary: store.workspaceView !== 'results', onClick: () => { store.workspaceView = 'simulation'; store.changed(); } }),
-          h(Button, { id: 'cm-nav-results', text: 'Ergebnisse', primary: store.workspaceView === 'results', onClick: () => store.showResults() })),
-        h('div', { class: 'cm-actions' }, h('strong', null, store.effective?.name || 'Kein Szenario aktiv'), store.isDirty() && h('span', { class: 'cm-hint' }, 'Ungespeichert'), h(Button, { id: 'cm-workspace-save', icon: 'save', text: 'Speichern', disabled: !store.ready || store.busy, onClick: act(async () => { await store.save(); if (!store.isDirty()) await store.refreshCatalog(); }) }))),
+        h('nav', { class: 'cm-actions cm-main-nav', 'aria-label': 'CaMundet-Arbeitsbereiche' },
+          h(Button, { id: 'cm-nav-modeling', icon: 'pencil', text: 'Modellierung', onClick: () => store.closeWorkspace() }),
+          h(Button, { id: 'cm-nav-simulation', icon: 'settings', text: 'Simulation', current: store.workspaceView !== 'results', primary: store.workspaceView !== 'results', onClick: () => { store.workspaceView = 'simulation'; store.changed(); } }),
+          h(Button, { id: 'cm-nav-results', icon: 'chart', text: 'Ergebnisse', current: store.workspaceView === 'results', primary: store.workspaceView === 'results', onClick: () => store.showResults() })),
+        h('div', { class: 'cm-actions cm-active-context' }, h('span', { class: 'cm-hint' }, 'Aktiv:'), h('strong', { title: store.effective?.name }, store.effective?.name || 'Kein Szenario aktiv'), store.isDirty() && h('span', { class: 'cm-hint' }, 'Ungespeichert'), h(Button, { id: 'cm-workspace-save', icon: 'save', text: 'Speichern', disabled: !store.ready || store.busy, onClick: act(async () => { await store.save(); if (!store.isDirty()) await store.refreshCatalog(); }) }))),
       store.message && h('div', { role: 'status' }, h(Note, null, store.message)),
       (store.workspaceView !== 'results' || store.simulationRunning()) && h(SimulationStatus, { store }),
       store.workspaceView === 'results' ? h(UI.Results, { store }) : h('div', null,
-        h('div', { class: 'cm-workspace-header' }, h('nav', { class: 'cm-actions', 'aria-label': 'Simulationsbereiche' }, [['scenarios', 'Szenarien'], ['settings', 'Einstellungen'], ['readiness', 'Bereitschaft' + (errors ? ' (' + errors + ')' : '')]].map(([key, label]) => h(Button, { key, text: label, primary: section === key, onClick: () => { store.workspaceSection = key; store.changed(); } }))), h(Button, { id: 'cm-simulation-start', text: 'Simulation starten', disabled: !store.ready || store.busy || store.simulationRunning() || blocking > 0, onClick: () => store.startSimulation() })),
+        h('div', { class: 'cm-workspace-header' }, h('nav', { class: 'cm-actions cm-subnav', 'aria-label': 'Simulationsbereiche' }, [['scenarios', 'Szenarien'], ['settings', 'Einstellungen'], ['readiness', 'Bereitschaft' + (errors ? ' (' + errors + ')' : '')]].map(([key, label]) => h(Button, { key, text: label, current: section === key, primary: section === key, onClick: () => { store.workspaceSection = key; store.changed(); } }))), h(Button, { id: 'cm-simulation-start', text: 'Simulation starten', primary: true, disabled: !store.ready || store.busy || store.simulationRunning() || blocking > 0, onClick: () => store.startSimulation() })),
         section === 'scenarios' ? h(Scenarios, { store, act }) : section === 'settings' ? h('div', { class: 'cm-workspace-grid' }, h(UI.RunSettings, { store, prefix: 'cm-workspace-run' }), h(QuickAccess, { store })) : h(Readiness, { store })));
   }
   function SimulationStatus({ store }) {
@@ -2275,7 +2379,12 @@
         vendor.preact.root.render(h(UI.Workspace, { store }), node);
       };
       store.workspaceRender = render; render();
-      return () => { if (store.workspaceRender === render) store.workspaceRender = null; vendor.preact.root.render(null, node); };
+      let viewport = node.parentElement;
+      while (viewport && !/auto|scroll/.test(getComputedStyle(viewport).overflowY)) viewport = viewport.parentElement;
+      const resize = () => { node.dataset.density = viewport && viewport.clientHeight < 440 ? 'compact' : 'regular'; };
+      const observer = viewport ? new ResizeObserver(resize) : null;
+      observer?.observe(viewport); resize();
+      return () => { observer?.disconnect(); if (store.workspaceRender === render) store.workspaceRender = null; vendor.preact.root.render(null, node); };
     }, [store]);
     return window.react.createElement('div', { ref, className: 'cm-workspace-mount' }, !store && 'Öffnen Sie ein BPMN-Modell, um die Simulation zu konfigurieren.');
   }

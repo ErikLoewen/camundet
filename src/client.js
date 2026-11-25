@@ -260,7 +260,12 @@
         vendor.preact.root.render(h(UI.Workspace, { store }), node);
       };
       store.workspaceRender = render; render();
-      return () => { if (store.workspaceRender === render) store.workspaceRender = null; vendor.preact.root.render(null, node); };
+      let viewport = node.parentElement;
+      while (viewport && !/auto|scroll/.test(getComputedStyle(viewport).overflowY)) viewport = viewport.parentElement;
+      const resize = () => { node.dataset.density = viewport && viewport.clientHeight < 440 ? 'compact' : 'regular'; };
+      const observer = viewport ? new ResizeObserver(resize) : null;
+      observer?.observe(viewport); resize();
+      return () => { observer?.disconnect(); if (store.workspaceRender === render) store.workspaceRender = null; vendor.preact.root.render(null, node); };
     }, [store]);
     return window.react.createElement('div', { ref, className: 'cm-workspace-mount' }, !store && 'Öffnen Sie ein BPMN-Modell, um die Simulation zu konfigurieren.');
   }

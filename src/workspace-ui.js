@@ -32,32 +32,37 @@
   function Scenarios({ store, act }) {
     const [mode, setMode] = useState('');
     return h('div', null,
+      h('div', { class: 'cm-scenario-heading' }, h('div', null, h('h2', null, 'Szenarien'), h('span', { class: 'cm-hint' }, store.catalog.length + (store.catalog.length === 1 ? ' gespeichertes Szenario' : ' gespeicherte Szenarien'))),
       h('div', { class: 'cm-actions cm-workspace-actions' },
-        h(Button, { id: 'cm-scenario-new', icon: 'plus', text: 'Erstellen', disabled: !store.modelPath || store.busy, onClick: () => setMode('new') }),
+        h(Button, { id: 'cm-scenario-new', icon: 'plus', text: 'Szenario erstellen', primary: true, disabled: !store.modelPath || store.busy, onClick: () => setMode('new') }),
         h(Button, { id: 'cm-scenario-open', icon: 'folder', text: 'Öffnen', disabled: store.busy, onClick: act(async () => { const paths = await store.dialog.showOpenFilesDialog({ title: 'Szenario öffnen', filters: [{ name: 'Lila-Szenario', extensions: ['json'] }], properties: ['openFile'] }); if (paths.length) await store.switchScenario(paths[0]); }) }),
-        h(Button, { id: 'cm-scenario-duplicate', icon: 'copy', text: 'Duplizieren', disabled: !store.ready || store.busy, onClick: () => setMode('duplicate') }),
-        h(Button, { id: 'cm-scenario-derive', text: 'Ableiten', disabled: !store.ready || store.busy, onClick: () => setMode('derived') }),
-        h(Button, { icon: 'reset', title: 'Szenarioliste aktualisieren', disabled: store.busy, onClick: act(() => store.refreshCatalog()) })),
+        h(Button, { icon: 'reset', title: 'Szenarioliste aktualisieren', disabled: store.busy, onClick: act(() => store.refreshCatalog()) }))),
       store.catalogError && h(Note, { error: true }, store.catalogError),
-      h('div', { class: 'cm-workspace-grid' },
-        h(Section, { title: 'Szenarien' },
+      h('div', { class: 'cm-scenario-overview' },
+        h('section', { 'aria-label': 'Gespeicherte Szenarien' },
           !store.catalog.length && h(Note, null, 'Noch keine gespeicherten Szenarien gefunden.'),
           h('div', { class: 'cm-scenario-cards' }, store.catalog.map(entry => {
             const active = entry.path === store.path;
             const description = active ? store.effective?.description : entry.description;
             const base = entry.extends && T.resolve(entry.path, entry.extends);
             return h('article', { key: entry.path, class: 'cm-card cm-scenario-card' + (active ? ' is-active' : ''), 'data-scenario': entry.path },
-              h('div', { class: 'cm-section-heading' }, h('button', { type: 'button', class: 'cm-scenario-select', disabled: store.busy || active, onClick: act(() => store.switchScenario(entry.path)), title: entry.path, 'aria-current': active ? 'true' : undefined }, active ? store.effective?.name || entry.name : entry.name),
-                active ? h('span', { class: 'cm-hint' }, 'Aktiv') : null),
-              description && h(Note, null, description),
-              h('div', { class: 'cm-hint' }, base ? 'Abgeleitet von: ' + (store.catalog.find(item => item.path === base)?.name || T.basename(base)) : 'Basisszenario'),
+              h('div', { class: 'cm-scenario-kind' }, h(UI.Icon, { name: base ? 'branch' : 'folder' }), base ? 'Variante' : 'Basisszenario', active && h('span', { class: 'cm-scenario-active' }, h(UI.Icon, { name: 'check', size: 14 }), 'Aktiv')),
+              h('h3', null, h('button', { type: 'button', class: 'cm-scenario-select', disabled: store.busy || active, onClick: act(() => store.switchScenario(entry.path)), title: entry.path, 'aria-current': active ? 'true' : undefined }, active ? store.effective?.name || entry.name : entry.name)),
+              description && h('p', { class: 'cm-scenario-description', title: description }, description),
+              base && h('div', { class: 'cm-hint' }, 'Basis: ' + (store.catalog.find(item => item.path === base)?.name || T.basename(base))),
               entry.error && h(Note, { error: true }, entry.error),
-              h('div', { class: 'cm-actions' }, h(Button, { icon: 'close', title: 'Szenario löschen', disabled: store.busy, onClick: act(() => store.deleteScenario(entry)) })));
+              h('div', { class: 'cm-actions cm-scenario-card-actions' },
+                active && h(Button, { id: 'cm-scenario-duplicate', icon: 'copy', text: 'Duplizieren', disabled: !store.ready || store.busy, onClick: () => setMode('duplicate') }),
+                active && h(Button, { id: 'cm-scenario-derive', icon: 'branch', text: 'Ableiten', disabled: !store.ready || store.busy, onClick: () => setMode('derived') }),
+                !active && h(Button, { text: 'Auswählen', disabled: store.busy, onClick: act(() => store.switchScenario(entry.path)) }),
+                h(Button, { icon: 'close', title: 'Szenario löschen', disabled: store.busy, onClick: act(() => store.deleteScenario(entry)) })));
           }))),
-        store.ready && h(Section, { title: 'Aktives Szenario' },
+        store.ready && h('details', { class: 'cm-scenario-editor', open: !store.effective?.name?.trim() ? true : undefined }, h('summary', null, h(UI.Icon, { name: 'pencil' }), 'Aktives Szenario bearbeiten'),
+          h('div', { class: 'cm-scenario-editor-fields' },
           h(Field, { id: 'cm-active-scenario-name', label: 'Name', value: store.effective?.name || '', disabled: store.busy, invalid: !store.effective?.name?.trim(), onChange: value => store.setScenario('name', value) }),
-          h(Field, { id: 'cm-active-scenario-description', label: 'Beschreibung', type: 'textarea', rows: 3, value: store.effective?.description || '', disabled: store.busy, onChange: value => store.setScenario('description', value) }),
+          h(Field, { id: 'cm-active-scenario-description', label: 'Beschreibung', type: 'textarea', rows: 2, value: store.effective?.description || '', disabled: store.busy, onChange: value => store.setScenario('description', value) })),
           h('div', { class: 'cm-hint', title: store.path }, T.basename(store.path)),
+          !store.catalog.some(entry => entry.path === store.path) && h('div', { class: 'cm-actions' }, h(Button, { id: 'cm-scenario-duplicate', icon: 'copy', text: 'Duplizieren', disabled: store.busy, onClick: () => setMode('duplicate') }), h(Button, { id: 'cm-scenario-derive', icon: 'branch', text: 'Ableiten', disabled: store.busy, onClick: () => setMode('derived') })),
           h(Button, { text: 'Neu laden', icon: 'reset', disabled: store.busy, onClick: act(() => store.switchScenario(store.path)) }))),
       mode && h(ScenarioForm, { store, mode, close: () => setMode('') }));
   }
@@ -80,15 +85,15 @@
     const blocking = store.readiness().filter(issue => issue.severity === 'error' && !issue.engine).length;
     return h('div', { class: 'cm-panel cm-workspace', id: 'cm-workspace' },
       h('div', { class: 'cm-workspace-header' },
-        h('nav', { class: 'cm-actions', 'aria-label': 'CaMundet-Arbeitsbereiche' },
-          h(Button, { id: 'cm-nav-modeling', text: 'Modellierung', onClick: () => store.closeWorkspace() }),
-          h(Button, { id: 'cm-nav-simulation', text: 'Simulation', primary: store.workspaceView !== 'results', onClick: () => { store.workspaceView = 'simulation'; store.changed(); } }),
-          h(Button, { id: 'cm-nav-results', text: 'Ergebnisse', primary: store.workspaceView === 'results', onClick: () => store.showResults() })),
-        h('div', { class: 'cm-actions' }, h('strong', null, store.effective?.name || 'Kein Szenario aktiv'), store.isDirty() && h('span', { class: 'cm-hint' }, 'Ungespeichert'), h(Button, { id: 'cm-workspace-save', icon: 'save', text: 'Speichern', disabled: !store.ready || store.busy, onClick: act(async () => { await store.save(); if (!store.isDirty()) await store.refreshCatalog(); }) }))),
+        h('nav', { class: 'cm-actions cm-main-nav', 'aria-label': 'CaMundet-Arbeitsbereiche' },
+          h(Button, { id: 'cm-nav-modeling', icon: 'pencil', text: 'Modellierung', onClick: () => store.closeWorkspace() }),
+          h(Button, { id: 'cm-nav-simulation', icon: 'settings', text: 'Simulation', current: store.workspaceView !== 'results', primary: store.workspaceView !== 'results', onClick: () => { store.workspaceView = 'simulation'; store.changed(); } }),
+          h(Button, { id: 'cm-nav-results', icon: 'chart', text: 'Ergebnisse', current: store.workspaceView === 'results', primary: store.workspaceView === 'results', onClick: () => store.showResults() })),
+        h('div', { class: 'cm-actions cm-active-context' }, h('span', { class: 'cm-hint' }, 'Aktiv:'), h('strong', { title: store.effective?.name }, store.effective?.name || 'Kein Szenario aktiv'), store.isDirty() && h('span', { class: 'cm-hint' }, 'Ungespeichert'), h(Button, { id: 'cm-workspace-save', icon: 'save', text: 'Speichern', disabled: !store.ready || store.busy, onClick: act(async () => { await store.save(); if (!store.isDirty()) await store.refreshCatalog(); }) }))),
       store.message && h('div', { role: 'status' }, h(Note, null, store.message)),
       (store.workspaceView !== 'results' || store.simulationRunning()) && h(SimulationStatus, { store }),
       store.workspaceView === 'results' ? h(UI.Results, { store }) : h('div', null,
-        h('div', { class: 'cm-workspace-header' }, h('nav', { class: 'cm-actions', 'aria-label': 'Simulationsbereiche' }, [['scenarios', 'Szenarien'], ['settings', 'Einstellungen'], ['readiness', 'Bereitschaft' + (errors ? ' (' + errors + ')' : '')]].map(([key, label]) => h(Button, { key, text: label, primary: section === key, onClick: () => { store.workspaceSection = key; store.changed(); } }))), h(Button, { id: 'cm-simulation-start', text: 'Simulation starten', disabled: !store.ready || store.busy || store.simulationRunning() || blocking > 0, onClick: () => store.startSimulation() })),
+        h('div', { class: 'cm-workspace-header' }, h('nav', { class: 'cm-actions cm-subnav', 'aria-label': 'Simulationsbereiche' }, [['scenarios', 'Szenarien'], ['settings', 'Einstellungen'], ['readiness', 'Bereitschaft' + (errors ? ' (' + errors + ')' : '')]].map(([key, label]) => h(Button, { key, text: label, current: section === key, primary: section === key, onClick: () => { store.workspaceSection = key; store.changed(); } }))), h(Button, { id: 'cm-simulation-start', text: 'Simulation starten', primary: true, disabled: !store.ready || store.busy || store.simulationRunning() || blocking > 0, onClick: () => store.startSimulation() })),
         section === 'scenarios' ? h(Scenarios, { store, act }) : section === 'settings' ? h('div', { class: 'cm-workspace-grid' }, h(UI.RunSettings, { store, prefix: 'cm-workspace-run' }), h(QuickAccess, { store })) : h(Readiness, { store })));
   }
   function SimulationStatus({ store }) {

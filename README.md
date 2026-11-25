@@ -4,13 +4,15 @@ CaMundet ist ein eigenständiges Plugin für den Camunda Desktop Modeler zur qua
 
 ## Entwicklungsstand
 
-Stand: 25. November 2026. A01 bis A05 einschließlich der visuellen Korrekturen sind abgeschlossen. A06 und A07 sind funktional umgesetzt. A08 ergänzt Ergebnisanalysen, interaktive Heatmaps und die Auswahl echter Simulationsläufe. Die visuelle Abnahme steht aus. A09 wurde nicht begonnen. Geprüfte Anwendung: **Camunda Desktop Modeler 5.51.0 unter Linux**.
+Stand: 25. November 2026. A01 bis A05 einschließlich der visuellen Korrekturen sind abgeschlossen. A06 bis A08 sind funktional umgesetzt. A08.1 überarbeitet das Analyse-Dashboard und die Szenario-Cards. Die freigegebene Diagramm-Heatmap bleibt unverändert; die visuelle Dashboard-Abnahme steht aus. A09 wurde nicht begonnen. Geprüfte Anwendung: **Camunda Desktop Modeler 5.51.0 unter Linux**.
 
 **Simulation öffnen** im Properties Panel oder unter **Plugins > CaMundet** öffnet die integrierte Arbeitsumgebung im nativen Camunda-Panel. Dessen oberer Rand lässt sich nach oben ziehen, um mehr Platz zu erhalten. Die Navigation bietet Modellierung, Simulation und eine kompakte Übersicht echter Ergebnisse. Szenario-Cards zeigen Namen, Beschreibungen und Basisbeziehungen. Erstellen, Öffnen, Speichern, Umbenennen, Duplizieren, Ableiten und bestätigtes Verschieben in den Papierkorb verwenden native Szenariodateien mit getrennten Editor-Einstellungen. Details stehen in [Simulationsansicht und Szenarien](docs/SIMULATIONSANSICHT.md).
 
 **Simulation starten** führt den aktuellen Modell- und Parameterstand in einem isolierten Worker-Thread aus. **Abbrechen** fordert den kooperativen Engine-Abbruch an. Fortschrittswerte stammen ausschließlich von der Engine. Native Ergebnisse und Eingabesnapshots werden unter `.camundet-runs/<Lauf-ID>/` neben dem Modell gespeichert. Schnittstellen und Ausführung beschreibt [Lokale Simulationsausführung](docs/SIMULATIONSENGINE.md).
 
 **Ergebnisse** bietet Kennzahlen-Cards, native Zeitstatistiken, sortierbare Aufgaben mit Detailansicht, Ressourcenbalken und die Auswahl gespeicherter Läufe. Die unabhängig schaltbare Heatmap zeigt Bearbeitungszeit, Wartezeit, Aufgabenfixkosten oder Ausführungshäufigkeit direkt im unveränderten Diagramm. Fehlende Beobachtungen bleiben neutral; veränderte Eingabestände werden als veraltet gekennzeichnet. Nicht bereitgestellte Kennzahlen werden nicht geschätzt. Einzelheiten und Kennzahlendefinitionen stehen in [Ergebnisanalyse und Heatmaps](docs/ERGEBNISANALYSE.md).
+
+Das [Analyse-Dashboard](docs/ANALYSE-DASHBOARD.md) zeigt größere Kennzahlen, ein Instanzen-Ringdiagramm, Aufgabenzeiten und eine nachvollziehbare Kostenstruktur. Ausführliche Statistiken sind aufklappbar. Geldbeträge, Prozentwerte und Zeiten verwenden eine einheitliche Anzeigegenauigkeit; die Rohwerte bleiben unverändert.
 
 Die Oberfläche ist in unabhängig aufklappbare Gruppen gegliedert:
 

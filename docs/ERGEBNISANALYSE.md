@@ -2,6 +2,8 @@
 
 A08 erweitert die integrierte Ergebnisansicht. Die Berechnung verwendet unverändert `@lila-modeler/engine@1.0.1` über die lokale A07-Schnittstelle. Es gibt keine künstlichen Ergebnisse, keine neue Simulationslogik und keinen IST-SOLL-Vergleich. A09 wurde nicht begonnen.
 
+Die visuelle Überarbeitung ab A08.1 beschreibt [Analyse-Dashboard](ANALYSE-DASHBOARD.md). Die nachfolgenden Kennzahlendefinitionen und fachlichen Grenzen bleiben gültig.
+
 ## Arbeitsbereich
 
 Der native CaMundet-Reiter nutzt die verfügbare Fensterbreite. **Überblick**, **Aufgaben**, **Ressourcen** und **Laufparameter** trennen die Analysen. Kennzahlen-Cards, Tabellen, proportionale Balken und die Aufgabendetails verwenden die gemeinsamen Komponenten aus `src/ui.js`. Breite Ansichten zeigen Tabelle und Aufgabendetails nebeneinander. Auf schmalen Flächen werden die Bereiche untereinander angeordnet und Aufgaben als kompakte Datensätze dargestellt. Eine zusätzliche Sortierauswahl erhält dort die Bedienbarkeit.
@@ -12,13 +14,13 @@ Der obere Panelrand bleibt Camundas native Größenverstellung. Es gibt keine zu
 
 Die Übersicht zeigt `process.completed`, `process.inFlight`, `process.cycleTime.mean`, `process.waitTime.mean`, `process.costPerCase` und `process.totalCost`. Durchschnittliche Prozesskosten sind die native Kennzahl der abgeschlossenen Instanzen, nicht Gesamtkosten geteilt durch alle begonnenen Instanzen. Gesamtkosten enthalten bereits angefallene Kosten unvollständiger Instanzen.
 
-Die Engine liefert keine durchschnittliche Bearbeitungszeit je Prozessinstanz. Die entsprechende Card bleibt ausdrücklich **Nicht verfügbar**. Durchlaufzeit minus Wartezeit wäre insbesondere bei parallelen Pfaden kein verlässlicher Ersatz. Die Aufgabenanalyse zeigt dagegen die tatsächlich bereitgestellten Bearbeitungszeiten.
+Die Engine liefert keine durchschnittliche Bearbeitungszeit je Prozessinstanz. A08.1 verzichtet deshalb auf eine dauerhaft nicht verfügbare Card. Die Einschränkung bleibt im aufklappbaren Statistikbereich dokumentiert. Durchlaufzeit minus Wartezeit wäre insbesondere bei parallelen Pfaden kein verlässlicher Ersatz. Die Aufgabenanalyse zeigt dagegen die tatsächlich bereitgestellten Bearbeitungszeiten.
 
 Zeitstatistiken zeigen Mittelwert, Minimum, Maximum, Standardabweichung sowie das 50., 90. und 95. Perzentil. Wenn vorhanden, werden die nativen 95-%-Konfidenzintervalle des Mittelwerts und die Anzahl beobachteter Wiederholungen dargestellt. Durchsatz und begonnene Instanzen ergänzen den Beobachtungsumfang. Ohne abgeschlossene Instanzen gelten Zeitmittelwerte und durchschnittliche Prozesskosten nicht als beobachtet.
 
 Bei mehreren Wiederholungen mittelt die Engine jede Kennzahl über die zugehörigen Wiederholungen. Deshalb können Instanzzahlen Bruchteile enthalten. Auch eine Kostensumme ist dann die mittlere Summe je Wiederholung, nicht die Summe sämtlicher Wiederholungen. Minima, Maxima und Perzentile werden entsprechend als Mittel der jeweiligen Wiederholungskennzahlen bezeichnet. Sie sind keine gepoolten Extremwerte oder Perzentile aller Instanzen. Fehlende Beobachtungen werden anhand der nativen Zähler und gegebenenfalls `replications.kpis.*.n` erkannt.
 
-Die Zeitanzeige lässt sich unabhängig von den gespeicherten Sekundenwerten auf Sekunden, Minuten, Stunden oder Tage umstellen. Die automatische Anzeige verwendet ausdrücklich beschriftete Einheiten. Fehlt eine Währung, steht an Kostenwerten **ohne Währung**. Die Anzeige rundet auf höchstens drei Nachkommastellen; gespeicherte native Ergebnisse bleiben unverändert.
+Die Zeitanzeige lässt sich unabhängig von den gespeicherten Sekundenwerten auf Sekunden, Minuten, Stunden oder Tage umstellen. Die automatische Anzeige verwendet ausdrücklich beschriftete Einheiten. Fehlt eine Währung, steht an Kostenwerten **ohne Währung**. Das zentrale Dashboard zeigt ab A08.1 Geldbeträge mit zwei Nachkommastellen und Währungssymbol, Prozentwerte mit einer und Zeiten mit höchstens zwei Nachkommastellen. Die freigegebene Diagramm-Heatmap behält ihre bisherige Darstellung. Gespeicherte native Ergebnisse bleiben unverändert.
 
 ## Heatmap
 
