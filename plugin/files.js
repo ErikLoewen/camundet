@@ -26,6 +26,8 @@ module.exports = function(bundle) {
       if (route === '/simulation/status') return reply(simulations.view(simulations.get(model, data.id)));
       if (route === '/simulation/cancel') return reply(simulations.cancel(model, data.id));
       if (route === '/simulation/latest') return reply(await simulations.latest(model));
+      if (route === '/simulation/list') return reply(simulations.catalog(model));
+      if (route === '/simulation/read') return reply(await simulations.read(model, data.id));
       const folder = fs.realpathSync(data.folder || path.dirname(model));
       const entries = fs.readdirSync(folder).filter(name => name.endsWith('.json') && !name.endsWith('.camundet.json')).flatMap(name => {
         const file = path.join(folder, name);

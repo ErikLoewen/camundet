@@ -17,9 +17,10 @@ A05.1 ist nach visueller Freigabe und Vergrößerung der Keile abgeschlossen. Zw
 
 **A07 ist integriert und tatsächlich geprüft.** Die lokale Ausführung verwendet das offizielle Paket `@lila-modeler/engine@1.0.1` in einem isolierten Worker. Eingabesnapshots, Fortschritt, Abbruch, native Ergebnisdateien und kompakte Kennzahlen sind verfügbar. Der Referenzlauf mit 30 Wiederholungen und Seed 42 ist kennzahlengleich zur unveränderten Engine. CaMundet-Beispiel und Parameteränderung wurden in Camunda ausgeführt. Die visuelle und funktionale Abnahme steht aus. Details stehen in [Lokale Simulationsausführung](SIMULATIONSENGINE.md). A08 wurde nicht begonnen.
 
+- **A08 ist implementiert und praktisch geprüft.** Der integrierte Analysebereich zeigt native Prozesskennzahlen, sortierbare Aufgabenanalysen, Ressourcenkennzahlen und gespeicherte Laufparameter. Temporäre Heatmaps verwenden vier tatsächlich verfügbare Aufgabenmetriken. Fehlende Beobachtungen und veraltete Eingabestände werden getrennt gekennzeichnet. Die Laufauswahl verändert weder Szenarien noch Ergebnisse. Die visuelle Abnahme steht aus. Details stehen in [Ergebnisanalyse und Heatmaps](ERGEBNISANALYSE.md).
+
 ## Geplante Meilensteine
 
-- **A08:** Eine separate Ergebnisansicht und interaktive Heatmaps ergänzen. Ressourcenauslastung und Engpässe anhand der echten Ergebnisse darstellen. Diagrammdarstellungen temporär halten und Originalfarben sowie Layout erhalten.
 - **A09:** Die vorhandene Szenarioverwaltung um IST-SOLL-Vergleiche mit nachvollziehbaren Eingabeständen und echten Ergebnissen ergänzen. Die optionale MCP-Anbindung für agentisches Arbeiten berücksichtigen.
 - **A10:** Paketierung und Installation unter Linux und Windows dokumentieren. Tatsächlich getestete Plattformen ausweisen. Engine-Lizenz, NOTICE-Dateien und Rechte an Beispieldaten vor einer Veröffentlichung prüfen.
 

@@ -28,6 +28,6 @@ Lila MCP bleibt ein optionaler Adapter für OpenCode und andere kompatible Clien
 
 ## Geplante Ansichten und Analysen
 
-Die zentrale Simulationsansicht bündelt seit A06 Szenario und Laufparameter. Seit A07 zeigt der Ergebnisbereich eine kompakte Zusammenfassung echter Engine-Ergebnisse. Die ausführliche Ergebnisansicht, interaktive Heatmaps und weitergehende Analysen bleiben A08 vorbehalten. Diagrammfarben und Layout bleiben unverändert.
+Die zentrale Simulationsansicht bündelt seit A06 Szenario und Laufparameter. A07 liefert echte Engine-Ergebnisse. A08 ergänzt den Analysebereich mit Aufgaben- und Ressourcenübersichten, nativen Statistiken, Laufwahl und Aktualitätsprüfung. `src/results.js` kapselt Darstellungsmethoden und Kennzahlenzuordnung, `src/results-ui.js` die Analysekomponenten und `src/results-heatmap.js` ausschließlich temporäre Diagrammindikatoren. Native Ergebnisse bleiben unverändert. Diagrammfarben und Layout werden nicht überschrieben. Details stehen in [Ergebnisanalyse und Heatmaps](ERGEBNISANALYSE.md).
 
 Die vorhandene Szenarioverwaltung soll später um IST-SOLL-Vergleiche erweitert werden, die Eingabestand, Laufkonfiguration und echte Ergebnisse nachvollziehbar zuordnen. Vollständiger Import und Export sollen kompatible Lila-Projekte einschließlich Szenariovererbung erhalten. Die bestehende Aufteilung zwischen Dateizugriff, Editorzustand, UI-Komponenten und Diagrammindikatoren dient als Grundlage. Bis einschließlich A06 wurden keine Ausführungs-, Ergebnis-, Heatmap- oder Vergleichsfunktionen vorweggenommen.

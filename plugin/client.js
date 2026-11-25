@@ -829,11 +829,85 @@
 
 (function(root) {
   'use strict';
+  const metrics = {
+    processing: { label: 'Bearbeitungszeit', scope: 'Mittelwert je abgeschlossener Ausführung', unit: 'time' },
+    waiting: { label: 'Wartezeit', scope: 'Mittelwert aus Ressourcen- und Kalenderwartezeit', unit: 'time' },
+    cost: { label: 'Aufgabenfixkosten', scope: 'Summe, ohne anteilige Ressourcenkosten', unit: 'cost' },
+    frequency: { label: 'Ausführungshäufigkeit', scope: 'Abgeschlossene Ausführungen', unit: 'count' }
+  };
+  const factors = { s: 1, min: 60, h: 3600, day: 86400 };
+  const unitLabels = { s: 's', min: 'min', h: 'h', day: 'Tage' };
+  const finite = value => typeof value === 'number' && Number.isFinite(value);
+  const number = value => finite(value) ? value.toLocaleString('de-DE', { maximumFractionDigits: 3 }) : 'Nicht verfügbar';
+  const unitFor = (value, unit = 'auto') => factors[unit] ? unit : Math.abs(value) >= 86400 ? 'day' : Math.abs(value) >= 3600 ? 'h' : Math.abs(value) >= 60 ? 'min' : 's';
+  const time = (value, unit) => {
+    if (!finite(value)) return 'Nicht verfügbar';
+    const selected = unitFor(value, unit), display = value / factors[selected];
+    return number(display) + ' ' + (selected === 'day' && Math.abs(display) === 1 ? 'Tag' : unitLabels[selected]);
+  };
+  const money = (value, currency) => finite(value) ? number(value) + (currency ? ' ' + currency : ' (ohne Währung)') : 'Nicht verfügbar';
+  function canonical(value) {
+    if (Array.isArray(value)) return value.map(canonical);
+    if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])]));
+    return value;
+  }
+  const equal = (a, b) => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
+  // Modeler 5.51 can retain an empty DI label after undoing a task rename.
+  // Ignore only that empty presentation node, never names, bounds or colors.
+  const modelEqual = (a, b) => typeof a === 'string' && typeof b === 'string' && a.replace(/^[\t ]*<bpmndi:BPMNLabel\s*\/>\r?\n/gm, '') === b.replace(/^[\t ]*<bpmndi:BPMNLabel\s*\/>\r?\n/gm, '');
+  const escapeId = id => id.replaceAll('\\', '\\\\').replaceAll('.', '\\.');
+  function observed(run, id, field = 'processing.mean') {
+    const element = run?.result?.elements?.[id];
+    const summary = run?.result?.replications?.kpis?.['elements.' + escapeId(id) + '.' + field];
+    return Boolean(element?.completed > 0 && (!summary || summary.n !== 0));
+  }
+  function tasks(run) {
+    return Object.entries(run?.result?.elements || {}).filter(([id]) => run.nodeTypes?.[id] === 'task').map(([id, value]) => {
+      const has = observed(run, id);
+      const waiting = has && finite(value.resourceWait?.mean) && finite(value.offHoursWait?.mean) ? value.resourceWait.mean + value.offHoursWait.mean : null;
+      return { id, name: run.labels?.elements?.[id] || id, raw: value, started: value.started, completed: value.completed,
+        processing: has && finite(value.processing?.mean) ? value.processing.mean : null, waiting,
+        cost: has && finite(value.fixedCostTotal) ? value.fixedCostTotal : null, frequency: value.completed > 0 ? value.completed : null };
+    });
+  }
+  function sorted(rows, key, direction = 'desc') {
+    return [...rows].sort((a, b) => {
+      const av = a[key], bv = b[key];
+      if (av === null || av === undefined) return bv === null || bv === undefined ? a.id.localeCompare(b.id) : 1;
+      if (bv === null || bv === undefined) return -1;
+      return (typeof av === 'string' ? av.localeCompare(bv, 'de') : av - bv) * (direction === 'asc' ? 1 : -1) || a.id.localeCompare(b.id);
+    });
+  }
+  function scale(rows, metric) {
+    const values = rows.map(row => row[metric]).filter(finite);
+    return values.length ? { min: Math.min(...values), max: Math.max(...values), count: values.length } : { min: null, max: null, count: 0 };
+  }
+  function color(value, range) {
+    if (!finite(value) || !range?.count) return null;
+    const position = range.max === range.min ? 0.5 : Math.max(0, Math.min(1, (value - range.min) / (range.max - range.min)));
+    const from = position <= 0.5 ? [253, 231, 160] : [231, 140, 50], to = position <= 0.5 ? [231, 140, 50] : [180, 35, 50];
+    const fraction = position <= 0.5 ? position * 2 : (position - 0.5) * 2;
+    return '#' + from.map((channel, i) => Math.round(channel + (to[i] - channel) * fraction).toString(16).padStart(2, '0')).join('');
+  }
+  function metricText(value, metric, run, unit) {
+    return metrics[metric]?.unit === 'time' ? time(value, unit) : metrics[metric]?.unit === 'cost' ? money(value, run?.currency) : number(value);
+  }
+  function resourceTasks(run, id) {
+    return tasks(run).filter(task => run.parameters?.elements?.[task.id]?.resources?.some(item => item.ref === id));
+  }
+  const api = { metrics, factors, unitLabels, finite, number, unitFor, time, money, equal, modelEqual, escapeId, observed, tasks, sorted, scale, color, metricText, resourceTasks };
+  if (typeof module !== 'undefined') module.exports = api;
+  else root.CaMundetResults = api;
+})(typeof window === 'undefined' ? globalThis : window);
+
+(function(root) {
+  'use strict';
   const T = typeof module === 'undefined' ? root.CaMundetTiming : require('./timing.js');
   const P = typeof module === 'undefined' ? root.CaMundetProject : require('./project.js');
   const A = typeof module === 'undefined' ? root.CaMundetArrivals : require('./arrivals.js');
+  const R = typeof module === 'undefined' ? root.CaMundetResults : require('./results.js');
   class WorkspaceStore extends P.ProjectStore {
-    constructor(notify) { super(notify); this.catalog = []; this.folders = new Set(); this.workspaceView = 'simulation'; }
+    constructor(notify) { super(notify); this.catalog = []; this.folders = new Set(); this.workspaceView = 'simulation'; this.runs = []; this.resultSection = 'overview'; this.heatmapMetric = 'waiting'; this.resultTimeUnit = 'auto'; }
     async load(path, allowMissing = false) {
       if (this.busy) return false;
       const previous = Object.fromEntries(Object.entries(this).map(([key, value]) => [key, value instanceof Map ? new Map(value) : value instanceof Set ? new Set(value) : value]));
@@ -844,18 +918,20 @@
       if (!this.simulation && this.files) {
         try {
           this.simulation = await this.files.request('simulation/latest', { modelPath: this.modelPath });
-          if (this.simulation?.result) this.workspaceView = 'results';
+          if (this.simulation?.result) { this.analysisRun = this.simulation; this.workspaceView = 'results'; this.refreshRuns(); }
           if (this.simulationRunning()) this.pollSimulation();
           this.changed();
         } catch (error) { this.message = 'Der letzte Simulationslauf konnte nicht geladen werden. ' + error.message; this.changed(); }
       }
       if (this.snapshots.has(this.path)) try { await this.rememberScenario?.(this.path); } catch (error) { this.message = 'Die aktive Szenarioauswahl konnte nicht gemerkt werden. ' + error.message; this.changed(); }
+      this.scheduleResultCheck();
       return true;
     }
     afterSave() {
       super.afterSave();
       this.refreshCatalog();
       this.rememberScenario?.(this.path).catch(error => { this.message = 'Die aktive Szenarioauswahl konnte nicht gemerkt werden. ' + error.message; this.changed(); });
+      this.scheduleResultCheck();
     }
     async refreshCatalog() {
       if (!this.modelPath) return;
@@ -883,6 +959,73 @@
       return super.validateProject();
     }
     matchesModel() { try { return typeof this.effective?.model === 'string' && T.resolve(this.path, this.effective.model) === T.normalize(this.modelPath); } catch { return false; } }
+    markDirty() { super.markDirty(); this.scheduleResultCheck(); }
+    async refreshRuns() {
+      if (!this.files || !this.modelPath || this.runsLoading) return;
+      this.runsLoading = true; this.changed();
+      try { const catalog = await this.files.request('simulation/list', { modelPath: this.modelPath }); this.runs = catalog.runs; this.runsError = catalog.issues.length ? 'Einige Laufdateien konnten nicht gelesen werden: ' + catalog.issues.join('; ') : ''; }
+      catch (error) { this.runsError = 'Die Simulationsläufe konnten nicht geladen werden. ' + error.message; }
+      finally { this.runsLoading = false; if (!this.destroyed) this.changed(); }
+    }
+    async selectRun(id) {
+      if (this.runLoading) return;
+      this.runLoading = true; this.changed();
+      try {
+        const run = await this.files.request('simulation/read', { modelPath: this.modelPath, id });
+        if (!run.result) throw new Error('Dieser Lauf hat kein auswertbares Ergebnis.');
+        this.analysisRun = run; this.resultTask = ''; this.resultFreshness = null; this.runsError = ''; this.scheduleResultCheck();
+      } catch (error) { this.runsError = 'Der Simulationslauf konnte nicht geöffnet werden. ' + error.message; }
+      finally { this.runLoading = false; if (!this.destroyed) this.changed(); }
+    }
+    showResults() { this.workspaceView = 'results'; this.refreshRuns(); this.scheduleResultCheck(); this.changed(); }
+    selectResultTask(id, focus = false) {
+      if (this.analysisRun?.nodeTypes?.[id] !== 'task') return;
+      this.resultTask = id; this.resultSection = 'tasks';
+      const element = this.modeler?.get('elementRegistry').get(id);
+      if (element) {
+        const selection = this.modeler.get('selection');
+        if (selection.get().length !== 1 || selection.get()[0].id !== id) selection.select(element);
+        if (focus) this.modeler.get('canvas').scrollToElement?.(element);
+      }
+      this.changed();
+    }
+    scheduleResultCheck() {
+      clearTimeout(this.resultCheckTimer);
+      this.resultCheckVersion = (this.resultCheckVersion || 0) + 1;
+      if (!this.analysisRun?.result || !this.modeler || this.destroyed) return;
+      this.resultFreshness = { state: 'checking', reasons: [] };
+      this.resultCheckTimer = setTimeout(() => this.checkResultFreshness(), 180);
+    }
+    async checkResultFreshness() {
+      const run = this.analysisRun;
+      if (!run?.result || this.destroyed) return;
+      const check = this.resultCheckVersion = (this.resultCheckVersion || 0) + 1;
+      const revision = this.modelRevision || 0, reasons = [];
+      let unknown = false, stale = false;
+      const changed = reason => { stale = true; reasons.push(reason); };
+      try {
+        const { xml } = await this.modeler.saveXML({ format: true });
+        if (!R.modelEqual(xml, run.modelXml)) changed('Das geöffnete BPMN-Modell wurde verändert.');
+        const disk = (await this.io.readFile(this.modelPath)).contents;
+        if (run.modelSource !== undefined && !R.modelEqual(disk, run.modelSource) && !R.modelEqual(disk, run.modelXml)) changed('Die BPMN-Datei wurde extern verändert.');
+        if (run.modelSource === undefined) { unknown = true; reasons.push('Dieser ältere Lauf enthält keinen Dateistand für den externen BPMN-Abgleich.'); }
+        if (this.ready && T.normalize(this.path) === T.normalize(run.scenarioPath)) {
+          try {
+            const data = T.clone(this.raw); this.prepareSave(data);
+            const current = T.merge(this.inherited, data); delete current.extends;
+            if (!R.equal(current, run.parameters)) changed('Die Szenarioparameter wurden verändert.');
+          } catch (error) { changed('Die aktuellen Szenarioparameter sind ungültig. ' + error.message); }
+          for (const [file, expected] of this.snapshots) if ((await this.io.readFile(file)).contents !== expected) { changed('Eine Szenario- oder Vererbungsdatei wurde extern verändert.'); break; }
+        } else {
+          for (const source of run.sourceRevisions || []) if ((await this.io.readFile(source.path)).contents !== source.contents) { changed('Eine Quelldatei des ausgewerteten Szenarios wurde verändert.'); break; }
+          unknown = true; reasons.push('Aktivieren Sie das Szenario dieses Laufs, um auch den aufgelösten Eingabestand zu prüfen.');
+        }
+      } catch (error) { unknown = true; reasons.push('Der Eingabestand lässt sich nicht vollständig prüfen. ' + error.message); }
+      if (this.destroyed || this.analysisRun?.id !== run.id || check !== this.resultCheckVersion) return;
+      if (revision !== (this.modelRevision || 0)) { this.scheduleResultCheck(); return; }
+      this.resultFreshness = { state: stale ? 'stale' : unknown ? 'unknown' : 'current', reasons };
+      this.changed();
+    }
     simulationRunning() { return this.simulationStarting || ['running', 'cancelling'].includes(this.simulation?.status); }
     async simulationInput() {
       const revision = this.modelRevision || 0;
@@ -893,10 +1036,11 @@
       const serialized = JSON.stringify(scenario);
       for (const [file, expected] of this.snapshots || []) if ((await this.io.readFile(file)).contents !== expected) throw new Error('Die Szenariodateien wurden extern geändert. Laden Sie das Szenario erneut.');
       const { xml } = await this.modeler.saveXML({ format: true });
+      const modelSource = (await this.io.readFile(this.modelPath)).contents;
       const current = T.clone(this.raw); this.prepareSave(current);
       const effective = T.merge(this.inherited, current); delete effective.extends;
       if (path !== this.path || revision !== (this.modelRevision || 0) || serialized !== JSON.stringify(effective)) throw new Error('Die Eingaben wurden während der Vorbereitung geändert. Starten Sie den Lauf erneut.');
-      return { xml, scenario, scenarioPath: this.path, sourceRevisions: [...this.snapshots || []].map(([path, contents]) => ({ path, contents })) };
+      return { xml, scenario, scenarioPath: this.path, modelSource, presentation: { appearance: T.clone(this.appearance), calendarNames: T.clone(this.calendarNames || {}) }, sourceRevisions: [...this.snapshots || []].map(([path, contents]) => ({ path, contents })) };
     }
     async startSimulation() {
       if (!this.ready || this.busy || this.simulationRunning()) return;
@@ -919,7 +1063,9 @@
         if (this.destroyed || this.simulation?.id !== id) return;
         this.simulation = simulation;
         this.engineIssues = (simulation.issues || []).map(issue => ({ text: 'Letzter Lauf: ' + (issue.code ? issue.code + ': ' : '') + issue.message, id: issue.id || /^elements\.([^.]+)/.exec(issue.path || '')?.[1], resourceId: /^resources\.([^.]+)/.exec(issue.path || '')?.[1], calendarId: /^calendars\.([^.]+)/.exec(issue.path || '')?.[1], section: 'settings', severity: 'error', engine: true }));
-        if (this.simulation.status === 'completed' || this.simulation.result) this.workspaceView = 'results';
+        if (this.simulation.status === 'completed' || this.simulation.result) {
+          this.workspaceView = 'results'; this.analysisRun = this.simulation; this.resultTask = ''; this.refreshRuns(); this.scheduleResultCheck();
+        }
         if (this.simulation.error) this.message = this.simulation.error;
       } catch (error) { this.message = 'Der Laufstatus konnte nicht gelesen werden. ' + error.message; }
       this.changed();
@@ -1073,7 +1219,9 @@
     settings: [ 'M4 7h16M4 17h16M8 4v6M16 14v6' ],
     reset: [ 'M4 10a8 8 0 1 1 2 8M4 4v6h6' ],
     copy: [ 'M9 9h12v12H9z', 'M5 15H3V3h12v2' ],
-    pencil: [ 'M4 16 16 4l4 4L8 20H4z', 'M13 7l4 4' ]
+    pencil: [ 'M4 16 16 4l4 4L8 20H4z', 'M13 7l4 4' ],
+    target: [ 'M21 12a9 9 0 1 1-9-9', 'M16 3h5v5M21 3l-9 9', 'M16 12a4 4 0 1 1-4-4' ],
+    sort: [ 'M8 4v16M4 8l4-4 4 4M16 20V4M12 16l4 4 4-4' ]
   };
   function Icon({ name = 'user', size = 16 }) {
     return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
@@ -1086,7 +1234,7 @@
     const error = type === 'number' && value !== undefined && (!Number.isFinite(value) || (min !== undefined && value < min) || (step === 1 && !Number.isInteger(value))) ? step === 1 ? 'Bitte eine ganze Zahl ab ' + (min ?? 1) + ' eingeben.' : 'Bitte eine Zahl ab ' + (min ?? 0) + ' eingeben.' : '';
     const props = { id, name: id, value: value === undefined ? '' : value, disabled, placeholder, min, max, step: step || 'any', class: 'cm-input', 'aria-invalid': invalid || Boolean(error) || undefined,
       onInput: event => onChange(type === 'number' ? (event.target.value === '' || event.target.validity.badInput ? undefined : Number(event.target.value)) : event.target.value) };
-    const control = options ? h('select', props, options.map(option => h('option', { key: option.value, value: option.value }, option.label))) :
+    const control = options ? h('select', props, options.map(option => h('option', { key: option.value, value: option.value, disabled: option.disabled }, option.label))) :
       type === 'textarea' ? h('textarea', { ...props, rows: rows || 3 }) : h('input', { ...props, type });
     return h('label', { class: 'cm-field' }, h('span', { class: 'cm-label', title: help }, label), suffix ? h('span', { class: 'cm-input-affix' }, control, h('span', null, suffix)) : control, help && h('span', { class: 'cm-hint' }, help), error && h('span', { class: 'cm-error', role: 'alert' }, error));
   }
@@ -1116,6 +1264,12 @@
   }
   const Note = ({ children, error = false }) => h('p', { class: error ? 'cm-note cm-error' : 'cm-note', role: error ? 'alert' : undefined }, children);
   function Section({ title, children, action }) { return h('section', { class: 'cm-section' }, h('div', { class: 'cm-section-heading' }, h('h3', null, title), action), children); }
+  function MetricCard({ label, value, help, detail }) {
+    return h('article', { class: 'cm-card cm-metric-card' }, h('div', { class: 'cm-metric-label' }, label, help && h(Info, { text: help })), h('strong', null, value), detail && h('span', { class: 'cm-hint' }, detail));
+  }
+  function Bar({ fraction, color, label }) {
+    return h('span', { class: 'cm-analysis-bar', role: 'img', 'aria-label': label, style: color ? { '--cm-bar-color': color } : undefined }, h('span', { style: { width: Number.isFinite(fraction) ? Math.min(100, Math.max(0, fraction * 100)) + '%' : '0%' } }));
+  }
   function Toggle({ id, label, checked, onChange, disabled }) {
     return h('label', { class: 'cm-toggle' }, h('input', { id, type: 'checkbox', checked, disabled, onChange: event => onChange(event.target.checked) }), h('span', null, label));
   }
@@ -1144,12 +1298,12 @@
         h('div', { class: 'cm-actions' }, h(Button, { text: 'Schließen', onClick: onClose, disabled: store?.busy }), store && h(Button, { text: 'Speichern', icon: 'save', primary: true, disabled: !store.ready || store.busy, onClick: () => store.save() })))));
   }
   const unitName = (kind, quantity) => kind === 'machine' ? quantity === 1 ? 'Maschine' : 'Maschinen' : kind === 'system' ? quantity === 1 ? 'System' : 'Systeme' : 'Mitarbeiter';
-  function Chip({ store, id, suffix }) {
+  function Chip({ store, id, suffix, disabled = false, title }) {
     const resource = store.resources[id];
     const visual = store.visual(id);
     const color = /^#[0-9a-f]{6}$/i.test(visual.color) ? visual.color : P.colors[0];
-    return h('button', { type: 'button', class: 'cm-chip', style: { '--cm-resource': color }, 'data-resource': id,
-      title: (resource?.name || id) + '. Ressource bearbeiten.', onClick: event => { event.stopPropagation(); store.openProfile(id); } },
+    return h('button', { type: 'button', class: 'cm-chip', style: { '--cm-resource': color }, 'data-resource': id, disabled,
+      title: title || (resource?.name || id) + '. Ressource bearbeiten.', onClick: event => { event.stopPropagation(); store.openProfile(id); } },
       h('span', { class: 'cm-resource-icon' }, h(Icon, { name: visual.icon || P.kinds[visual.kind]?.[1] })),
       h('span', { class: 'cm-chip-name' }, resource?.name || 'Unbenannte Ressource'), suffix && h('span', { class: 'cm-chip-count' }, suffix));
   }
@@ -1269,7 +1423,7 @@
         disabled: store.busy, onChange: number => store.setBinding(id, 'fixedCost', 'own', number), suffix: store.runValue('currency') }) : value !== undefined && h('div', { class: 'cm-inherited-value' }, value.toLocaleString('de-DE') + (store.runValue('currency') ? ' ' + store.runValue('currency') : '')));
   }
   function DialogHost({ store }) { return h('div', null, h(ProfilePopover, { store }), h(window.CaMundetUI.CalendarDialog, { store })); }
-  window.CaMundetUI = { h, Icon, Button, Field, Note, Section, Toggle, Modal, Info, Stepper, duration, timeUnit, Chip, ProfilePopover, ResourceManager, Inheritance, Assignments, FixedCost, DialogHost };
+  window.CaMundetUI = { h, Icon, Button, Field, Note, Section, MetricCard, Bar, Toggle, Modal, Info, Stepper, duration, timeUnit, Chip, ProfilePopover, ResourceManager, Inheritance, Assignments, FixedCost, DialogHost };
 })();
 
 (function() {
@@ -1530,6 +1684,230 @@
 
 (function() {
   'use strict';
+  const UI = window.CaMundetUI, R = window.CaMundetResults, P = window.CaMundetProject;
+  const { h, Button, Field, Section, Note, Info, Toggle, Chip } = UI;
+  const { MetricCard, Bar } = UI;
+  const { useState } = window.vendor.propertiesPanel.preact.hooks;
+  const date = value => Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString('de-DE') : 'Nicht verfügbar';
+  const set = (store, key, value) => { store[key] = value; store.changed(); };
+  const runOf = store => store.analysisRun;
+  const multi = run => (run.result.replications?.count || run.parameters?.run?.replications || 1) > 1;
+  function ResourceChip({ store, run, id }) {
+    const proxy = { resources: run.parameters?.resources || {}, appearance: run.appearance || {}, visual(id) { return store.resources[id] ? store.visual(id) : P.ProjectStore.prototype.visual.call(this, id); }, openProfile: key => store.openProfile(key) };
+    const editable = Boolean(store.ready && store.resources[id]);
+    return h(Chip, { store: proxy, id, disabled: !editable, title: editable ? 'Profil im aktiven Szenario öffnen: ' + (proxy.resources[id]?.name || id) : 'Dieses Profil ist im aktiven Szenario nicht vorhanden.' });
+  }
+  function Freshness({ store, run }) {
+    const freshness = store.resultFreshness;
+    const labels = { checking: 'Eingabestand wird geprüft', current: 'Eingabestand unverändert', stale: 'Ergebnis veraltet', unknown: 'Eingabestand nicht vollständig geprüft' };
+    return h('div', { class: 'cm-result-freshness', role: 'status' },
+      h('strong', { class: freshness?.state === 'stale' ? 'cm-error' : 'cm-hint' }, labels[freshness?.state || 'checking']),
+      freshness?.reasons?.length > 0 && h(Info, { text: freshness.reasons.join(' ') }),
+      h('span', { class: 'cm-hint' }, multi(run) ? 'Kennzahlen als Mittel je Wiederholung' : 'Kennzahlen einer Wiederholung'),
+      run.scenarioPath !== store.path && h('span', { class: 'cm-hint' }, 'Anderes Szenario aktiv'),
+      run.status === 'cancelled' && h('span', { class: 'cm-error' }, 'Teilergebnis eines abgebrochenen Laufs'));
+  }
+  function HeatmapControls({ store, run, rows }) {
+    const metric = store.heatmapMetric || 'waiting', range = R.scale(rows, metric);
+    const unit = R.unitFor(range.max || 0, store.resultTimeUnit);
+    return h('div', { class: 'cm-heatmap-controls' },
+      h(Toggle, { id: 'cm-heatmap-enabled', label: 'Heatmap im Diagramm', checked: Boolean(store.heatmapEnabled), onChange: value => set(store, 'heatmapEnabled', value) }),
+      h(Field, { id: 'cm-heatmap-metric', label: 'Heatmap-Metrik', value: metric, options: Object.entries(R.metrics).map(([value, spec]) => ({ value, label: spec.label })), onChange: value => set(store, 'heatmapMetric', value) }),
+      h(Info, { text: R.metrics[metric].scope + '. Höhere Werte sind stärker eingefärbt, nicht automatisch schlechter. Kosten enthalten nur Aufgabenfixkosten.' }),
+      h('div', { class: 'cm-heatmap-legend', 'aria-label': 'Farbskala für ' + R.metrics[metric].label },
+        range.count ? h('div', null, h('div', { class: 'cm-heatmap-gradient' }), h('div', { class: 'cm-heatmap-scale' }, h('span', null, R.metricText(range.min, metric, run, unit)), h('span', null, range.max === range.min ? 'Werte gleich' : R.metricText(range.max, metric, run, unit)))) : h('span', { class: 'cm-hint' }, 'Keine beobachteten Werte'),
+        h('span', { class: 'cm-heatmap-empty' }, h('i', null), 'Keine abgeschlossene Ausführung oder fehlender Wert')));
+  }
+  function Overview({ store, run }) {
+    const process = run.result.process, unit = store.resultTimeUnit;
+    const observed = process.completed > 0 && run.result.replications?.kpis?.['process.cycleTime.mean']?.n !== 0;
+    const t = value => R.time(observed ? value : null, unit);
+    const repeat = multi(run) ? 'Mittel je Wiederholung' : 'Einzellauf';
+    const cards = [
+      ['Abgeschlossene Instanzen', R.number(process.completed), repeat],
+      ['Nicht abgeschlossene Instanzen', R.number(process.inFlight), repeat],
+      ['Durchschnittliche Durchlaufzeit', t(process.cycleTime?.mean), 'Abgeschlossene Instanzen'],
+      ['Durchschnittliche Bearbeitungszeit', 'Nicht verfügbar', 'Prozessbezogen', 'Die Engine liefert keine prozessbezogene Bearbeitungszeit. Durchlaufzeit minus Wartezeit wäre bei parallelen Pfaden kein verlässlicher Ersatz. Die Aufgabenanalyse zeigt die verfügbaren Bearbeitungszeiten.'],
+      ['Durchschnittliche Wartezeit', t(process.waitTime?.mean), 'Abgeschlossene Instanzen'],
+      ['Durchschnittliche Prozesskosten', R.money(observed ? process.costPerCase : null, run.currency), 'Je abgeschlossener Instanz'],
+      ['Gesamtkosten', R.money(process.totalCost, run.currency), multi(run) ? 'Kostensumme, gemittelt je Wiederholung' : 'Kostensumme im Lauf', 'Enthält bereits angefallene Kosten nicht abgeschlossener Instanzen. Keine Summe über sämtliche Wiederholungen.']
+    ];
+    const statistics = [['mean', 'Mittelwert'], ['min', multi(run) ? 'Ø Minimum je Wiederholung' : 'Minimum'], ['max', multi(run) ? 'Ø Maximum je Wiederholung' : 'Maximum'], ['sd', multi(run) ? 'Ø Standardabweichung je Wiederholung' : 'Standardabweichung'], ['p50', multi(run) ? 'Ø 50. Perzentil je Wiederholung' : '50. Perzentil'], ['p90', multi(run) ? 'Ø 90. Perzentil je Wiederholung' : '90. Perzentil'], ['p95', multi(run) ? 'Ø 95. Perzentil je Wiederholung' : '95. Perzentil']];
+    const cycleCI = run.result.replications?.kpis?.['process.cycleTime.mean'], waitCI = run.result.replications?.kpis?.['process.waitTime.mean'];
+    return h('div', null,
+      h('div', { class: 'cm-kpi-grid' }, cards.map(([label, value, detail, help]) => h(MetricCard, { key: label, label, value, detail, help }))),
+      h('div', { class: 'cm-analysis-columns' },
+        h(Section, { title: 'Zeitstatistik', action: h(Info, { text: 'Zeiten beziehen sich auf abgeschlossene Instanzen. Bei mehreren Wiederholungen mittelt die Engine jede Kennzahl über die Wiederholungen mit Beobachtungen. Minima, Maxima und Perzentile sind deshalb keine gepoolten Extremwerte oder Perzentile sämtlicher Instanzen.' }) },
+          h('table', { class: 'cm-analysis-table cm-stat-table' }, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Kennzahl'), h('th', { scope: 'col' }, 'Durchlaufzeit'), h('th', { scope: 'col' }, 'Wartezeit'))),
+            h('tbody', null, statistics.map(([key, label]) => h('tr', { key }, h('th', { scope: 'row' }, label), h('td', null, t(process.cycleTime?.[key])), h('td', null, t(process.waitTime?.[key])))),
+              run.result.replications && h('tr', null, h('th', { scope: 'row' }, '95-%-Konfidenzintervall des Mittelwerts'), h('td', null, cycleCI?.n >= 2 && cycleCI.ci95 ? cycleCI.ci95.map(value => R.time(value, unit)).join(' bis ') : 'Nicht verfügbar'), h('td', null, waitCI?.n >= 2 && waitCI.ci95 ? waitCI.ci95.map(value => R.time(value, unit)).join(' bis ') : 'Nicht verfügbar'))))),
+        h(Section, { title: 'Beobachtungsumfang' },
+          h('dl', { class: 'cm-analysis-facts' }, h('dt', null, 'Begonnene Instanzen'), h('dd', null, R.number(process.started)), h('dt', null, 'Abgeschlossene Wiederholungen'), h('dd', null, R.number(run.result.completedReplications ?? run.result.replications?.count ?? (run.status === 'completed' ? 1 : 0))), h('dt', null, 'Durchsatz'), h('dd', null, process.started > 0 ? R.number(process.throughputPerHour) + ' Instanzen/h' : 'Nicht verfügbar'), cycleCI && h('dt', null, 'Wiederholungen mit Durchlaufzeit'), cycleCI && h('dd', null, R.number(cycleCI.n))),
+          h(Note, null, multi(run) ? 'Instanzzahlen und Kostensummen sind Mittelwerte je Wiederholung.' : 'Kennzahlen stammen aus einer Wiederholung.'))),
+      run.result.warnings?.length > 0 && h(Section, { title: 'Hinweise der Engine' }, h('ul', { class: 'cm-engine-warnings' }, run.result.warnings.map((warning, i) => h('li', { key: i }, warning)))));
+  }
+  function TaskDetail({ store, run, task }) {
+    if (!task) return h(Section, { title: 'Aufgabendetails' }, h(Note, null, 'Wählen Sie eine Aufgabe in der Tabelle oder im Diagramm.'));
+    const element = task.raw, unit = store.resultTimeUnit, has = R.observed(run, task.id);
+    const rows = [['Mittelwert', 'mean'], [multi(run) ? 'Ø Minimum je Wiederholung' : 'Minimum', 'min'], [multi(run) ? 'Ø Maximum je Wiederholung' : 'Maximum', 'max'], [multi(run) ? 'Ø Summe je Wiederholung' : 'Summe', 'total']];
+    const assignments = run.parameters?.elements?.[task.id]?.resources || [];
+    return h(Section, { title: task.name, action: h(Button, { icon: 'target', title: 'Aufgabe im Diagramm auswählen', disabled: !store.modeler?.get('elementRegistry').get(task.id), onClick: () => store.selectResultTask(task.id, true) }) },
+      !has && h(Note, null, 'Keine abgeschlossene Ausführung. Zeitmittelwerte sind nicht verfügbar.'),
+      h('dl', { class: 'cm-analysis-facts' }, h('dt', null, 'Gestartet'), h('dd', null, R.number(element.started)), h('dt', null, 'Abgeschlossen'), h('dd', null, R.number(element.completed)), h('dt', null, 'Aufgabenfixkosten, Summe'), h('dd', null, R.money(element.fixedCostTotal, run.currency)), h('dt', null, 'Ressourcenkosten dieser Aufgabe'), h('dd', null, 'Nicht verfügbar'), h('dt', null, 'Ø Warteschlangenlänge'), h('dd', null, R.number(element.queueLength?.mean)), h('dt', null, multi(run) ? 'Ø maximale Warteschlangenlänge' : 'Maximale Warteschlangenlänge'), h('dd', null, R.number(element.queueLength?.max))),
+      h('table', { class: 'cm-analysis-table cm-stat-table' }, h('caption', null, 'Zeiten abgeschlossener Ausführungen'), h('thead', null, h('tr', null, ['Kennzahl', 'Bearbeitung', 'Ressourcenwartezeit', 'Kalenderwartezeit'].map(label => h('th', { scope: 'col', key: label }, label)))),
+        h('tbody', null, rows.map(([label, key]) => h('tr', { key }, h('th', { scope: 'row' }, label), ['processing', 'resourceWait', 'offHoursWait'].map(field => h('td', { key: field }, R.time(has ? element[field]?.[key] : null, unit))))))),
+      assignments.length > 0 && h('div', null, h('h4', null, 'Zuordnung im Lauf'), h('div', { class: 'cm-actions' }, assignments.map(item => h(ResourceChip, { key: item.ref, store, run, id: item.ref })))),
+      h('span', { class: 'cm-hint', title: task.id }, task.id));
+  }
+  function TaskAnalysis({ store, run, rows }) {
+    const [sort, sortBy] = useState({ key: 'waiting', direction: 'desc' });
+    const sorted = R.sorted(rows, sort.key, sort.direction), metric = R.metrics[sort.key] ? sort.key : 'waiting';
+    const range = R.scale(rows, metric), selected = rows.find(row => row.id === store.resultTask);
+    const columns = [['name', 'Aufgabe'], ['completed', 'Abgeschlossen'], ['processing', 'Ø Bearbeitung'], ['waiting', 'Ø Wartezeit'], ['cost', 'Fixkosten, Summe']];
+    const change = key => sortBy({ key, direction: sort.key === key && sort.direction === 'desc' ? 'asc' : 'desc' });
+    return h('div', { class: 'cm-task-analysis' },
+      h(Section, { title: 'Simulierte Aufgaben (' + rows.length + ')', action: h(Info, { text: 'Wartezeit ist die Summe der mittleren Ressourcen- und Kalenderwartezeit. Aufgabenfixkosten enthalten keine anteiligen Ressourcenkosten. Ohne abgeschlossene Ausführung werden keine Zeitmittelwerte eingefärbt.' }) },
+        h('div', { class: 'cm-mobile-sort' }, h(Field, { label: 'Sortieren nach', value: sort.key, options: columns.map(([value, label]) => ({ value, label })), onChange: change }), h(Button, { icon: 'sort', title: sort.direction === 'asc' ? 'Absteigend sortieren' : 'Aufsteigend sortieren', onClick: () => sortBy({ ...sort, direction: sort.direction === 'asc' ? 'desc' : 'asc' }) })),
+        h('table', { class: 'cm-analysis-table cm-task-table' }, h('thead', null, h('tr', null, columns.map(([key, label]) => h('th', { key, scope: 'col', 'aria-sort': sort.key === key ? sort.direction === 'asc' ? 'ascending' : 'descending' : 'none' }, h('button', { type: 'button', onClick: () => change(key) }, label, sort.key === key ? sort.direction === 'asc' ? ' ↑' : ' ↓' : ''))), h('th', { scope: 'col' }, 'Diagramm'))),
+          h('tbody', null, sorted.map(task => h('tr', { key: task.id, class: store.resultTask === task.id ? 'is-selected' : '', 'data-task': task.id },
+            h('th', { scope: 'row' }, h('button', { type: 'button', class: 'cm-table-link', 'aria-current': store.resultTask === task.id ? 'true' : undefined, onClick: () => store.selectResultTask(task.id) }, task.name)),
+            h('td', { 'data-label': 'Abgeschlossen' }, R.number(task.completed)),
+            ...['processing', 'waiting', 'cost'].map(key => h('td', { key, 'data-label': key === 'processing' ? 'Ø Bearbeitung' : key === 'waiting' ? 'Ø Wartezeit' : 'Fixkosten, Summe' }, R.metricText(task[key], key, run, store.resultTimeUnit), key === metric && R.finite(task[key]) && h(Bar, { fraction: range.max > 0 ? task[key] / range.max : 0, color: R.color(task[key], range), label: R.metrics[key].label + ': ' + R.metricText(task[key], key, run, store.resultTimeUnit) }))),
+            h('td', { 'data-label': 'Diagramm' }, h(Button, { icon: 'target', title: 'Im Diagramm auswählen: ' + task.name, disabled: !store.modeler?.get('elementRegistry').get(task.id), onClick: () => store.selectResultTask(task.id, true) }))))))),
+      h('div', { class: 'cm-task-detail', 'data-selected-task': selected?.id || '' }, h(TaskDetail, { store, run, task: selected })));
+  }
+  function Resources({ store, run }) {
+    return h('div', null,
+      h('div', { class: 'cm-section-heading' }, h('h3', null, 'Ressourcenauslastung'), h(Info, { text: 'Auslastung und Kosten stammen direkt von der Engine. Die Kapazität stammt aus den Laufparametern. Wartezeiten sind Aufgabenkennzahlen und lassen sich bei gemeinsamen oder alternativen Zuordnungen nicht eindeutig einem Ressourcenprofil zurechnen. Eine hohe Auslastung allein beweist keinen Engpass.' })),
+      h('div', { class: 'cm-resource-results' }, Object.entries(run.result.resources || {}).map(([id, resource]) => {
+        const profile = run.parameters?.resources?.[id], tasks = R.resourceTasks(run, id);
+        const waiting = tasks.filter(task => task.raw.resourceWait?.total > 0);
+        const visual = store.resources[id] ? store.visual(id) : P.ProjectStore.prototype.visual.call({ resources: run.parameters?.resources || {}, appearance: run.appearance || {} }, id);
+        const capacity = Array.isArray(profile?.capacity) ? profile.capacity.map(slice => R.number(slice.capacity) + ' (' + (run.calendarNames?.[slice.calendar] || slice.calendar) + ')').join(', ') : R.number(profile?.capacity);
+        return h('article', { key: id, class: 'cm-card cm-resource-result', 'data-result-resource': id },
+          h('div', { class: 'cm-section-heading' }, h(ResourceChip, { store, run, id }), h('strong', null, R.number(resource.utilization * 100) + ' %')),
+          h(Bar, { fraction: resource.utilization, color: /^#[0-9a-f]{6}$/i.test(visual.color) ? visual.color : P.colors[0], label: 'Auslastung: ' + R.number(resource.utilization * 100) + ' %' }),
+          h('dl', { class: 'cm-analysis-facts' }, h('dt', null, 'Kapazität im Lauf'), h('dd', null, capacity), h('dt', null, 'Belegte Ressourcenzeit'), h('dd', null, R.time(resource.busyTime, store.resultTimeUnit)), h('dt', null, 'Ressourcenfixkosten'), h('dd', null, R.money(resource.fixedCost, run.currency)), h('dt', null, 'Zeitabhängige Kosten'), h('dd', null, R.money(resource.unitCost, run.currency)), h('dt', null, 'Gesamtkosten'), h('dd', null, R.money(resource.totalCost, run.currency))),
+          waiting.length ? h('div', null, h('strong', null, 'Wartezeiten prüfen'), h(Info, { text: 'Zugeordnete Aufgaben mit tatsächlich beobachteter Ressourcenwartezeit. Dies ist ein Prüfhinweis, kein Beweis für einen Engpass dieses Ressourcenprofils. Kalenderwartezeit ist nicht enthalten.' }), h('ul', { class: 'cm-result-task-links' }, waiting.map(task => h('li', { key: task.id }, h('button', { type: 'button', onClick: () => store.selectResultTask(task.id, true) }, task.name + ': ' + R.time(task.raw.resourceWait.mean, store.resultTimeUnit) + ' im Mittel'))))) : h(Note, null, resource.busyTime === 0 ? 'Keine beobachtete Belegung.' : 'Keine Ressourcenwartezeit an zugeordneten Aufgaben beobachtet.'));
+      })),
+      !Object.keys(run.result.resources || {}).length && h(Note, null, 'Dieser Lauf enthält keine Ressourcenkennzahlen.'));
+  }
+  function Parameters({ run }) {
+    const parameters = run.normalizedParameters?.run || run.parameters?.run || {};
+    return h(Section, { title: 'Verwendeter Eingabestand' },
+      h('dl', { class: 'cm-analysis-facts' }, [
+        ['Szenario', run.scenarioName], ['Ausgeführt am', date(run.startedAt)], ['Beendet am', date(run.finishedAt)], ['Lauf-ID', run.id],
+        ['Simulationsbeginn', parameters.start || 'Nicht angegeben'], ['Simulationsdauer', R.time(parameters.duration)], ['Aufwärmphase', parameters.warmup === undefined ? 'Nativer Standard' : R.time(parameters.warmup)],
+        ['Angeforderte Wiederholungen', parameters.replications === undefined ? 'Nativer Standard' : R.number(parameters.replications)], ['Zufallsstartwert', parameters.seed === undefined ? 'Nativer Standard' : R.number(parameters.seed)], ['Währung', run.currency || 'Nicht angegeben']
+      ].flatMap(([label, value]) => [h('dt', { key: label + '-label' }, label), h('dd', { key: label }, value)])),
+      h('details', null, h('summary', null, 'Aufgelöste Szenarioparameter'), h('pre', { class: 'cm-parameter-json' }, JSON.stringify(run.parameters, null, 2))),
+      run.normalizedParameters && h('details', null, h('summary', null, 'Von der Engine normalisierte Parameter'), h('pre', { class: 'cm-parameter-json' }, JSON.stringify(run.normalizedParameters, null, 2))),
+      h(Note, null, run.outputPath ? 'Laufdateien: ' + run.outputPath : 'Die Laufdateien wurden nicht vollständig gespeichert.'));
+  }
+  function Results({ store }) {
+    const run = runOf(store), rows = R.tasks(run);
+    const status = { completed: 'Abgeschlossen', cancelled: 'Abgebrochen', failed: 'Fehlgeschlagen', running: 'Läuft', cancelling: 'Abbruch angefordert' };
+    const runs = [...store.runs];
+    if (run && !runs.some(item => item.id === run.id)) runs.unshift({ ...run, hasResult: Boolean(run.result) });
+    return h('div', { class: 'cm-results', id: 'cm-results' },
+      h('div', { class: 'cm-analysis-toolbar' },
+        h(Field, { id: 'cm-result-run', label: 'Simulationslauf', value: run?.id || '', disabled: store.runLoading, options: [{ value: '', label: 'Lauf auswählen', disabled: true }, ...runs.map(item => ({ value: item.id, label: (item.scenarioName || 'Unbenannt') + ' | ' + date(item.startedAt) + ' | ' + status[item.status] + ' | ' + item.id.slice(0, 8), disabled: !item.hasResult }))], onChange: id => store.selectRun(id) }),
+        h(Button, { icon: 'reset', title: 'Simulationsläufe aktualisieren', disabled: store.runsLoading, onClick: () => store.refreshRuns() }),
+        h(Field, { id: 'cm-result-time-unit', label: 'Zeitanzeige', value: store.resultTimeUnit, options: [['auto', 'Automatisch'], ['s', 'Sekunden'], ['min', 'Minuten'], ['h', 'Stunden'], ['day', 'Tage']].map(([value, label]) => ({ value, label })), onChange: value => set(store, 'resultTimeUnit', value) })),
+      store.runsError && h(Note, { error: true }, store.runsError),
+      !run?.result ? h(Note, null, 'Wählen Sie einen abgeschlossenen Lauf oder starten Sie eine Simulation.') : h('div', null,
+        h(Freshness, { store, run }),
+        h(HeatmapControls, { store, run, rows }),
+        h('nav', { class: 'cm-actions cm-result-tabs', 'aria-label': 'Ergebnisanalysen' }, [['overview', 'Überblick'], ['tasks', 'Aufgaben (' + rows.length + ')'], ['resources', 'Ressourcen (' + Object.keys(run.result.resources).length + ')'], ['parameters', 'Laufparameter']].map(([value, label]) => h(Button, { key: value, text: label, primary: store.resultSection === value, onClick: () => set(store, 'resultSection', value) }))),
+        store.resultSection === 'tasks' ? h(TaskAnalysis, { store, run, rows }) : store.resultSection === 'resources' ? h(Resources, { store, run }) : store.resultSection === 'parameters' ? h(Parameters, { run }) : h(Overview, { store, run })));
+  }
+  UI.Results = Results;
+})();
+
+(function() {
+  'use strict';
+  const UI = window.CaMundetUI, R = window.CaMundetResults;
+  const { h, Button } = UI;
+  const render = window.vendor.propertiesPanel.preact.root.render;
+  function theme(node) {
+    const panel = document.querySelector('.bio-properties-panel');
+    if (!panel) return;
+    const style = getComputedStyle(panel);
+    for (const token of ['surface', 'surface-subtle', 'text', 'text-subtle', 'border-subtle', 'primary', 'focus', 'danger']) {
+      const value = style.getPropertyValue('--bio-' + token).trim();
+      if (value) node.style.setProperty('--bio-' + token, value);
+      else node.style.removeProperty('--bio-' + token);
+    }
+  }
+  function tooltip(store, id) {
+    const overlays = store.modeler.get('overlays');
+    overlays.remove({ type: 'camundet-heat-tooltip' });
+    if (!store.heatmapEnabled) return;
+    const run = store.analysisRun, task = R.tasks(run).find(row => row.id === id);
+    const element = store.modeler.get('elementRegistry').get(id);
+    if (!task || !element) return;
+    const html = document.createElement('div'); html.className = 'cm-panel cm-heat-tooltip'; html.setAttribute('role', 'tooltip');
+    theme(html);
+    render(h('div', null, h('strong', null, task.name),
+      h('dl', { class: 'cm-analysis-facts' },
+        h('dt', null, 'Abgeschlossen'), h('dd', null, R.number(task.completed)),
+        h('dt', null, 'Ø Bearbeitung'), h('dd', null, R.time(task.processing, store.resultTimeUnit)),
+        h('dt', null, 'Ø Wartezeit'), h('dd', null, R.time(task.waiting, store.resultTimeUnit)),
+        h('dt', null, 'Fixkosten, Summe'), h('dd', null, R.money(task.cost, run.currency))),
+      !R.observed(run, id) && h('span', { class: 'cm-hint' }, 'Keine abgeschlossene Ausführung.')), html);
+    const view = store.modeler.get('canvas').viewbox(), zoom = view.scale || 1;
+    const width = Math.min(260, Math.max(120, view.outer.width - 16));
+    html.style.width = width + 'px';
+    const left = Math.max(view.x + 8 / zoom - element.x, Math.min(0, view.x + view.width - element.x - (width + 8) / zoom));
+    let top = element.height + 6;
+    if ((element.y + top - view.y) * zoom + 170 > view.outer.height - 8) top = -178 / zoom;
+    top = Math.max(view.y + 8 / zoom - element.y, top);
+    overlays.add(element, 'camundet-heat-tooltip', { position: { top, left }, scale: false, html });
+  }
+  function draw(store) {
+    if (!store.modeler || store.destroyed) return;
+    if (store.heatmapLegend) theme(store.heatmapLegend);
+    const run = store.analysisRun;
+    const key = [Boolean(store.heatmapEnabled), run?.id, store.heatmapMetric, store.resultTimeUnit, store.resultTask, store.modelRevision, store.resultFreshness?.state].join('|');
+    if (key === store.heatmapKey) return;
+    store.heatmapKey = key;
+    const overlays = store.modeler.get('overlays');
+    overlays.remove({ type: 'camundet-heatmap' }); overlays.remove({ type: 'camundet-heat-tooltip' });
+    if (store.heatmapLegend) { render(null, store.heatmapLegend); store.heatmapLegend.remove(); store.heatmapLegend = null; }
+    if (!store.heatmapEnabled || !run?.result) return;
+    const rows = R.tasks(run), metric = store.heatmapMetric || 'waiting', range = R.scale(rows, metric);
+    for (const task of rows) {
+      const element = store.modeler.get('elementRegistry').get(task.id);
+      if (!element || element.labelTarget) continue;
+      const color = R.color(task[metric], range);
+      const html = document.createElement('div');
+      html.className = 'cm-heatmap-task' + (!color ? ' is-missing' : '') + (store.resultTask === task.id ? ' is-selected' : '');
+      html.dataset.task = task.id; html.dataset.metric = metric; html.dataset.value = R.finite(task[metric]) ? String(task[metric]) : '';
+      html.setAttribute('aria-hidden', 'true');
+      html.style.width = element.width + 'px'; html.style.height = element.height + 'px';
+      if (color) { html.style.backgroundColor = color + '42'; html.style.borderColor = color; }
+      overlays.add(element, 'camundet-heatmap', { position: { top: 0, left: 0 }, html });
+    }
+    const legend = store.heatmapLegend = document.createElement('div');
+    legend.className = 'cm-panel cm-heatmap-canvas-legend';
+    theme(legend);
+    const unit = R.unitFor(range.max || 0, store.resultTimeUnit);
+    render(h('div', null,
+      h('div', { class: 'cm-section-heading' }, h('strong', null, R.metrics[metric].label), h(Button, { icon: 'close', title: 'Heatmap ausblenden', onClick: () => { store.heatmapEnabled = false; store.changed(); } })),
+      h('span', { class: 'cm-hint' }, R.metrics[metric].scope + (run.result.replications?.count > 1 ? ', gemittelt je Wiederholung' : '')),
+      range.count ? h('div', null, h('div', { class: 'cm-heatmap-gradient' }), h('div', { class: 'cm-heatmap-scale' }, h('span', null, R.metricText(range.min, metric, run, unit)), h('span', null, range.min === range.max ? 'Werte gleich' : R.metricText(range.max, metric, run, unit)))) : h('span', { class: 'cm-hint' }, 'Keine beobachteten Werte'),
+      h('span', { class: 'cm-heatmap-empty' }, h('i', null), 'Keine Beobachtung / Wert fehlt'),
+      store.resultFreshness?.state === 'stale' && h('strong', { class: 'cm-error' }, 'Veralteter Lauf')), legend);
+    store.modeler.get('canvas').getContainer().appendChild(legend);
+  }
+  function dispose(store) {
+    if (store.heatmapLegend) { render(null, store.heatmapLegend); store.heatmapLegend.remove(); store.heatmapLegend = null; }
+  }
+  UI.drawHeatmap = draw; UI.showHeatmapTooltip = tooltip; UI.disposeHeatmap = dispose;
+})();
+
+(function() {
+  'use strict';
   const UI = window.CaMundetUI;
   const T = window.CaMundetTiming;
   const P = window.CaMundetProject;
@@ -1613,11 +1991,11 @@
         h('nav', { class: 'cm-actions', 'aria-label': 'CaMundet-Arbeitsbereiche' },
           h(Button, { id: 'cm-nav-modeling', text: 'Modellierung', onClick: () => store.closeWorkspace() }),
           h(Button, { id: 'cm-nav-simulation', text: 'Simulation', primary: store.workspaceView !== 'results', onClick: () => { store.workspaceView = 'simulation'; store.changed(); } }),
-          h(Button, { id: 'cm-nav-results', text: 'Ergebnisse', primary: store.workspaceView === 'results', onClick: () => { store.workspaceView = 'results'; store.changed(); } })),
+          h(Button, { id: 'cm-nav-results', text: 'Ergebnisse', primary: store.workspaceView === 'results', onClick: () => store.showResults() })),
         h('div', { class: 'cm-actions' }, h('strong', null, store.effective?.name || 'Kein Szenario aktiv'), store.isDirty() && h('span', { class: 'cm-hint' }, 'Ungespeichert'), h(Button, { id: 'cm-workspace-save', icon: 'save', text: 'Speichern', disabled: !store.ready || store.busy, onClick: act(async () => { await store.save(); if (!store.isDirty()) await store.refreshCatalog(); }) }))),
       store.message && h('div', { role: 'status' }, h(Note, null, store.message)),
-      h(SimulationStatus, { store }),
-      store.workspaceView === 'results' ? h(Results, { store }) : h('div', null,
+      (store.workspaceView !== 'results' || store.simulationRunning()) && h(SimulationStatus, { store }),
+      store.workspaceView === 'results' ? h(UI.Results, { store }) : h('div', null,
         h('div', { class: 'cm-workspace-header' }, h('nav', { class: 'cm-actions', 'aria-label': 'Simulationsbereiche' }, [['scenarios', 'Szenarien'], ['settings', 'Einstellungen'], ['readiness', 'Bereitschaft' + (errors ? ' (' + errors + ')' : '')]].map(([key, label]) => h(Button, { key, text: label, primary: section === key, onClick: () => { store.workspaceSection = key; store.changed(); } }))), h(Button, { id: 'cm-simulation-start', text: 'Simulation starten', disabled: !store.ready || store.busy || store.simulationRunning() || blocking > 0, onClick: () => store.startSimulation() })),
         section === 'scenarios' ? h(Scenarios, { store, act }) : section === 'settings' ? h('div', { class: 'cm-workspace-grid' }, h(UI.RunSettings, { store, prefix: 'cm-workspace-run' }), h(QuickAccess, { store })) : h(Readiness, { store })));
   }
@@ -1631,23 +2009,6 @@
       store.simulationRunning() && h('progress', { max: 1, value: run?.progress?.fraction, 'aria-label': 'Simulationsfortschritt' }),
       run?.progress && h('span', { class: 'cm-hint' }, run.progress.completedReplications + ' von ' + run.progress.totalReplications + ' Wiederholungen abgeschlossen'),
       run && store.simulationRunning() && h(Button, { id: 'cm-simulation-cancel', text: 'Abbrechen', disabled: run.status === 'cancelling', onClick: () => store.cancelSimulation() }));
-  }
-  function Results({ store }) {
-    const run = store.simulation, result = run?.result;
-    if (!result) return h(Section, { title: 'Ergebnisse' }, h(Note, null, run?.status === 'cancelled' ? 'Der Lauf wurde abgebrochen. Es liegt kein Ergebnis vor.' : 'Noch keine Simulationsergebnisse vorhanden.'));
-    const process = result.process;
-    const number = value => Number.isFinite(value) ? value.toLocaleString('de-DE', { maximumFractionDigits: 3 }) : 'Nicht verfügbar';
-    const metrics = [['Abgeschlossen', number(process.completed)], ['Nicht abgeschlossen', number(process.inFlight)], ['Mittlere Durchlaufzeit', process.completed > 0 ? number(process.cycleTime.mean) + ' s' : 'Nicht verfügbar'], ['Mittlere Wartezeit', process.completed > 0 ? number(process.waitTime.mean) + ' s' : 'Nicht verfügbar'], ['Prozesskosten', number(process.totalCost) + (run.currency ? ' ' + run.currency : '')]];
-    return h('div', null,
-      h(Section, { title: 'Lauf für ' + run.scenarioName }, h(Note, null, new Date(run.startedAt).toLocaleString('de-DE') + ' | ' + run.id),
-        run.status === 'cancelled' && h(Note, null, 'Teilergebnis eines abgebrochenen Laufs. Unvollständige Wiederholungen gehen nicht in die Konfidenzintervalle ein.'),
-        h('div', { class: 'cm-result-metrics' }, metrics.map(([label, value]) => h('div', { class: 'cm-card', key: label }, h('div', { class: 'cm-hint' }, label), h('strong', null, value)))),
-        run.outputPath && h(Note, null, 'Gespeichert unter: ' + run.outputPath),
-        h(Note, null, 'Engine-Version: ' + run.engineVersion + '. Zeiten in Sekunden; Kosten in der Währung des Laufs. Bei mehreren Wiederholungen zeigt die Engine gemittelte Kennzahlen.')),
-      h('div', { class: 'cm-workspace-grid' },
-        h(Section, { title: 'Ressourcenauslastung' }, Object.entries(result.resources).map(([id, resource]) => h('div', { class: 'cm-result-row', key: id }, h('span', { title: id }, run.labels?.resources?.[id] || id), h('strong', null, number(resource.utilization * 100) + ' %')))),
-        h(Section, { title: 'Aufgaben und Ereignisse' }, Object.entries(result.elements).map(([id, element]) => h('div', { class: 'cm-result-row', key: id }, h('span', { title: id }, run.labels?.elements?.[id] || id), h('span', null, number(element.processing.mean) + ' s Bearbeitung; ' + number(element.resourceWait.mean) + ' s Ressourcenwartezeit; ' + number(element.offHoursWait.mean) + ' s kalenderbedingte Wartezeit'))))),
-      result.warnings?.length > 0 && h(Section, { title: 'Hinweise der Engine' }, result.warnings.map((warning, i) => h(Note, { key: i }, warning))));
   }
   UI.Workspace = Workspace;
 })();
@@ -1689,13 +2050,19 @@
         requestAnimationFrame(() => { store.overlayPending = false; if (!store.destroyed) drawIndicators(store); });
       }
     });
-    eventBus.on('diagram.destroy', () => { store.destroyed = true; clearTimeout(store.simulationTimer); if (store.simulationRunning()) store.cancelSimulation(); });
-    eventBus.on('commandStack.changed', () => { store.modelRevision = (store.modelRevision || 0) + 1; });
+    eventBus.on('diagram.destroy', () => { UI.disposeHeatmap(store); store.destroyed = true; clearTimeout(store.simulationTimer); clearTimeout(store.resultCheckTimer); if (store.simulationRunning()) store.cancelSimulation(); });
+    eventBus.on('commandStack.changed', () => { store.modelRevision = (store.modelRevision || 0) + 1; store.scheduleResultCheck(); });
+    eventBus.on('import.done', () => { store.modelRevision = (store.modelRevision || 0) + 1; store.heatmapKey = null; store.scheduleResultCheck(); });
+    eventBus.on('element.hover', ({ element }) => { if (store.heatmapEnabled) UI.showHeatmapTooltip(store, (element.labelTarget || element).id); });
+    eventBus.on('element.out', () => { if (store.heatmapEnabled) store.modeler?.get('overlays').remove({ type: 'camundet-heat-tooltip' }); });
+    eventBus.on('element.click', ({ element }) => { const id = (element.labelTarget || element).id; if (store.heatmapEnabled && store.analysisRun?.nodeTypes?.[id] === 'task') { store.selectResultTask(id); store.openResults?.(); } });
+    eventBus.on('selection.changed', ({ newSelection }) => { if (newSelection?.length === 1 && store.analysisRun?.nodeTypes?.[newSelection[0].id] === 'task' && store.resultTask !== newSelection[0].id) store.selectResultTask(newSelection[0].id); });
     return store;
   }
   CaMundetScenario.$inject = [ 'eventBus' ];
 
   function drawIndicators(store) {
+    UI.drawHeatmap(store);
     UI.drawProbabilityIndicators(store);
     const overlays = store.modeler.get('overlays');
     overlays.remove({ type: 'camundet-resources' });
@@ -1926,6 +2293,7 @@
         store.modelPath = tab.file?.path || '';
         store.attach(modeler);
         store.openWorkspace = () => { store.workspaceView = 'simulation'; store.changed(); props.triggerAction('open-panel', { tab: 'camundet' }); };
+        store.openResults = () => { store.showResults(); props.triggerAction('open-panel', { tab: 'camundet' }); };
         store.closeWorkspace = () => props.triggerAction('close-panel');
         store.focusElement = id => {
           const element = modeler.get('elementRegistry').get(id);
@@ -1979,7 +2347,7 @@
           store.load(store.modelPath.replace(/\.bpmn$/i, '') + '.scenario.json', true);
         }
       });
-      const focused = props.subscribe('app.focused', () => { for (const store of stores.values()) store.checkExternal(); });
+      const focused = props.subscribe('app.focused', () => { for (const store of stores.values()) Promise.resolve(store.checkExternal()).then(() => store.scheduleResultCheck()); });
       const active = props.subscribe('app.activeTabChanged', ({ activeTab }) => setActiveStore(stores.get(activeTab.id) || null));
       return () => { created.cancel(); saved.cancel(); focused.cancel(); active.cancel(); };
     }, []);

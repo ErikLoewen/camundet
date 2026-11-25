@@ -35,13 +35,19 @@
         requestAnimationFrame(() => { store.overlayPending = false; if (!store.destroyed) drawIndicators(store); });
       }
     });
-    eventBus.on('diagram.destroy', () => { store.destroyed = true; clearTimeout(store.simulationTimer); if (store.simulationRunning()) store.cancelSimulation(); });
-    eventBus.on('commandStack.changed', () => { store.modelRevision = (store.modelRevision || 0) + 1; });
+    eventBus.on('diagram.destroy', () => { UI.disposeHeatmap(store); store.destroyed = true; clearTimeout(store.simulationTimer); clearTimeout(store.resultCheckTimer); if (store.simulationRunning()) store.cancelSimulation(); });
+    eventBus.on('commandStack.changed', () => { store.modelRevision = (store.modelRevision || 0) + 1; store.scheduleResultCheck(); });
+    eventBus.on('import.done', () => { store.modelRevision = (store.modelRevision || 0) + 1; store.heatmapKey = null; store.scheduleResultCheck(); });
+    eventBus.on('element.hover', ({ element }) => { if (store.heatmapEnabled) UI.showHeatmapTooltip(store, (element.labelTarget || element).id); });
+    eventBus.on('element.out', () => { if (store.heatmapEnabled) store.modeler?.get('overlays').remove({ type: 'camundet-heat-tooltip' }); });
+    eventBus.on('element.click', ({ element }) => { const id = (element.labelTarget || element).id; if (store.heatmapEnabled && store.analysisRun?.nodeTypes?.[id] === 'task') { store.selectResultTask(id); store.openResults?.(); } });
+    eventBus.on('selection.changed', ({ newSelection }) => { if (newSelection?.length === 1 && store.analysisRun?.nodeTypes?.[newSelection[0].id] === 'task' && store.resultTask !== newSelection[0].id) store.selectResultTask(newSelection[0].id); });
     return store;
   }
   CaMundetScenario.$inject = [ 'eventBus' ];
 
   function drawIndicators(store) {
+    UI.drawHeatmap(store);
     UI.drawProbabilityIndicators(store);
     const overlays = store.modeler.get('overlays');
     overlays.remove({ type: 'camundet-resources' });
@@ -272,6 +278,7 @@
         store.modelPath = tab.file?.path || '';
         store.attach(modeler);
         store.openWorkspace = () => { store.workspaceView = 'simulation'; store.changed(); props.triggerAction('open-panel', { tab: 'camundet' }); };
+        store.openResults = () => { store.showResults(); props.triggerAction('open-panel', { tab: 'camundet' }); };
         store.closeWorkspace = () => props.triggerAction('close-panel');
         store.focusElement = id => {
           const element = modeler.get('elementRegistry').get(id);
@@ -325,7 +332,7 @@
           store.load(store.modelPath.replace(/\.bpmn$/i, '') + '.scenario.json', true);
         }
       });
-      const focused = props.subscribe('app.focused', () => { for (const store of stores.values()) store.checkExternal(); });
+      const focused = props.subscribe('app.focused', () => { for (const store of stores.values()) Promise.resolve(store.checkExternal()).then(() => store.scheduleResultCheck()); });
       const active = props.subscribe('app.activeTabChanged', ({ activeTab }) => setActiveStore(stores.get(activeTab.id) || null));
       return () => { created.cancel(); saved.cancel(); focused.cancel(); active.cancel(); };
     }, []);

@@ -3,8 +3,9 @@
   const T = typeof module === 'undefined' ? root.CaMundetTiming : require('./timing.js');
   const P = typeof module === 'undefined' ? root.CaMundetProject : require('./project.js');
   const A = typeof module === 'undefined' ? root.CaMundetArrivals : require('./arrivals.js');
+  const R = typeof module === 'undefined' ? root.CaMundetResults : require('./results.js');
   class WorkspaceStore extends P.ProjectStore {
-    constructor(notify) { super(notify); this.catalog = []; this.folders = new Set(); this.workspaceView = 'simulation'; }
+    constructor(notify) { super(notify); this.catalog = []; this.folders = new Set(); this.workspaceView = 'simulation'; this.runs = []; this.resultSection = 'overview'; this.heatmapMetric = 'waiting'; this.resultTimeUnit = 'auto'; }
     async load(path, allowMissing = false) {
       if (this.busy) return false;
       const previous = Object.fromEntries(Object.entries(this).map(([key, value]) => [key, value instanceof Map ? new Map(value) : value instanceof Set ? new Set(value) : value]));
@@ -15,18 +16,20 @@
       if (!this.simulation && this.files) {
         try {
           this.simulation = await this.files.request('simulation/latest', { modelPath: this.modelPath });
-          if (this.simulation?.result) this.workspaceView = 'results';
+          if (this.simulation?.result) { this.analysisRun = this.simulation; this.workspaceView = 'results'; this.refreshRuns(); }
           if (this.simulationRunning()) this.pollSimulation();
           this.changed();
         } catch (error) { this.message = 'Der letzte Simulationslauf konnte nicht geladen werden. ' + error.message; this.changed(); }
       }
       if (this.snapshots.has(this.path)) try { await this.rememberScenario?.(this.path); } catch (error) { this.message = 'Die aktive Szenarioauswahl konnte nicht gemerkt werden. ' + error.message; this.changed(); }
+      this.scheduleResultCheck();
       return true;
     }
     afterSave() {
       super.afterSave();
       this.refreshCatalog();
       this.rememberScenario?.(this.path).catch(error => { this.message = 'Die aktive Szenarioauswahl konnte nicht gemerkt werden. ' + error.message; this.changed(); });
+      this.scheduleResultCheck();
     }
     async refreshCatalog() {
       if (!this.modelPath) return;
@@ -54,6 +57,73 @@
       return super.validateProject();
     }
     matchesModel() { try { return typeof this.effective?.model === 'string' && T.resolve(this.path, this.effective.model) === T.normalize(this.modelPath); } catch { return false; } }
+    markDirty() { super.markDirty(); this.scheduleResultCheck(); }
+    async refreshRuns() {
+      if (!this.files || !this.modelPath || this.runsLoading) return;
+      this.runsLoading = true; this.changed();
+      try { const catalog = await this.files.request('simulation/list', { modelPath: this.modelPath }); this.runs = catalog.runs; this.runsError = catalog.issues.length ? 'Einige Laufdateien konnten nicht gelesen werden: ' + catalog.issues.join('; ') : ''; }
+      catch (error) { this.runsError = 'Die Simulationsläufe konnten nicht geladen werden. ' + error.message; }
+      finally { this.runsLoading = false; if (!this.destroyed) this.changed(); }
+    }
+    async selectRun(id) {
+      if (this.runLoading) return;
+      this.runLoading = true; this.changed();
+      try {
+        const run = await this.files.request('simulation/read', { modelPath: this.modelPath, id });
+        if (!run.result) throw new Error('Dieser Lauf hat kein auswertbares Ergebnis.');
+        this.analysisRun = run; this.resultTask = ''; this.resultFreshness = null; this.runsError = ''; this.scheduleResultCheck();
+      } catch (error) { this.runsError = 'Der Simulationslauf konnte nicht geöffnet werden. ' + error.message; }
+      finally { this.runLoading = false; if (!this.destroyed) this.changed(); }
+    }
+    showResults() { this.workspaceView = 'results'; this.refreshRuns(); this.scheduleResultCheck(); this.changed(); }
+    selectResultTask(id, focus = false) {
+      if (this.analysisRun?.nodeTypes?.[id] !== 'task') return;
+      this.resultTask = id; this.resultSection = 'tasks';
+      const element = this.modeler?.get('elementRegistry').get(id);
+      if (element) {
+        const selection = this.modeler.get('selection');
+        if (selection.get().length !== 1 || selection.get()[0].id !== id) selection.select(element);
+        if (focus) this.modeler.get('canvas').scrollToElement?.(element);
+      }
+      this.changed();
+    }
+    scheduleResultCheck() {
+      clearTimeout(this.resultCheckTimer);
+      this.resultCheckVersion = (this.resultCheckVersion || 0) + 1;
+      if (!this.analysisRun?.result || !this.modeler || this.destroyed) return;
+      this.resultFreshness = { state: 'checking', reasons: [] };
+      this.resultCheckTimer = setTimeout(() => this.checkResultFreshness(), 180);
+    }
+    async checkResultFreshness() {
+      const run = this.analysisRun;
+      if (!run?.result || this.destroyed) return;
+      const check = this.resultCheckVersion = (this.resultCheckVersion || 0) + 1;
+      const revision = this.modelRevision || 0, reasons = [];
+      let unknown = false, stale = false;
+      const changed = reason => { stale = true; reasons.push(reason); };
+      try {
+        const { xml } = await this.modeler.saveXML({ format: true });
+        if (!R.modelEqual(xml, run.modelXml)) changed('Das geöffnete BPMN-Modell wurde verändert.');
+        const disk = (await this.io.readFile(this.modelPath)).contents;
+        if (run.modelSource !== undefined && !R.modelEqual(disk, run.modelSource) && !R.modelEqual(disk, run.modelXml)) changed('Die BPMN-Datei wurde extern verändert.');
+        if (run.modelSource === undefined) { unknown = true; reasons.push('Dieser ältere Lauf enthält keinen Dateistand für den externen BPMN-Abgleich.'); }
+        if (this.ready && T.normalize(this.path) === T.normalize(run.scenarioPath)) {
+          try {
+            const data = T.clone(this.raw); this.prepareSave(data);
+            const current = T.merge(this.inherited, data); delete current.extends;
+            if (!R.equal(current, run.parameters)) changed('Die Szenarioparameter wurden verändert.');
+          } catch (error) { changed('Die aktuellen Szenarioparameter sind ungültig. ' + error.message); }
+          for (const [file, expected] of this.snapshots) if ((await this.io.readFile(file)).contents !== expected) { changed('Eine Szenario- oder Vererbungsdatei wurde extern verändert.'); break; }
+        } else {
+          for (const source of run.sourceRevisions || []) if ((await this.io.readFile(source.path)).contents !== source.contents) { changed('Eine Quelldatei des ausgewerteten Szenarios wurde verändert.'); break; }
+          unknown = true; reasons.push('Aktivieren Sie das Szenario dieses Laufs, um auch den aufgelösten Eingabestand zu prüfen.');
+        }
+      } catch (error) { unknown = true; reasons.push('Der Eingabestand lässt sich nicht vollständig prüfen. ' + error.message); }
+      if (this.destroyed || this.analysisRun?.id !== run.id || check !== this.resultCheckVersion) return;
+      if (revision !== (this.modelRevision || 0)) { this.scheduleResultCheck(); return; }
+      this.resultFreshness = { state: stale ? 'stale' : unknown ? 'unknown' : 'current', reasons };
+      this.changed();
+    }
     simulationRunning() { return this.simulationStarting || ['running', 'cancelling'].includes(this.simulation?.status); }
     async simulationInput() {
       const revision = this.modelRevision || 0;
@@ -64,10 +134,11 @@
       const serialized = JSON.stringify(scenario);
       for (const [file, expected] of this.snapshots || []) if ((await this.io.readFile(file)).contents !== expected) throw new Error('Die Szenariodateien wurden extern geändert. Laden Sie das Szenario erneut.');
       const { xml } = await this.modeler.saveXML({ format: true });
+      const modelSource = (await this.io.readFile(this.modelPath)).contents;
       const current = T.clone(this.raw); this.prepareSave(current);
       const effective = T.merge(this.inherited, current); delete effective.extends;
       if (path !== this.path || revision !== (this.modelRevision || 0) || serialized !== JSON.stringify(effective)) throw new Error('Die Eingaben wurden während der Vorbereitung geändert. Starten Sie den Lauf erneut.');
-      return { xml, scenario, scenarioPath: this.path, sourceRevisions: [...this.snapshots || []].map(([path, contents]) => ({ path, contents })) };
+      return { xml, scenario, scenarioPath: this.path, modelSource, presentation: { appearance: T.clone(this.appearance), calendarNames: T.clone(this.calendarNames || {}) }, sourceRevisions: [...this.snapshots || []].map(([path, contents]) => ({ path, contents })) };
     }
     async startSimulation() {
       if (!this.ready || this.busy || this.simulationRunning()) return;
@@ -90,7 +161,9 @@
         if (this.destroyed || this.simulation?.id !== id) return;
         this.simulation = simulation;
         this.engineIssues = (simulation.issues || []).map(issue => ({ text: 'Letzter Lauf: ' + (issue.code ? issue.code + ': ' : '') + issue.message, id: issue.id || /^elements\.([^.]+)/.exec(issue.path || '')?.[1], resourceId: /^resources\.([^.]+)/.exec(issue.path || '')?.[1], calendarId: /^calendars\.([^.]+)/.exec(issue.path || '')?.[1], section: 'settings', severity: 'error', engine: true }));
-        if (this.simulation.status === 'completed' || this.simulation.result) this.workspaceView = 'results';
+        if (this.simulation.status === 'completed' || this.simulation.result) {
+          this.workspaceView = 'results'; this.analysisRun = this.simulation; this.resultTask = ''; this.refreshRuns(); this.scheduleResultCheck();
+        }
         if (this.simulation.error) this.message = this.simulation.error;
       } catch (error) { this.message = 'Der Laufstatus konnte nicht gelesen werden. ' + error.message; }
       this.changed();

@@ -8,7 +8,7 @@ test('workspace scenarios preserve inheritance, editor settings and shared param
   const process = { id: 'Process', businessObject: { id: 'Process', $instanceOf: name => name === 'bpmn:Process' } };
   const base = { version: 1, name: 'Basis', model: 'model.bpmn', run: { start: '2026-11-24T08:00Z', duration: 3600, seed: 42 }, resources: { team: { capacity: 3 } }, elements: {}, extra: { keep: true } };
   const metadata = { version: 1, scenario: 'base.scenario.json', scopes: {}, appearance: { team: { color: '#2563eb' } }, customEditor: { keep: true } };
-  const files = new Map([['/work/base.scenario.json', JSON.stringify(base)], ['/work/base.scenario.camundet.json', JSON.stringify(metadata)]]);
+  const files = new Map([['/work/base.scenario.json', JSON.stringify(base)], ['/work/base.scenario.camundet.json', JSON.stringify(metadata)], ['/work/model.bpmn', '<bpmn />']]);
   const store = new WorkspaceStore(() => {});
   store.modelPath = '/work/model.bpmn';
   store.io = { async readFile(path) { if (!files.has(path)) throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' }); return { contents: files.get(path) }; }, async writeFile(path, { contents }) { files.set(path, contents); } };
@@ -48,6 +48,12 @@ test('workspace scenarios preserve inheritance, editor settings and shared param
   assert.equal(snapshot.scenario.extends, undefined);
   assert.deepEqual(snapshot.scenario.extra, base.extra);
   assert.equal(JSON.parse(files.get(store.path)).run.seed, 43, 'A run snapshot must not save pending edits');
+  store.analysisRun = { id: 'snapshot', result: {}, parameters: snapshot.scenario, modelXml: snapshot.xml, modelSource: snapshot.modelSource, scenarioPath: store.path };
+  await store.checkResultFreshness(); assert.equal(store.resultFreshness.state, 'current');
+  store.setRun('seed', 45);
+  await store.checkResultFreshness(); assert.equal(store.resultFreshness.state, 'stale');
+  store.setRun('seed', 44);
+  store.analysisRun = null; clearTimeout(store.resultCheckTimer);
   const disk = files.get(store.path);
   files.set(store.path, disk + '\n');
   await assert.rejects(store.simulationInput(), /extern geändert/);

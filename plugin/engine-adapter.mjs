@@ -27,5 +27,11 @@ export async function executeSimulation(input, options = {}) {
   const result = resultWithBoundaryWarnings(native, model, problems);
   runResultSchema.parse(result);
   const labels = { elements: Object.fromEntries(Object.entries(model.ir.nodes).map(([id, node]) => [id, node.name || id])), resources: Object.fromEntries(Object.entries(scenario.resources || {}).map(([id, resource]) => [id, resource.name || id])) };
-  return { result, normalizedScenario: scenario, engineVersion: version, labels };
+  return { result, normalizedScenario: scenario, engineVersion: version, labels, nodeTypes: Object.fromEntries(Object.entries(model.ir.nodes).map(([id, node]) => [id, node.type])) };
+}
+
+export async function describeRun(xml, scenario) {
+  const model = await validateBpmnModel(xml, { locale: 'en', scenarios: [scenario] });
+  if (model.errors.length) throw new Error('Das gespeicherte Laufmodell konnte nicht zugeordnet werden.');
+  return Object.fromEntries(Object.entries(model.ir.nodes).map(([id, node]) => [id, node.type]));
 }

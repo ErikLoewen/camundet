@@ -20,7 +20,9 @@
     settings: [ 'M4 7h16M4 17h16M8 4v6M16 14v6' ],
     reset: [ 'M4 10a8 8 0 1 1 2 8M4 4v6h6' ],
     copy: [ 'M9 9h12v12H9z', 'M5 15H3V3h12v2' ],
-    pencil: [ 'M4 16 16 4l4 4L8 20H4z', 'M13 7l4 4' ]
+    pencil: [ 'M4 16 16 4l4 4L8 20H4z', 'M13 7l4 4' ],
+    target: [ 'M21 12a9 9 0 1 1-9-9', 'M16 3h5v5M21 3l-9 9', 'M16 12a4 4 0 1 1-4-4' ],
+    sort: [ 'M8 4v16M4 8l4-4 4 4M16 20V4M12 16l4 4 4-4' ]
   };
   function Icon({ name = 'user', size = 16 }) {
     return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
@@ -33,7 +35,7 @@
     const error = type === 'number' && value !== undefined && (!Number.isFinite(value) || (min !== undefined && value < min) || (step === 1 && !Number.isInteger(value))) ? step === 1 ? 'Bitte eine ganze Zahl ab ' + (min ?? 1) + ' eingeben.' : 'Bitte eine Zahl ab ' + (min ?? 0) + ' eingeben.' : '';
     const props = { id, name: id, value: value === undefined ? '' : value, disabled, placeholder, min, max, step: step || 'any', class: 'cm-input', 'aria-invalid': invalid || Boolean(error) || undefined,
       onInput: event => onChange(type === 'number' ? (event.target.value === '' || event.target.validity.badInput ? undefined : Number(event.target.value)) : event.target.value) };
-    const control = options ? h('select', props, options.map(option => h('option', { key: option.value, value: option.value }, option.label))) :
+    const control = options ? h('select', props, options.map(option => h('option', { key: option.value, value: option.value, disabled: option.disabled }, option.label))) :
       type === 'textarea' ? h('textarea', { ...props, rows: rows || 3 }) : h('input', { ...props, type });
     return h('label', { class: 'cm-field' }, h('span', { class: 'cm-label', title: help }, label), suffix ? h('span', { class: 'cm-input-affix' }, control, h('span', null, suffix)) : control, help && h('span', { class: 'cm-hint' }, help), error && h('span', { class: 'cm-error', role: 'alert' }, error));
   }
@@ -63,6 +65,12 @@
   }
   const Note = ({ children, error = false }) => h('p', { class: error ? 'cm-note cm-error' : 'cm-note', role: error ? 'alert' : undefined }, children);
   function Section({ title, children, action }) { return h('section', { class: 'cm-section' }, h('div', { class: 'cm-section-heading' }, h('h3', null, title), action), children); }
+  function MetricCard({ label, value, help, detail }) {
+    return h('article', { class: 'cm-card cm-metric-card' }, h('div', { class: 'cm-metric-label' }, label, help && h(Info, { text: help })), h('strong', null, value), detail && h('span', { class: 'cm-hint' }, detail));
+  }
+  function Bar({ fraction, color, label }) {
+    return h('span', { class: 'cm-analysis-bar', role: 'img', 'aria-label': label, style: color ? { '--cm-bar-color': color } : undefined }, h('span', { style: { width: Number.isFinite(fraction) ? Math.min(100, Math.max(0, fraction * 100)) + '%' : '0%' } }));
+  }
   function Toggle({ id, label, checked, onChange, disabled }) {
     return h('label', { class: 'cm-toggle' }, h('input', { id, type: 'checkbox', checked, disabled, onChange: event => onChange(event.target.checked) }), h('span', null, label));
   }
@@ -91,12 +99,12 @@
         h('div', { class: 'cm-actions' }, h(Button, { text: 'Schließen', onClick: onClose, disabled: store?.busy }), store && h(Button, { text: 'Speichern', icon: 'save', primary: true, disabled: !store.ready || store.busy, onClick: () => store.save() })))));
   }
   const unitName = (kind, quantity) => kind === 'machine' ? quantity === 1 ? 'Maschine' : 'Maschinen' : kind === 'system' ? quantity === 1 ? 'System' : 'Systeme' : 'Mitarbeiter';
-  function Chip({ store, id, suffix }) {
+  function Chip({ store, id, suffix, disabled = false, title }) {
     const resource = store.resources[id];
     const visual = store.visual(id);
     const color = /^#[0-9a-f]{6}$/i.test(visual.color) ? visual.color : P.colors[0];
-    return h('button', { type: 'button', class: 'cm-chip', style: { '--cm-resource': color }, 'data-resource': id,
-      title: (resource?.name || id) + '. Ressource bearbeiten.', onClick: event => { event.stopPropagation(); store.openProfile(id); } },
+    return h('button', { type: 'button', class: 'cm-chip', style: { '--cm-resource': color }, 'data-resource': id, disabled,
+      title: title || (resource?.name || id) + '. Ressource bearbeiten.', onClick: event => { event.stopPropagation(); store.openProfile(id); } },
       h('span', { class: 'cm-resource-icon' }, h(Icon, { name: visual.icon || P.kinds[visual.kind]?.[1] })),
       h('span', { class: 'cm-chip-name' }, resource?.name || 'Unbenannte Ressource'), suffix && h('span', { class: 'cm-chip-count' }, suffix));
   }
@@ -216,5 +224,5 @@
         disabled: store.busy, onChange: number => store.setBinding(id, 'fixedCost', 'own', number), suffix: store.runValue('currency') }) : value !== undefined && h('div', { class: 'cm-inherited-value' }, value.toLocaleString('de-DE') + (store.runValue('currency') ? ' ' + store.runValue('currency') : '')));
   }
   function DialogHost({ store }) { return h('div', null, h(ProfilePopover, { store }), h(window.CaMundetUI.CalendarDialog, { store })); }
-  window.CaMundetUI = { h, Icon, Button, Field, Note, Section, Toggle, Modal, Info, Stepper, duration, timeUnit, Chip, ProfilePopover, ResourceManager, Inheritance, Assignments, FixedCost, DialogHost };
+  window.CaMundetUI = { h, Icon, Button, Field, Note, Section, MetricCard, Bar, Toggle, Modal, Info, Stepper, duration, timeUnit, Chip, ProfilePopover, ResourceManager, Inheritance, Assignments, FixedCost, DialogHost };
 })();

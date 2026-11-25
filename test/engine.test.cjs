@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { SimulationService } = require('../plugin/simulation.cjs');
+const R = require('../src/results.js');
 
 test('local worker matches the unchanged official engine and supports cancellation', { timeout: 60000 }, async () => {
   const { simulate } = await import('@lila-modeler/engine');
@@ -35,11 +36,24 @@ test('local worker matches the unchanged official engine and supports cancellati
     const restored = await new SimulationService().latest(modelPath);
     assert.deepEqual(restored.result, expected);
     assert.equal(restored.id, actual.id);
+    const rows = R.tasks(restored);
+    assert.equal(rows.length, Object.values(model.ir.nodes).filter(node => node.type === 'task').length);
+    for (const task of rows) {
+      assert.equal(task.processing, expected.elements[task.id].processing.mean);
+      assert.equal(task.waiting, expected.elements[task.id].resourceWait.mean + expected.elements[task.id].offHoursWait.mean);
+      assert.equal(task.cost, expected.elements[task.id].fixedCostTotal);
+    }
+    assert.equal(service.catalog(modelPath).runs[0].id, actual.id);
+    const legacy = { ...record }; delete legacy.nodeTypes;
+    fs.writeFileSync(path.join(actual.outputPath, 'run.json'), JSON.stringify(legacy));
+    const old = await new SimulationService().read(modelPath, actual.id);
+    assert.equal(R.tasks(old).length, rows.length, 'A07 runs retain task mapping');
     const long = structuredClone(input); long.scenario.run.replications = 1000;
     const cancelled = service.start(modelPath, long); service.cancel(modelPath, cancelled.id);
     const stopped = await wait(cancelled.id);
     assert.equal(stopped.status, 'cancelled');
     if (stopped.result) assert.equal(stopped.result.cancelled, true);
+    if (stopped.result) for (const task of R.tasks(stopped)) if (task.completed === 0) { assert.equal(task.processing, null); assert.equal(R.color(task.processing, R.scale(R.tasks(stopped), 'processing')), null); }
     console.log('Official reference:', JSON.stringify({ completed: actual.result.process.completed, inFlight: actual.result.process.inFlight, replications: actual.result.replications.count, responsiveTicks: ticks }));
   } finally { clearInterval(interval); service.dispose(); }
 });

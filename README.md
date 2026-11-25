@@ -4,11 +4,13 @@ CaMundet ist ein eigenständiges Plugin für den Camunda Desktop Modeler zur qua
 
 ## Entwicklungsstand
 
-Stand: 25. November 2026. A01 bis A05 einschließlich der visuellen Korrekturen sind abgeschlossen. A06 ist funktional umgesetzt; seine visuelle Abnahme erfolgt separat. A07 ist integriert und mit tatsächlichen Läufen geprüft. Seine visuelle und funktionale Abnahme steht aus. A08 wurde nicht begonnen. Geprüfte Anwendung: **Camunda Desktop Modeler 5.51.0 unter Linux**.
+Stand: 25. November 2026. A01 bis A05 einschließlich der visuellen Korrekturen sind abgeschlossen. A06 und A07 sind funktional umgesetzt. A08 ergänzt Ergebnisanalysen, interaktive Heatmaps und die Auswahl echter Simulationsläufe. Die visuelle Abnahme steht aus. A09 wurde nicht begonnen. Geprüfte Anwendung: **Camunda Desktop Modeler 5.51.0 unter Linux**.
 
 **Simulation öffnen** im Properties Panel oder unter **Plugins > CaMundet** öffnet die integrierte Arbeitsumgebung im nativen Camunda-Panel. Dessen oberer Rand lässt sich nach oben ziehen, um mehr Platz zu erhalten. Die Navigation bietet Modellierung, Simulation und eine kompakte Übersicht echter Ergebnisse. Szenario-Cards zeigen Namen, Beschreibungen und Basisbeziehungen. Erstellen, Öffnen, Speichern, Umbenennen, Duplizieren, Ableiten und bestätigtes Verschieben in den Papierkorb verwenden native Szenariodateien mit getrennten Editor-Einstellungen. Details stehen in [Simulationsansicht und Szenarien](docs/SIMULATIONSANSICHT.md).
 
-**Simulation starten** führt den aktuellen Modell- und Parameterstand in einem isolierten Worker-Thread aus. **Abbrechen** fordert den kooperativen Engine-Abbruch an. Fortschrittswerte stammen ausschließlich von der Engine. Native Ergebnisse und Eingabesnapshots werden unter `.camundet-runs/<Lauf-ID>/` neben dem Modell gespeichert. Die vollständige Ergebnisansicht und Heatmaps folgen erst in A08. Schnittstellen, Ergebnisse, Grenzen und tatsächliche Prüfungen beschreibt [Lokale Simulationsausführung](docs/SIMULATIONSENGINE.md).
+**Simulation starten** führt den aktuellen Modell- und Parameterstand in einem isolierten Worker-Thread aus. **Abbrechen** fordert den kooperativen Engine-Abbruch an. Fortschrittswerte stammen ausschließlich von der Engine. Native Ergebnisse und Eingabesnapshots werden unter `.camundet-runs/<Lauf-ID>/` neben dem Modell gespeichert. Schnittstellen und Ausführung beschreibt [Lokale Simulationsausführung](docs/SIMULATIONSENGINE.md).
+
+**Ergebnisse** bietet Kennzahlen-Cards, native Zeitstatistiken, sortierbare Aufgaben mit Detailansicht, Ressourcenbalken und die Auswahl gespeicherter Läufe. Die unabhängig schaltbare Heatmap zeigt Bearbeitungszeit, Wartezeit, Aufgabenfixkosten oder Ausführungshäufigkeit direkt im unveränderten Diagramm. Fehlende Beobachtungen bleiben neutral; veränderte Eingabestände werden als veraltet gekennzeichnet. Nicht bereitgestellte Kennzahlen werden nicht geschätzt. Einzelheiten und Kennzahlendefinitionen stehen in [Ergebnisanalyse und Heatmaps](docs/ERGEBNISANALYSE.md).
 
 Die Oberfläche ist in unabhängig aufklappbare Gruppen gegliedert:
 
@@ -79,7 +81,7 @@ Die sechs praktischen A04.1-Prüfungen umfassen die Gruppen je Ebene, Ressourcen
 
 Geplant ist die lokale Integration des offiziellen Pakets `@lila-modeler/engine`. Die spätere Simulation innerhalb von Camunda soll weder eine zusätzliche Lila-Anwendung noch einen laufenden MCP-Server oder einen KI-Zugang benötigen. Lila MCP bleibt eine optionale Schnittstelle für OpenCode und andere kompatible Clients.
 
-Die zentrale Simulationsansicht, Szenarioverwaltung und lokale Engine-Ausführung sind implementiert. Interaktive Heatmaps, ausführliche Ergebnisanalysen, Szenariovergleiche sowie vollständiger Projektimport und -export stehen noch aus. CaMundet entwickelt keine eigene Simulationsengine, keinen Camunda-Fork und kein BPMN Kit.
+Die zentrale Simulationsansicht, Szenarioverwaltung, lokale Engine-Ausführung und Ergebnisanalyse mit temporären Heatmaps sind implementiert. Szenariovergleiche sowie vollständiger Projektimport und -export stehen noch aus. CaMundet entwickelt keine eigene Simulationsengine, keinen Camunda-Fork und kein BPMN Kit. Der offene Rechtehinweis zu `bpmn-auto-layout` bleibt ein Blocker für die spätere Veröffentlichung.
 
 Details stehen in [Entwicklungsplanung](docs/MVP.md) und [Architektur](docs/ARCHITEKTUR.md). Für Beiträge gelten die [Anweisungen für Agenten](AGENTS.md).
 
