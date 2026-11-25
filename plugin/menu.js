@@ -2,6 +2,7 @@
 
 module.exports = function(electronApp, menuState) {
   return [
+    [ 'Simulation öffnen', 'camundet-workspace' ],
     [ 'Allgemeine Einstellungen', 'camundet-settings' ],
     [ 'Ressourcen verwalten', 'camundet-resources' ],
     [ 'Arbeitszeitkalender', 'camundet-calendars' ]

@@ -98,12 +98,17 @@
     return from.map(() => '..').concat(to).join('/');
   }
   function assertScenario(data) {
+    for (const field of ['name', 'description', 'model', 'extends']) if (object(data) && data[field] !== undefined && data[field] !== null && typeof data[field] !== 'string') throw new Error('Das Szenariofeld „' + field + '“ muss Text enthalten.');
+    if (object(data) && data.run !== undefined && data.run !== null && !object(data.run)) throw new Error('Die Laufkonfiguration muss ein JSON-Objekt sein.');
     if (!object(data) || (data.version !== undefined && data.version !== 1) ||
         (!data.extends && (data.version !== 1 || typeof data.name !== 'string')) ||
         (data.elements !== undefined && data.elements !== null && !object(data.elements))) {
       throw new Error('Die Datei ist kein Lila-Szenario der Version 1 mit gültigem Namen und gültigen Elementdaten.');
     }
     for (const entry of Object.values(data.elements || {})) if (entry !== null && !object(entry)) throw new Error('Die Elementdaten müssen JSON-Objekte sein.');
+    for (const collection of ['resources', 'calendars']) if (data[collection] !== undefined && data[collection] !== null) {
+      if (!object(data[collection]) || Object.values(data[collection]).some(entry => entry !== null && !object(entry))) throw new Error('„' + collection + '“ muss aus JSON-Objekten bestehen.');
+    }
   }
   function merge(base, overlay) {
     const result = object(base) ? clone(base) : {};
@@ -182,8 +187,10 @@
         this.displayUnits.clear();
         this.message = '';
         if (this.afterLoad) await this.afterLoad(path);
+        return true;
       } catch (error) {
         this.message = 'Das Szenario konnte nicht geladen werden. ' + (error.message || String(error));
+        return false;
       } finally {
         this.busy = false;
         this.changed();
@@ -211,10 +218,11 @@
           }
         }
         const data = clone(this.raw);
-        if (path !== this.path && data.extends) throw new Error('Ein geerbtes Szenario muss im bisherigen Verzeichnis gespeichert werden. Kopieren Sie bei Bedarf auch das Basisszenario.');
+        if (path !== this.path && data.extends) data.extends = relativePath(dirname(path), resolve(this.path, data.extends));
         if (path !== this.path && typeof data.model === 'string') {
           data.model = relativePath(dirname(path), resolve(this.path, data.model));
         }
+        if (path !== this.path && data.model === undefined && typeof this.effective?.model === 'string') data.model = relativePath(dirname(path), this.modelPath || resolve(this.path, this.effective.model));
         for (const [ id, dist ] of this.drafts) {
           data.elements = data.elements || {};
           if (!object(data.elements[id])) Object.defineProperty(data.elements, id, { value: {}, enumerable: true, writable: true, configurable: true });
@@ -246,7 +254,7 @@
     }
   }
 
-  const api = { types, units, timeKeys, validate, convert, clone, normalize, basename, dirname, ScenarioStore, merge, own, object };
+  const api = { types, units, timeKeys, validate, convert, clone, normalize, basename, dirname, resolve, relativePath, ScenarioStore, merge, own, object };
   if (typeof module !== 'undefined') module.exports = api;
   else root.CaMundetTiming = api;
 })(typeof window === 'undefined' ? globalThis : window);
@@ -582,6 +590,7 @@
         if (!String(error.code || error.message || error).includes('ENOENT')) { this.ready = false; throw error; }
       }
       this.savedMetadata = Boolean(meta);
+      this.editorMetadata = copy(meta || {});
       this.scopes = copy(meta?.scopes || {});
       this.appearance = copy(meta?.appearance || {});
       this.calendarNames = copy(meta?.calendarNames || {});
@@ -668,9 +677,10 @@
           if (field === 'processingTime' && T.validate(value)) return this.label(scope) + ': ' + T.validate(value);
           if (field === 'fixedCost' && value !== undefined && (!Number.isFinite(value) || value < 0)) return 'Fixkosten müssen eine Zahl ab 0 sein.';
           if (field === 'resources' && value !== undefined) {
-            if (!Array.isArray(value.items)) return 'Die Ressourcenzuordnung ist ungültig.';
+            if (!T.object(value) || !Array.isArray(value.items)) return 'Die Ressourcenzuordnung ist ungültig.';
             const ids = new Set();
             for (const item of value.items) {
+              if (!T.object(item)) return 'Die Ressourcenzuordnung ist ungültig.';
               if (!this.resources[item.ref]) return 'Eine zugeordnete Ressource fehlt: ' + item.ref;
               if (ids.has(item.ref)) return 'Eine Ressource darf pro Zuordnung nur einmal vorkommen.';
               ids.add(item.ref);
@@ -722,6 +732,10 @@
         const duration = this.runValue('duration');
         if (duration !== undefined && (!Number.isFinite(duration) || duration <= 0)) return 'Die Simulationsdauer muss größer als 0 sein.';
         if (duration === undefined && !Array.from(this.nodes.values()).some(element => A.start(element) && this.elementValue(element.id, 'triggerCount') >= 1)) return 'Begrenzen Sie die Simulation durch eine Dauer oder eine maximale Instanzanzahl am Startereignis.';
+        const replications = this.runValue('replications'), seed = this.runValue('seed'), currency = this.runValue('currency');
+        if (replications !== undefined && (!Number.isSafeInteger(replications) || replications < 1)) return 'Wiederholungen müssen eine ganze Zahl ab 1 sein.';
+        if (seed !== undefined && !Number.isSafeInteger(seed)) return 'Der Zufallsstartwert muss eine ganze Zahl sein.';
+        if (currency !== undefined && !/^[A-Z]{3}$/.test(currency)) return 'Bitte geben Sie einen dreistelligen Währungscode ein, zum Beispiel EUR.';
       }
       return '';
     }
@@ -772,7 +786,7 @@
     }
     async writeScenario(path, contents) {
       const settingsPath = metaPath(path);
-      const settings = JSON.stringify({ version: 1, scenario: T.basename(path), scopes: this.scopes,
+      const settings = JSON.stringify({ ...this.editorMetadata, version: 1, scenario: T.basename(path), scopes: this.scopes,
         appearance: this.appearance, calendarNames: this.calendarNames || {}, indicators: this.indicators, probabilityIndicators: this.probabilityIndicators, probabilityWedges: this.probabilityWedges, materialized: this.nextMaterialized }, null, 2) + '\n';
       if (!this.snapshots.has(settingsPath)) {
         try { await this.io.readFile(settingsPath); throw new Error('Zu diesem Ziel existieren bereits CaMundet-Einstellungen. Laden Sie das Szenario zuerst.'); }
@@ -811,6 +825,174 @@
   const api = { ProjectStore, kinds, colors, is, metaPath };
   if (typeof module !== 'undefined') module.exports = api;
   else root.CaMundetProject = api;
+})(typeof window === 'undefined' ? globalThis : window);
+
+(function(root) {
+  'use strict';
+  const T = typeof module === 'undefined' ? root.CaMundetTiming : require('./timing.js');
+  const P = typeof module === 'undefined' ? root.CaMundetProject : require('./project.js');
+  const A = typeof module === 'undefined' ? root.CaMundetArrivals : require('./arrivals.js');
+  class WorkspaceStore extends P.ProjectStore {
+    constructor(notify) { super(notify); this.catalog = []; this.folders = new Set(); this.workspaceView = 'simulation'; }
+    async load(path, allowMissing = false) {
+      if (this.busy) return false;
+      const previous = Object.fromEntries(Object.entries(this).map(([key, value]) => [key, value instanceof Map ? new Map(value) : value instanceof Set ? new Set(value) : value]));
+      const success = await super.load(path, allowMissing);
+      if (!success) { const message = this.message; Object.assign(this, previous); this.message = message; this.changed(); return false; }
+      this.folders.add(T.dirname(this.path));
+      await this.refreshCatalog();
+      if (this.snapshots.has(this.path)) try { await this.rememberScenario?.(this.path); } catch (error) { this.message = 'Die aktive Szenarioauswahl konnte nicht gemerkt werden. ' + error.message; this.changed(); }
+      return true;
+    }
+    afterSave() {
+      super.afterSave();
+      this.refreshCatalog();
+      this.rememberScenario?.(this.path).catch(error => { this.message = 'Die aktive Szenarioauswahl konnte nicht gemerkt werden. ' + error.message; this.changed(); });
+    }
+    async refreshCatalog() {
+      if (!this.modelPath) return;
+      if (!this.files) { this.catalogError = 'Bitte starten Sie Camunda vollständig neu, um die Dateiverwaltung zu aktivieren.'; this.changed(); return; }
+      this.folders.add(T.dirname(this.modelPath));
+      try {
+        const entries = (await Promise.all([...this.folders].map(folder => this.files.request('list', { modelPath: this.modelPath, folder })))).flat();
+        const unique = new Map(entries.map(entry => { const path = T.normalize(entry.path); return [path, { ...entry, path }]; }));
+        for (const [path, contents] of this.snapshots || []) if (path !== P.metaPath(this.path) && !path.endsWith('.camundet.json') && !unique.has(path)) {
+          const value = JSON.parse(contents); unique.set(path, { path, name: value.name || T.basename(path), description: value.description, extends: value.extends, contents });
+        }
+        this.catalog = [...unique.values()]; this.catalogError = '';
+      } catch (error) { this.catalogError = error.message; }
+      this.changed();
+    }
+    setScenario(field, value) {
+      if (!this.ready || this.busy) return;
+      if (value === '' && field !== 'name') { if (this.inherited?.[field] !== undefined) this.raw[field] = null; else delete this.raw[field]; delete this.effective[field]; }
+      else { this.raw[field] = value; this.effective[field] = value; }
+      this.markDirty();
+    }
+    validateProject() {
+      if (this.ready && !this.effective?.name?.trim()) return 'Bitte geben Sie einen Szenarionamen ein.';
+      if (this.ready && this.effective?.model !== undefined && this.modelPath && !this.matchesModel()) return 'Das Szenario gehört zu einem anderen BPMN-Modell. Öffnen Sie das passende Modell.';
+      return super.validateProject();
+    }
+    matchesModel() { try { return typeof this.effective?.model === 'string' && T.resolve(this.path, this.effective.model) === T.normalize(this.modelPath); } catch { return false; } }
+    async switchScenario(path) {
+      if (this.busy || (this.isDirty() && !await this.confirmDiscard())) return false;
+      return this.load(path);
+    }
+    async createScenario(path, name, mode = 'new', description = '') {
+      if (this.busy || !this.modelPath || !name.trim()) return false;
+      if (mode === 'derived' && this.isDirty()) {
+        const answer = await this.dialog.show({ type: 'question', title: 'Basisszenario speichern', message: 'Soll das Basisszenario mit den aktuellen Änderungen gespeichert werden, bevor die Variante abgeleitet wird?', buttons: [{ id: 'save', label: 'Speichern und ableiten' }, { id: 'cancel', label: 'Abbrechen' }] });
+        if (answer !== 'save') return false;
+        await this.save(); if (this.isDirty()) return false;
+      }
+      if (mode === 'new' && this.isDirty() && !await this.confirmDiscard()) return false;
+      // Keep the active state until both files of the new scenario have been written.
+      const previous = { raw: this.raw, effective: this.effective, path: this.path, dirty: this.dirty };
+      if (mode === 'duplicate') {
+        this.raw = T.clone(this.raw); this.raw.name = name.trim(); this.raw.description = description;
+        this.effective = { ...this.effective, name: name.trim(), description };
+        await this.save(path);
+        if (this.path !== T.normalize(path)) { this.raw = previous.raw; this.effective = previous.effective; this.dirty = previous.dirty; this.changed(); return false; }
+        return this.load(path);
+      }
+      if (mode === 'derived' && !this.snapshots.has(this.path)) { this.message = 'Speichern Sie zuerst das Basisszenario.'; this.changed(); return false; }
+      const data = mode === 'derived' ? { version: 1, name: name.trim(), description, extends: T.relativePath(T.dirname(path), this.path) } :
+        { version: 1, name: name.trim(), description, model: T.relativePath(T.dirname(path), this.modelPath), elements: {} };
+      if (mode === 'derived' && T.dirname(path) !== T.dirname(this.path)) data.model = T.relativePath(T.dirname(path), this.modelPath);
+      if (/(^|\/)fixtures(\/|$)/i.test(T.normalize(path))) throw new Error('Originalreferenzdateien werden nicht überschrieben.');
+      for (const file of [path, P.metaPath(path)]) {
+        try { await this.io.readFile(file); throw new Error('Die Zieldatei existiert bereits.'); }
+        catch (error) { if (!String(error.code || error.message).includes('ENOENT')) throw error; }
+      }
+      for (const [file, expected] of this.snapshots || []) if ((await this.io.readFile(file)).contents !== expected) throw new Error('Die Szenariodateien wurden extern geändert. Laden Sie das Szenario erneut.');
+      const metadata = mode === 'derived' ? { ...this.editorMetadata, scopes: this.scopes, appearance: this.appearance, calendarNames: this.calendarNames, indicators: this.indicators, probabilityIndicators: this.probabilityIndicators, probabilityWedges: this.probabilityWedges, materialized: Object.fromEntries(this.tasks().map(task => [task.id, this.nativeValues(task.id)])) } : { scopes: {}, appearance: {} };
+      await this.io.writeFile(path, { contents: JSON.stringify(data, null, 2) + '\n' });
+      await this.io.writeFile(P.metaPath(path), { contents: JSON.stringify({ ...metadata, version: 1, scenario: T.basename(path) }, null, 2) + '\n' });
+      return this.load(path);
+    }
+    async deleteScenario(entry) {
+      if (this.busy || !this.files || this.isDirty()) throw new Error('Speichern oder verwerfen Sie zuerst die ungespeicherten Änderungen.');
+      for (const [file, expected] of this.snapshots || []) if ((await this.io.readFile(file)).contents !== expected) throw new Error('Die Szenariodateien wurden extern geändert. Laden Sie das Szenario erneut.');
+      if (this.catalog.some(other => other.extends && T.resolve(other.path, other.extends) === entry.path)) throw new Error('Ein abgeleitetes Szenario benötigt diese Basisdatei.');
+      let metadata = null;
+      try { metadata = (await this.io.readFile(P.metaPath(entry.path))).contents; }
+      catch (error) { if (!String(error.code || error.message).includes('ENOENT')) throw error; }
+      const answer = await this.dialog.show({ type: 'warning', title: 'Szenario löschen', message: '„' + entry.name + '“ und die zugehörigen CaMundet-Einstellungen in den Papierkorb verschieben? Abhängige Dateien außerhalb der geöffneten Ordner können nicht vollständig geprüft werden.', buttons: [{ id: 'delete', label: 'In den Papierkorb' }, { id: 'cancel', label: 'Abbrechen' }] });
+      if (answer !== 'delete') return;
+      if (this.isDirty()) throw new Error('Das Szenario wurde während der Rückfrage geändert. Speichern Sie zuerst Ihre Änderungen.');
+      await this.files.request('trash', { modelPath: this.modelPath, folder: T.dirname(entry.path), path: entry.path, contents: entry.contents, metadata });
+      if (this.path === entry.path) {
+        const other = this.catalog.find(item => item.path !== entry.path && !item.error);
+        if (!other || !await this.load(other.path)) { this.ready = false; this.path = ''; this.raw = null; this.effective = null; this.snapshots = new Map(); this.resources = {}; this.calendars = {}; this.scopes = {}; this.profileId = ''; this.calendarOpen = false; await this.rememberScenario?.(''); }
+      }
+      this.catalog = this.catalog.filter(item => item.path !== entry.path);
+      await this.refreshCatalog();
+    }
+    readiness() {
+      const issues = [];
+      const add = (text, id = '', section = 'settings', severity = 'error') => issues.push({ text, id, section, severity });
+      if (!this.ready) { add('Öffnen oder erstellen Sie ein Szenario.', '', 'scenarios'); return issues; }
+      if (!this.effective?.name?.trim()) add('Das Szenario benötigt einen Namen.', '', 'scenarios');
+      if (!A.validStart(this.runValue('start'))) add('Simulationsbeginn fehlt oder ist ungültig.');
+      const duration = this.runValue('duration');
+      if (duration !== undefined && (!Number.isFinite(duration) || duration <= 0)) add('Die Simulationsdauer muss größer als 0 sein.');
+      for (const [field, text, valid] of [
+        ['replications', 'Wiederholungen müssen eine ganze Zahl ab 1 sein.', value => Number.isSafeInteger(value) && value >= 1],
+        ['seed', 'Der Zufallsstartwert muss eine ganze Zahl sein.', Number.isSafeInteger],
+        ['currency', 'Die Währung benötigt einen dreistelligen Code.', value => /^[A-Z]{3}$/.test(value)]
+      ]) { const value = this.runValue(field); if (value !== undefined && !valid(value)) add(text); }
+      const starts = [...this.nodes.values()].filter(A.start);
+      if (!starts.some(element => this.distribution(element.id) || this.elementValue(element.id, 'triggerCount') !== undefined)) add('Kein Startereignis erzeugt Ankünfte.', starts[0]?.id);
+      if (duration === undefined && !starts.some(element => this.elementValue(element.id, 'triggerCount') >= 1)) add('Dauer oder maximale Instanzanzahl fehlt.');
+      for (const element of this.nodes.values()) {
+        const dist = this.distribution(element.id);
+        if (P.is(element, 'Task') || A.start(element) || A.timer(element)) {
+          if (dist !== undefined && !T.object(dist)) add('Die Zeitverteilung muss ein JSON-Objekt sein.', element.id);
+          else if (T.validate(dist)) add(T.validate(dist), element.id);
+        }
+        if (A.start(element)) {
+          const count = this.elementValue(element.id, 'triggerCount');
+          if (count !== undefined && (!Number.isSafeInteger(count) || count < 1)) add('Die maximale Instanzanzahl muss eine ganze Zahl ab 1 sein.', element.id);
+        }
+        if (A.gateway(element) && A.outgoing(element).length > 1) { const state = A.probabilities(this, element); if (state.error) add(state.error, element.id); }
+        if (P.is(element, 'Task')) {
+          const assigned = this.resolved(element.id, 'resources').value?.items;
+          if (assigned !== undefined && !Array.isArray(assigned)) add('Die Ressourcenzuordnung ist ungültig.', element.id);
+          for (const item of Array.isArray(assigned) ? assigned : []) {
+            if (!T.object(item)) { add('Die Ressourcenzuordnung ist ungültig.', element.id); continue; }
+            if (!this.resources[item.ref]) add('Eine zugeordnete Ressource fehlt.', element.id);
+            const quantity = item.quantity ?? 1, capacity = this.resources[item.ref]?.capacity;
+            if (!Number.isSafeInteger(quantity) || quantity < 1 || (typeof capacity === 'number' && quantity > capacity)) add('Der Ressourcenbedarf ist ungültig oder übersteigt die Kapazität.', element.id);
+          }
+          const cost = this.resolved(element.id, 'fixedCost').value;
+          if (cost !== undefined && (!Number.isFinite(cost) || cost < 0)) add('Die Fixkosten müssen mindestens 0 betragen.', element.id);
+          if (!dist) add('Keine Bearbeitungszeit vorgegeben.', element.id, 'settings', 'hint');
+        }
+        const calendar = this.elementValue(element.id, 'calendar');
+        if (calendar && !this.calendars[calendar]) add('Der Arbeitszeitkalender fehlt.', element.id);
+      }
+      for (const [id, resource] of Object.entries(this.resources)) {
+        const slices = Array.isArray(resource.capacity) ? resource.capacity : [{ capacity: resource.capacity, calendar: resource.calendar || (this.calendars.default ? 'default' : undefined) }];
+        const bad = !slices.length || slices.some(slice => !Number.isSafeInteger(slice.capacity) || slice.capacity < 1 || (slice.calendar && !this.calendars[slice.calendar])) || (Array.isArray(resource.capacity) && (resource.calendar || slices.some(slice => !slice.calendar))) || ['fixedCost', 'costPerHour'].some(field => resource[field] !== undefined && (!Number.isFinite(resource[field]) || resource[field] < 0));
+        if (bad) issues.push({ text: 'Ressourcenprofil prüfen: ' + (resource.name || id), resourceId: id, severity: 'error' });
+      }
+      for (const [id, calendar] of Object.entries(this.calendars)) {
+        const C = typeof module === 'undefined' ? root.CaMundetCalendars : require('./calendars.js');
+        if (!Array.isArray(calendar.intervals) || !calendar.intervals.length || calendar.intervals.some(interval => !interval || typeof interval.from !== 'string' || typeof interval.to !== 'string') || C.validateRanges(calendar.intervals)) issues.push({ text: 'Kalenderintervalle prüfen: ' + (this.calendarNames?.[id] || id), calendarId: id, severity: 'error' });
+      }
+      if (!this.matchesModel()) add('Die Szenariodatei verweist auf ein anderes oder fehlendes BPMN-Modell.', '', 'scenarios');
+      for (const id of Object.keys(this.effective?.elements || {})) if (!this.nodes.has(id) && !this.modeler?.get('elementRegistry').get?.(id) && !this.processes?.some(process => process.id === id)) add('BPMN-Element fehlt: ' + id, '', 'scenarios');
+      const projectError = this.validateProject();
+      if (projectError && !issues.some(issue => issue.text === projectError || projectError.endsWith(': ' + issue.text))) add(projectError);
+      if (this.runValue('seed') === undefined) add('Kein Zufallsstartwert vorgegeben. Lila verwendet seinen nativen Standard.', '', 'settings', 'hint');
+      add('Die lokale Simulationsausführung ist noch nicht verfügbar.', '', 'settings', 'hint');
+      return issues;
+    }
+  }
+  const api = { WorkspaceStore };
+  if (typeof module !== 'undefined') module.exports = api;
+  else root.CaMundetWorkspace = api;
 })(typeof window === 'undefined' ? globalThis : window);
 
 (function() {
@@ -932,8 +1114,8 @@
       Array.isArray(resource.capacity) && h(Section, { title: 'Kapazität je Schicht' }, resource.capacity.map((slice, index) => h('div', { class: 'cm-card', key: index },
         h(window.CaMundetUI.CalendarPicker, { store, id: 'cm-' + prefix + '-slice-' + index + '-calendar', label: 'Arbeitszeitkalender', value: slice.calendar, disabled: store.busy, placeholder: 'Kalender auswählen', onChange: value => { const next = T.clone(resource.capacity); next[index].calendar = value; changed('capacity', next); } }),
         h(Field, { id: 'cm-' + prefix + '-slice-' + index + '-capacity', label: 'Kapazität', type: 'number', step: 1, value: slice.capacity, disabled: store.busy, onChange: value => { const next = T.clone(resource.capacity); if (value === undefined) delete next[index].capacity; else next[index].capacity = value; changed('capacity', next); } })))),
-      field('costPerHour', 'Kosten pro Stunde', { type: 'number', min: 0, suffix: store.effective?.run?.currency }),
-      field('fixedCost', 'Fixkosten pro Einsatz', { type: 'number', min: 0, suffix: store.effective?.run?.currency }),
+      field('costPerHour', 'Kosten pro Stunde', { type: 'number', min: 0, suffix: store.runValue('currency') }),
+      field('fixedCost', 'Fixkosten pro Einsatz', { type: 'number', min: 0, suffix: store.runValue('currency') }),
       !Array.isArray(resource.capacity) && h(window.CaMundetUI.CalendarPicker, { store, id: 'cm-' + prefix + '-calendar', value: resource.calendar, disabled: store.busy, onChange: value => changed('calendar', value) }),
       error && h(Note, { error: true }, 'Bitte geben Sie einen Namen und eine ganze Kapazität ab 1 ein.'),
       h('div', { class: 'cm-label' }, 'Zugeordnete Aufgaben (' + tasks.length + ')'),
@@ -996,7 +1178,8 @@
     const [ search, setSearch ] = useState('');
     const id = store.scopeId(element);
     const assignment = store.resolved(id, 'resources').value;
-    const items = assignment?.items || [];
+    const validItems = assignment?.items === undefined || (Array.isArray(assignment.items) && assignment.items.every(T.object));
+    const items = validItems ? assignment?.items || [] : [];
     const editable = store.mode(id, 'resources') === 'own' && !store.busy;
     const available = Object.keys(store.resources).filter(key => !items.some(item => item.ref === key) && (store.resources[key].name || key).toLocaleLowerCase('de').includes(search.toLocaleLowerCase('de')));
     const setItems = next => store.setAssignments(id, { ...assignment, items: next });
@@ -1006,6 +1189,7 @@
     const second = items[1] && (store.resources[items[1].ref]?.name || 'Ressource 2');
     return h('div', null,
       h(Inheritance, { store, element, field: 'resources', label: 'Ressourcen verwenden', allowNone: true }),
+      !validItems && h(Note, { error: true }, 'Die Ressourcenzuordnung ist ungültig. Bitte prüfen Sie die Szenariodatei.'),
       items.length ? items.map((item, index) => {
         const capacity = store.resources[item.ref]?.capacity;
         const error = item.quantity !== undefined && (!Number.isSafeInteger(item.quantity) || item.quantity < 1) ? 'Mindestens eine ganze Einheit angeben.' : typeof capacity === 'number' && (item.quantity ?? 1) > capacity ? 'Nur ' + capacity + ' verfügbar.' : '';
@@ -1026,7 +1210,7 @@
     const value = store.resolved(id, 'fixedCost').value;
     return h('div', null, h(Inheritance, { store, element, field: 'fixedCost', label: 'Fixkosten festlegen' }),
       own ? h(Field, { id: 'cm-fixed-cost', label: 'Fixkosten pro Ausführung', type: 'number', min: 0, value,
-        disabled: store.busy, onChange: number => store.setBinding(id, 'fixedCost', 'own', number), suffix: store.effective?.run?.currency }) : value !== undefined && h('div', { class: 'cm-inherited-value' }, value.toLocaleString('de-DE') + (store.effective?.run?.currency ? ' ' + store.effective.run.currency : '')));
+        disabled: store.busy, onChange: number => store.setBinding(id, 'fixedCost', 'own', number), suffix: store.runValue('currency') }) : value !== undefined && h('div', { class: 'cm-inherited-value' }, value.toLocaleString('de-DE') + (store.runValue('currency') ? ' ' + store.runValue('currency') : '')));
   }
   function DialogHost({ store }) { return h('div', null, h(ProfilePopover, { store }), h(window.CaMundetUI.CalendarDialog, { store })); }
   window.CaMundetUI = { h, Icon, Button, Field, Note, Section, Toggle, Modal, Info, Stepper, duration, timeUnit, Chip, ProfilePopover, ResourceManager, Inheritance, Assignments, FixedCost, DialogHost };
@@ -1127,12 +1311,14 @@
   }
   function CalendarDialog({ store }) {
     if (!store.calendarOpen || !store.calendars[store.calendarId]) return null;
+    const intervals = store.calendars[store.calendarId].intervals;
+    const editable = Array.isArray(intervals) && intervals.every(T.object);
     return h(UI.Modal, { title: store.calendarNames?.[store.calendarId] || 'Arbeitszeitkalender', id: 'cm-calendar-dialog', store, onClose: () => {
       if (store.calendarDraftPending) store.message = 'Bitte übernehmen oder verwerfen Sie zuerst die Zeiten für die ausgewählten Tage.';
       else store.calendarOpen = false;
       store.changed();
     } },
-      h(CalendarEditor, { store, id: store.calendarId, key: store.calendarId }));
+      editable ? h(CalendarEditor, { store, id: store.calendarId, key: store.calendarId }) : h(Note, { error: true }, 'Die Intervallliste ist ungültig. Bitte prüfen Sie die Szenariodatei.'));
   }
   Object.assign(UI, { CalendarPicker, CalendarEditor, CalendarDialog, Calendars, newCalendar });
 })();
@@ -1170,20 +1356,26 @@
         h(Info, { text: boundary ? 'Die Frist gilt nur für die Simulation. Ob der Timer unterbricht, bestimmt das unveränderte BPMN-Modell. Ohne Zeitvorgabe löst ein angehefteter Timer nicht aus.' : 'Diese Zeit gilt nur für die Simulation. Die Timerdefinition im BPMN-Modell bleibt unverändert.' })),
       h(UI.TimeFields, props), h(EventCalendar, props));
   }
-  function RunSettings({ store }) {
+  function RunSettings({ store, prefix = 'cm-run' }) {
     const [unit, setUnit] = useState('h');
     const factor = T.units[unit];
     const duration = store.runValue('duration');
     const starts = Array.from(store.nodes.values()).filter(A.start);
     const start = store.runValue('start');
     return h(UI.Section, { title: 'Simulationszeitraum' },
-      h(Field, { id: 'cm-run-start', label: 'Beginn mit Zeitzonenoffset', value: start, placeholder: '2026-11-24T08:00:00+01:00', disabled: !store.ready || store.busy, invalid: start !== undefined && !A.validStart(start), onChange: value => store.setRun('start', value || undefined) }),
+      h(Field, { id: prefix + '-start', label: 'Beginn mit Zeitzonenoffset', value: start, placeholder: '2026-11-24T08:00:00+01:00', disabled: !store.ready || store.busy, invalid: start !== undefined && !A.validStart(start), onChange: value => store.setRun('start', value || undefined) }),
       start !== undefined && !A.validStart(start) && h(Note, { error: true }, 'Bitte geben Sie ein gültiges Datum mit Uhrzeit und Zeitzonenoffset ein.'),
       h('div', { class: 'cm-time-pair' },
-        h(Field, { id: 'cm-run-duration', label: 'Simulationsdauer', type: 'number', min: 0, value: duration === undefined ? undefined : duration / factor, placeholder: 'Bis alle Fälle enden', disabled: !store.ready || store.busy, invalid: duration !== undefined && duration <= 0, onChange: value => store.setRun('duration', value === undefined ? undefined : value * factor) }),
-        h(Field, { id: 'cm-run-unit', label: 'Zeiteinheit', value: unit, options: [{ value: 's', label: 'Sekunden' }, { value: 'min', label: 'Minuten' }, { value: 'h', label: 'Stunden' }], onChange: setUnit })),
+        h(Field, { id: prefix + '-duration', label: 'Simulationsdauer', type: 'number', min: 0, value: duration === undefined ? undefined : duration / factor, placeholder: 'Bis alle Fälle enden', disabled: !store.ready || store.busy, invalid: duration !== undefined && duration <= 0, onChange: value => store.setRun('duration', value === undefined ? undefined : value * factor) }),
+        h(Field, { id: prefix + '-unit', label: 'Zeiteinheit', value: unit, options: [{ value: 's', label: 'Sekunden' }, { value: 'min', label: 'Minuten' }, { value: 'h', label: 'Stunden' }], onChange: setUnit })),
       duration !== undefined && duration <= 0 && h(Note, { error: true }, 'Die Simulationsdauer muss größer als 0 sein.'),
-      starts.map(element => h(Field, { key: element.id, id: 'cm-run-count-' + element.id, label: starts.length === 1 ? 'Maximale Prozessinstanzen' : 'Instanzen: ' + (element.businessObject.name || element.id), type: 'number', min: 1, step: 1,
+      h('div', { class: 'cm-grid' },
+        h(Field, { id: prefix + '-replications', label: 'Wiederholungen', type: 'number', min: 1, step: 1, value: store.runValue('replications'), placeholder: 'Nicht vorgegeben', disabled: !store.ready || store.busy, onChange: value => store.setRun('replications', value) }),
+        h(Field, { id: prefix + '-seed', label: 'Zufallsstartwert', type: 'number', step: 'any', value: store.runValue('seed'), placeholder: 'Nicht vorgegeben', disabled: !store.ready || store.busy, invalid: store.runValue('seed') !== undefined && !Number.isSafeInteger(store.runValue('seed')), onChange: value => store.setRun('seed', value) })),
+      store.runValue('seed') !== undefined && !Number.isSafeInteger(store.runValue('seed')) && h(Note, { error: true }, 'Der Zufallsstartwert muss eine ganze Zahl sein.'),
+      h(Field, { id: prefix + '-currency', label: 'Währung', value: store.runValue('currency'), placeholder: 'Zum Beispiel EUR', disabled: !store.ready || store.busy, invalid: store.runValue('currency') !== undefined && !/^[A-Z]{3}$/.test(store.runValue('currency')), onChange: value => store.setRun('currency', value || undefined) }),
+      store.runValue('currency') !== undefined && !/^[A-Z]{3}$/.test(store.runValue('currency')) && h(Note, { error: true }, 'Bitte geben Sie einen dreistelligen Währungscode ein, zum Beispiel EUR.'),
+      starts.map(element => h(Field, { key: element.id, id: prefix + '-count-' + element.id, label: starts.length === 1 ? 'Maximale Prozessinstanzen' : 'Instanzen: ' + (element.businessObject.name || element.id), type: 'number', min: 1, step: 1,
         value: store.elementValue(element.id, 'triggerCount'), placeholder: 'Ohne Begrenzung', disabled: !store.ready || store.busy, onChange: value => store.setElement(element.id, 'triggerCount', value) })),
       h(Info, { text: 'Die Instanzgrenze gilt je Startereignis. Eine begrenzte Dauer beendet die Simulation auch mit noch laufenden Fällen. Ohne Dauer endet sie, sobald alle erzeugten Fälle abgearbeitet sind.' }));
   }
@@ -1282,6 +1474,100 @@
 
 (function() {
   'use strict';
+  const UI = window.CaMundetUI;
+  const T = window.CaMundetTiming;
+  const P = window.CaMundetProject;
+  const A = window.CaMundetArrivals;
+  const { h, Button, Field, Section, Note } = UI;
+  const { useState } = window.vendor.propertiesPanel.preact.hooks;
+  function ScenarioForm({ store, mode, close }) {
+    const [name, setName] = useState(mode === 'duplicate' ? (store.effective?.name || '') + ' Kopie' : '');
+    const [description, setDescription] = useState(mode === 'new' ? '' : store.effective?.description || '');
+    const [error, setError] = useState('');
+    const [creating, setCreating] = useState(false);
+    const title = mode === 'derived' ? 'Szenario ableiten' : mode === 'duplicate' ? 'Szenario duplizieren' : 'Szenario erstellen';
+    const create = async () => {
+      if (creating) return;
+      setCreating(true);
+      try {
+        const path = await store.dialog.showSaveFileDialog({ title, defaultPath: T.dirname(store.modelPath), file: { name: (name.trim().replace(/[^\p{L}\p{N}_-]+/gu, '-') || 'szenario') + '.scenario.json' }, filters: [{ name: 'Lila-Szenario', extensions: ['json'] }] });
+        if (path && await store.createScenario(path, name, mode, description)) close();
+        else if (path) setError(store.message);
+      } catch (failure) { setError(failure.message); }
+      finally { setCreating(false); }
+    };
+    return h(UI.Modal, { id: 'cm-scenario-form', title, onClose: () => { if (!creating) close(); } },
+      h(Field, { id: 'cm-scenario-form-name', label: 'Name', value: name, onChange: setName }),
+      h(Field, { id: 'cm-scenario-form-description', label: 'Beschreibung', type: 'textarea', rows: 2, value: description, onChange: setDescription }),
+      mode === 'derived' && h(Note, null, 'Basisszenario: ' + store.effective?.name),
+      error && h(Note, { error: true }, error),
+      h(Button, { id: 'cm-scenario-create-confirm', text: title, primary: true, disabled: !name.trim() || store.busy || creating, onClick: create }));
+  }
+  function Scenarios({ store, act }) {
+    const [mode, setMode] = useState('');
+    return h('div', null,
+      h('div', { class: 'cm-actions cm-workspace-actions' },
+        h(Button, { id: 'cm-scenario-new', icon: 'plus', text: 'Erstellen', disabled: !store.modelPath || store.busy, onClick: () => setMode('new') }),
+        h(Button, { id: 'cm-scenario-open', icon: 'folder', text: 'Öffnen', disabled: store.busy, onClick: act(async () => { const paths = await store.dialog.showOpenFilesDialog({ title: 'Szenario öffnen', filters: [{ name: 'Lila-Szenario', extensions: ['json'] }], properties: ['openFile'] }); if (paths.length) await store.switchScenario(paths[0]); }) }),
+        h(Button, { id: 'cm-scenario-duplicate', icon: 'copy', text: 'Duplizieren', disabled: !store.ready || store.busy, onClick: () => setMode('duplicate') }),
+        h(Button, { id: 'cm-scenario-derive', text: 'Ableiten', disabled: !store.ready || store.busy, onClick: () => setMode('derived') }),
+        h(Button, { icon: 'reset', title: 'Szenarioliste aktualisieren', disabled: store.busy, onClick: act(() => store.refreshCatalog()) })),
+      store.catalogError && h(Note, { error: true }, store.catalogError),
+      h('div', { class: 'cm-workspace-grid' },
+        h(Section, { title: 'Szenarien' },
+          !store.catalog.length && h(Note, null, 'Noch keine gespeicherten Szenarien gefunden.'),
+          h('div', { class: 'cm-scenario-cards' }, store.catalog.map(entry => {
+            const active = entry.path === store.path;
+            const description = active ? store.effective?.description : entry.description;
+            const base = entry.extends && T.resolve(entry.path, entry.extends);
+            return h('article', { key: entry.path, class: 'cm-card cm-scenario-card' + (active ? ' is-active' : ''), 'data-scenario': entry.path },
+              h('div', { class: 'cm-section-heading' }, h('button', { type: 'button', class: 'cm-scenario-select', disabled: store.busy || active, onClick: act(() => store.switchScenario(entry.path)), title: entry.path, 'aria-current': active ? 'true' : undefined }, active ? store.effective?.name || entry.name : entry.name),
+                active ? h('span', { class: 'cm-hint' }, 'Aktiv') : null),
+              description && h(Note, null, description),
+              h('div', { class: 'cm-hint' }, base ? 'Abgeleitet von: ' + (store.catalog.find(item => item.path === base)?.name || T.basename(base)) : 'Basisszenario'),
+              entry.error && h(Note, { error: true }, entry.error),
+              h('div', { class: 'cm-actions' }, h(Button, { icon: 'close', title: 'Szenario löschen', disabled: store.busy, onClick: act(() => store.deleteScenario(entry)) })));
+          }))),
+        store.ready && h(Section, { title: 'Aktives Szenario' },
+          h(Field, { id: 'cm-active-scenario-name', label: 'Name', value: store.effective?.name || '', disabled: store.busy, invalid: !store.effective?.name?.trim(), onChange: value => store.setScenario('name', value) }),
+          h(Field, { id: 'cm-active-scenario-description', label: 'Beschreibung', type: 'textarea', rows: 3, value: store.effective?.description || '', disabled: store.busy, onChange: value => store.setScenario('description', value) }),
+          h('div', { class: 'cm-hint', title: store.path }, T.basename(store.path)),
+          h(Button, { text: 'Neu laden', icon: 'reset', disabled: store.busy, onClick: act(() => store.switchScenario(store.path)) }))),
+      mode && h(ScenarioForm, { store, mode, close: () => setMode('') }));
+  }
+  function QuickAccess({ store }) {
+    return h('div', null,
+      h(Section, { title: 'Ressourcenprofile' }, h('div', { class: 'cm-actions' }, Object.keys(store.resources).map(id => h(UI.Chip, { key: id, store, id }))), !Object.keys(store.resources).length && h(Note, null, 'Keine Ressourcen angelegt.')),
+      h(Section, { title: 'Arbeitszeitkalender' }, h('div', { class: 'cm-actions' }, Object.keys(store.calendars).map(id => h(Button, { key: id, icon: 'calendar', text: store.calendarNames?.[id] || id, onClick: () => store.openCalendar(id) }))), !Object.keys(store.calendars).length && h(Note, null, 'Keine Kalender angelegt.')),
+      h(Section, { title: 'Ankünfte, Verzweigungen und Timer' }, h('div', { class: 'cm-actions' }, [...store.nodes.values()].filter(element => A.start(element) || A.timer(element) || (A.gateway(element) && A.outgoing(element).length > 1)).map(element => h(Button, { key: element.id, text: element.businessObject.name || element.id, onClick: () => store.focusElement(element.id) })))));
+  }
+  function Readiness({ store }) {
+    const issues = store.readiness();
+    return h('div', { class: 'cm-workspace-grid' }, ['error', 'hint'].map(severity => h(Section, { key: severity, title: severity === 'error' ? 'Blockierende Fehler' : 'Hinweise' },
+      !issues.some(issue => issue.severity === severity) && h(Note, null, 'Keine Einträge.'),
+      h('ul', { class: 'cm-readiness-list' }, issues.filter(issue => issue.severity === severity).map((issue, index) => h('li', { key: index }, h('button', { type: 'button', class: severity === 'error' ? 'cm-error' : '', onClick: () => { if (issue.resourceId) store.openProfile(issue.resourceId); else if (issue.calendarId) store.openCalendar(issue.calendarId); else if (issue.id) store.focusElement(issue.id); else { store.workspaceSection = issue.section; store.changed(); } } }, issue.text)))))));
+  }
+  function Workspace({ store }) {
+    const act = action => async () => { try { await action(); } catch (error) { store.message = error.message; store.changed(); } };
+    const section = store.workspaceSection || 'scenarios';
+    const errors = store.readiness().filter(issue => issue.severity === 'error').length;
+    return h('div', { class: 'cm-panel cm-workspace', id: 'cm-workspace' },
+      h('div', { class: 'cm-workspace-header' },
+        h('nav', { class: 'cm-actions', 'aria-label': 'CaMundet-Arbeitsbereiche' },
+          h(Button, { id: 'cm-nav-modeling', text: 'Modellierung', onClick: () => store.closeWorkspace() }),
+          h(Button, { id: 'cm-nav-simulation', text: 'Simulation', primary: store.workspaceView !== 'results', onClick: () => { store.workspaceView = 'simulation'; store.changed(); } }),
+          h(Button, { id: 'cm-nav-results', text: 'Ergebnisse', primary: store.workspaceView === 'results', onClick: () => { store.workspaceView = 'results'; store.changed(); } })),
+        h('div', { class: 'cm-actions' }, h('strong', null, store.effective?.name || 'Kein Szenario aktiv'), store.isDirty() && h('span', { class: 'cm-hint' }, 'Ungespeichert'), h(Button, { id: 'cm-workspace-save', icon: 'save', text: 'Speichern', disabled: !store.ready || store.busy, onClick: act(async () => { await store.save(); if (!store.isDirty()) await store.refreshCatalog(); }) }))),
+      store.message && h('div', { role: 'status' }, h(Note, null, store.message)),
+      store.workspaceView === 'results' ? h(Section, { title: 'Ergebnisse' }, h(Note, null, 'Noch keine Simulationsergebnisse verfügbar. Die Simulationsausführung ist noch nicht verfügbar.')) : h('div', null,
+        h('div', { class: 'cm-workspace-header' }, h('nav', { class: 'cm-actions', 'aria-label': 'Simulationsbereiche' }, [['scenarios', 'Szenarien'], ['settings', 'Einstellungen'], ['readiness', 'Bereitschaft' + (errors ? ' (' + errors + ')' : '')]].map(([key, label]) => h(Button, { key, text: label, primary: section === key, onClick: () => { store.workspaceSection = key; store.changed(); } }))), h(Button, { text: 'Simulation starten', disabled: true, title: 'Die Simulationsausführung ist noch nicht verfügbar.' })),
+        section === 'scenarios' ? h(Scenarios, { store, act }) : section === 'settings' ? h('div', { class: 'cm-workspace-grid' }, h(UI.RunSettings, { store, prefix: 'cm-workspace-run' }), h(QuickAccess, { store })) : h(Readiness, { store })));
+  }
+  UI.Workspace = Workspace;
+})();
+
+(function() {
+  'use strict';
   const T = window.CaMundetTiming;
   const P = window.CaMundetProject;
   const A = window.CaMundetArrivals;
@@ -1308,9 +1594,10 @@
     p: 'Wahrscheinlichkeit pro Versuch zwischen 0 und 1.'
   };
   function CaMundetScenario(eventBus) {
-    const store = new P.ProjectStore(() => {
+    const store = new window.CaMundetWorkspace.WorkspaceStore(() => {
       eventBus.fire('propertiesPanel.providersChanged');
       if (!store.destroyed) store.renderDialogs?.();
+      if (!store.destroyed) store.workspaceRender?.();
       if (!store.overlayPending && store.modeler && !store.destroyed) {
         store.overlayPending = true;
         requestAnimationFrame(() => { store.overlayPending = false; if (!store.destroyed) drawIndicators(store); });
@@ -1355,7 +1642,7 @@
         store.message = 'Die Aktion konnte nicht ausgeführt werden. ' + (error.message || String(error));
         store.changed();
     });
-    const children = [ h('div', { class: 'cm-scenario', title: store.path }, h('span', { class: 'cm-hint' }, 'Aktives Szenario'), h('strong', null, store.raw?.name || 'Neues Szenario')) ];
+    const children = [ h('div', { class: 'cm-scenario', title: store.path }, h('span', { class: 'cm-hint' }, 'Aktives Szenario'), h('strong', null, store.effective?.name || (store.ready ? 'Unbenanntes Szenario' : 'Kein Szenario aktiv'))) ];
     if (P.is(element, 'Collaboration') && store.processes?.length > 1) children.push(h(UI.Field, { id: 'cm-process', label: 'Prozess', value: store.activeProcessId, options: store.processes.map(p => ({ value: p.id, label: p.name || p.id })), onChange: value => { store.activeProcessId = value; store.changed(); } }));
     children.push(h('div', { class: 'cm-actions cm-toolbar', role: 'toolbar', 'aria-label': 'Szenarioaktionen' },
       h(UI.Button, { id: 'cm-save', icon: 'save', title: 'Szenario speichern', disabled: !store.ready || store.busy, onClick: run(() => store.save()) }),
@@ -1368,6 +1655,7 @@
       const path = await store.dialog.showSaveFileDialog({ title: 'Szenario speichern', file: { name: T.basename(store.path) || 'simulation.scenario.json' }, defaultPath: T.dirname(store.path || store.modelPath), filters: [ { name: 'JSON', extensions: [ 'json' ] } ] });
       if (path) await store.save(path);
     }) })));
+    children.push(h(UI.Button, { id: 'cm-open-workspace', icon: 'monitor', text: 'Simulation öffnen', onClick: () => store.openWorkspace?.() }));
     children.push(h('label', { class: 'cm-toggle', title: 'Ressourcen im Diagramm anzeigen' }, h('input', { id: 'cm-indicators', type: 'checkbox', checked: store.indicators, disabled: !store.ready || store.busy, onChange: event => { store.indicators = event.target.checked; store.markDirty(); } }), ' Ressourcenindikatoren'));
     children.push(h(UI.Toggle, { id: 'cm-global-probability-wedges', label: 'Wahrscheinlichkeitskeile', checked: store.probabilityWedges, disabled: !store.ready || store.busy, onChange: checked => { store.probabilityWedges = checked; store.markDirty(); } }));
     children.push(h(UI.Toggle, { id: 'cm-global-probability-indicators', label: 'Prozentwerte', checked: store.probabilityIndicators, disabled: !store.ready || store.busy, onChange: checked => { store.probabilityIndicators = checked; store.markDirty(); } }));
@@ -1519,7 +1807,26 @@
     };
   };
 
+  function WorkspaceMount({ store }) {
+    const ref = window.react.useRef();
+    window.react.useEffect(() => {
+      if (!store) return;
+      const node = ref.current;
+      const render = () => {
+        const panel = document.querySelector('.bio-properties-panel');
+        if (panel) for (const token of ['surface', 'surface-subtle', 'text', 'text-subtle', 'border-subtle', 'primary', 'focus', 'danger']) {
+          const value = getComputedStyle(panel).getPropertyValue('--bio-' + token).trim();
+          if (value) node.style.setProperty('--bio-' + token, value);
+        }
+        vendor.preact.root.render(h(UI.Workspace, { store }), node);
+      };
+      store.workspaceRender = render; render();
+      return () => { if (store.workspaceRender === render) store.workspaceRender = null; vendor.preact.root.render(null, node); };
+    }, [store]);
+    return window.react.createElement('div', { ref, className: 'cm-workspace-mount' }, !store && 'Öffnen Sie ein BPMN-Modell, um die Simulation zu konfigurieren.');
+  }
   function ScenarioFiles(props) {
+    const [activeStore, setActiveStore] = window.react.useState(null);
     window.react.useEffect(() => {
       const stores = new Map();
       const created = props.subscribe('bpmn.modeler.created', ({ modeler, tab }) => {
@@ -1527,8 +1834,21 @@
         stores.set(tab.id, store);
         store.io = props._getGlobal('fileSystem');
         store.dialog = props._getGlobal('dialog');
+        store.files = window.CaMundetFiles;
+        store.rememberScenario = path => props.config.setForFile({ path: store.modelPath }, 'camundet.activeScenario', path);
         store.modelPath = tab.file?.path || '';
         store.attach(modeler);
+        store.openWorkspace = () => { store.workspaceView = 'simulation'; store.changed(); props.triggerAction('open-panel', { tab: 'camundet' }); };
+        store.closeWorkspace = () => props.triggerAction('close-panel');
+        store.focusElement = id => {
+          const element = modeler.get('elementRegistry').get(id);
+          if (!element) return;
+          store.closeWorkspace(); store.ensureProperties?.();
+          modeler.get('selection').select(element);
+          modeler.get('canvas').scrollToElement?.(element);
+          requestAnimationFrame(() => { for (const group of document.querySelectorAll('[data-group-id^="group-camundet-"]')) if (!group.querySelector('.bio-properties-panel-group-entries').offsetHeight) group.querySelector('button').click(); });
+        };
+        if (props._getFromApp('state').activeTab.id === tab.id) setActiveStore(store);
         const dialogRoot = document.createElement('div');
         dialogRoot.className = 'cm-dialog-host';
         document.body.appendChild(dialogRoot);
@@ -1548,6 +1868,7 @@
           if (!panel || !panel.getBoundingClientRect().width) props.triggerAction('toggleProperties');
         };
         modeler.get('editorActions').register({
+          'camundet-workspace': () => store.openWorkspace(),
           'camundet-settings': () => store.openGeneral('settings'),
           'camundet-resources': () => store.openGeneral('resources'),
           'camundet-calendars': () => store.openGeneral('calendars')
@@ -1556,7 +1877,12 @@
           const answer = await store.dialog.show({ type: 'question', title: 'Ungespeicherte Szenarioänderungen', message: 'Möchten Sie die ungespeicherten Änderungen am Szenario verwerfen?', buttons: [ { id: 'discard', label: 'Änderungen verwerfen' }, { id: 'cancel', label: 'Abbrechen' } ] });
           return answer === 'discard';
         };
-        if (store.modelPath) store.load(store.modelPath.replace(/\.bpmn$/i, '') + '.scenario.json', true);
+        if (store.modelPath) {
+          props.config.getForFile({ path: store.modelPath }, 'camundet.activeScenario').then(async path => {
+            if (store.destroyed) return;
+            if (!await store.load(path || store.modelPath.replace(/\.bpmn$/i, '') + '.scenario.json', !path)) await store.refreshCatalog();
+          }).catch(error => { store.message = 'Die Szenarioauswahl konnte nicht geladen werden. ' + error.message; store.changed(); });
+        }
         modeler.on('diagram.destroy', () => { stores.delete(tab.id); vendor.preact.root.render(null, dialogRoot); dialogRoot.remove(); });
       });
       const saved = props.subscribe('tab.saved', ({ tab }) => {
@@ -1567,9 +1893,10 @@
         }
       });
       const focused = props.subscribe('app.focused', () => { for (const store of stores.values()) store.checkExternal(); });
-      return () => { created.cancel(); saved.cancel(); focused.cancel(); };
+      const active = props.subscribe('app.activeTabChanged', ({ activeTab }) => setActiveStore(stores.get(activeTab.id) || null));
+      return () => { created.cancel(); saved.cancel(); focused.cancel(); active.cancel(); };
     }, []);
-    return null;
+    return window.react.createElement(window.components.Fill, { slot: 'bottom-panel', id: 'camundet', label: 'CaMundet', priority: 10 }, window.react.createElement(WorkspaceMount, { store: activeStore }));
   }
 
   // Native Desktop Modeler registration contract, shared by Camunda 7 and 8.

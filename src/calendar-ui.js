@@ -93,12 +93,14 @@
   }
   function CalendarDialog({ store }) {
     if (!store.calendarOpen || !store.calendars[store.calendarId]) return null;
+    const intervals = store.calendars[store.calendarId].intervals;
+    const editable = Array.isArray(intervals) && intervals.every(T.object);
     return h(UI.Modal, { title: store.calendarNames?.[store.calendarId] || 'Arbeitszeitkalender', id: 'cm-calendar-dialog', store, onClose: () => {
       if (store.calendarDraftPending) store.message = 'Bitte übernehmen oder verwerfen Sie zuerst die Zeiten für die ausgewählten Tage.';
       else store.calendarOpen = false;
       store.changed();
     } },
-      h(CalendarEditor, { store, id: store.calendarId, key: store.calendarId }));
+      editable ? h(CalendarEditor, { store, id: store.calendarId, key: store.calendarId }) : h(Note, { error: true }, 'Die Intervallliste ist ungültig. Bitte prüfen Sie die Szenariodatei.'));
   }
   Object.assign(UI, { CalendarPicker, CalendarEditor, CalendarDialog, Calendars, newCalendar });
 })();

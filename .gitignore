@@ -4,3 +4,4 @@ dist/
 .env.*
 *.log
 work/
+plugin/.camundet-runtime-*.js

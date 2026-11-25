@@ -117,8 +117,8 @@
       Array.isArray(resource.capacity) && h(Section, { title: 'Kapazität je Schicht' }, resource.capacity.map((slice, index) => h('div', { class: 'cm-card', key: index },
         h(window.CaMundetUI.CalendarPicker, { store, id: 'cm-' + prefix + '-slice-' + index + '-calendar', label: 'Arbeitszeitkalender', value: slice.calendar, disabled: store.busy, placeholder: 'Kalender auswählen', onChange: value => { const next = T.clone(resource.capacity); next[index].calendar = value; changed('capacity', next); } }),
         h(Field, { id: 'cm-' + prefix + '-slice-' + index + '-capacity', label: 'Kapazität', type: 'number', step: 1, value: slice.capacity, disabled: store.busy, onChange: value => { const next = T.clone(resource.capacity); if (value === undefined) delete next[index].capacity; else next[index].capacity = value; changed('capacity', next); } })))),
-      field('costPerHour', 'Kosten pro Stunde', { type: 'number', min: 0, suffix: store.effective?.run?.currency }),
-      field('fixedCost', 'Fixkosten pro Einsatz', { type: 'number', min: 0, suffix: store.effective?.run?.currency }),
+      field('costPerHour', 'Kosten pro Stunde', { type: 'number', min: 0, suffix: store.runValue('currency') }),
+      field('fixedCost', 'Fixkosten pro Einsatz', { type: 'number', min: 0, suffix: store.runValue('currency') }),
       !Array.isArray(resource.capacity) && h(window.CaMundetUI.CalendarPicker, { store, id: 'cm-' + prefix + '-calendar', value: resource.calendar, disabled: store.busy, onChange: value => changed('calendar', value) }),
       error && h(Note, { error: true }, 'Bitte geben Sie einen Namen und eine ganze Kapazität ab 1 ein.'),
       h('div', { class: 'cm-label' }, 'Zugeordnete Aufgaben (' + tasks.length + ')'),
@@ -181,7 +181,8 @@
     const [ search, setSearch ] = useState('');
     const id = store.scopeId(element);
     const assignment = store.resolved(id, 'resources').value;
-    const items = assignment?.items || [];
+    const validItems = assignment?.items === undefined || (Array.isArray(assignment.items) && assignment.items.every(T.object));
+    const items = validItems ? assignment?.items || [] : [];
     const editable = store.mode(id, 'resources') === 'own' && !store.busy;
     const available = Object.keys(store.resources).filter(key => !items.some(item => item.ref === key) && (store.resources[key].name || key).toLocaleLowerCase('de').includes(search.toLocaleLowerCase('de')));
     const setItems = next => store.setAssignments(id, { ...assignment, items: next });
@@ -191,6 +192,7 @@
     const second = items[1] && (store.resources[items[1].ref]?.name || 'Ressource 2');
     return h('div', null,
       h(Inheritance, { store, element, field: 'resources', label: 'Ressourcen verwenden', allowNone: true }),
+      !validItems && h(Note, { error: true }, 'Die Ressourcenzuordnung ist ungültig. Bitte prüfen Sie die Szenariodatei.'),
       items.length ? items.map((item, index) => {
         const capacity = store.resources[item.ref]?.capacity;
         const error = item.quantity !== undefined && (!Number.isSafeInteger(item.quantity) || item.quantity < 1) ? 'Mindestens eine ganze Einheit angeben.' : typeof capacity === 'number' && (item.quantity ?? 1) > capacity ? 'Nur ' + capacity + ' verfügbar.' : '';
@@ -211,7 +213,7 @@
     const value = store.resolved(id, 'fixedCost').value;
     return h('div', null, h(Inheritance, { store, element, field: 'fixedCost', label: 'Fixkosten festlegen' }),
       own ? h(Field, { id: 'cm-fixed-cost', label: 'Fixkosten pro Ausführung', type: 'number', min: 0, value,
-        disabled: store.busy, onChange: number => store.setBinding(id, 'fixedCost', 'own', number), suffix: store.effective?.run?.currency }) : value !== undefined && h('div', { class: 'cm-inherited-value' }, value.toLocaleString('de-DE') + (store.effective?.run?.currency ? ' ' + store.effective.run.currency : '')));
+        disabled: store.busy, onChange: number => store.setBinding(id, 'fixedCost', 'own', number), suffix: store.runValue('currency') }) : value !== undefined && h('div', { class: 'cm-inherited-value' }, value.toLocaleString('de-DE') + (store.runValue('currency') ? ' ' + store.runValue('currency') : '')));
   }
   function DialogHost({ store }) { return h('div', null, h(ProfilePopover, { store }), h(window.CaMundetUI.CalendarDialog, { store })); }
   window.CaMundetUI = { h, Icon, Button, Field, Note, Section, Toggle, Modal, Info, Stepper, duration, timeUnit, Chip, ProfilePopover, ResourceManager, Inheritance, Assignments, FixedCost, DialogHost };

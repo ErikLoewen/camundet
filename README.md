@@ -4,7 +4,9 @@ CaMundet ist ein eigenständiges Plugin für den Camunda Desktop Modeler zur qua
 
 ## Entwicklungsstand
 
-Stand: 24. November 2026. A01 bis A04 sind abgeschlossen. Die kompakte Gestaltung bleibt nach der Kalenderergänzung erhalten. A05 ist implementiert und praktisch geprüft; seine visuelle Abnahme steht aus. A06 wurde nicht begonnen. Geprüfte Anwendung: **Camunda Desktop Modeler 5.51.0 unter Linux**.
+Stand: 25. November 2026. A01 bis A05 einschließlich der visuellen Korrekturen sind abgeschlossen. A06 ergänzt die zentrale Simulationsansicht und Szenarioverwaltung. Die Funktionen sind praktisch geprüft; die visuelle Abnahme steht aus. A07 wurde nicht begonnen. Geprüfte Anwendung: **Camunda Desktop Modeler 5.51.0 unter Linux**.
+
+**Simulation öffnen** im Properties Panel oder unter **Plugins > CaMundet** öffnet die integrierte Arbeitsumgebung im nativen Camunda-Panel. Dessen oberer Rand lässt sich nach oben ziehen, um mehr Platz zu erhalten. Die Navigation bietet Modellierung, Simulation und einen eindeutig als noch nicht verfügbar gekennzeichneten Ergebnisbereich. Szenario-Cards zeigen Namen, Beschreibungen und Basisbeziehungen. Erstellen, Öffnen, Speichern, Umbenennen, Duplizieren, Ableiten und bestätigtes Verschieben in den Papierkorb verwenden native Szenariodateien mit getrennten Editor-Einstellungen. Details stehen in [Simulationsansicht und Szenarien](docs/SIMULATIONSANSICHT.md).
 
 Die Oberfläche ist in unabhängig aufklappbare Gruppen gegliedert:
 
@@ -45,7 +47,7 @@ Ein Stift neben jeder Kalenderauswahl öffnet den gewählten Kalender direkt in 
 
 Beide Dateien sollten gemeinsam gesichert werden. Bestehende Lila-Szenariovererbung über `extends` bleibt erhalten. Nicht betroffene und unbekannte Szenariofelder werden inhaltlich bewahrt. Externe Änderungen, etwa durch einen MCP-Client, werden beim erneuten Laden oder beim Aktivieren des Fensters berücksichtigt. Bei gleichzeitig ungespeicherten Änderungen verhindert der Dateiabgleich ein ungeprüftes Überschreiben. Eine automatische Zusammenführung konkurrierender Änderungen ist nicht implementiert.
 
-Mehr zur Bedienung steht in [Benutzerführung und Wochenplanung](docs/BEDIENUNG.md), [Ressourcen und Vererbung](docs/RESSOURCEN.md), [Bearbeitungszeiten](docs/BEARBEITUNGSZEITEN.md) und [Ankünfte und Verzweigungen](docs/ANKUENFTE.md).
+Mehr zur Bedienung steht in [Benutzerführung und Wochenplanung](docs/BEDIENUNG.md), [Ressourcen und Vererbung](docs/RESSOURCEN.md), [Bearbeitungszeiten](docs/BEARBEITUNGSZEITEN.md), [Ankünfte und Verzweigungen](docs/ANKUENFTE.md) und [Simulationsansicht und Szenarien](docs/SIMULATIONSANSICHT.md).
 
 ## Lokale Installation
 
@@ -57,15 +59,15 @@ ln -s /mnt/hdd/projects/camundet/plugin \
   ~/.config/camunda-modeler/resources/plugins/camundet
 ```
 
-Ein bestehendes Verzeichnis darf nicht überschrieben werden. Die lokale Verknüpfung wurde bei der Umbenennung aktualisiert. Camunda muss nach Plugin-Änderungen neu geladen werden.
+Ein bestehendes Verzeichnis darf nicht überschrieben werden. Die lokale Verknüpfung wurde bei der Umbenennung aktualisiert. Das Plugin-Verzeichnis muss für den privaten Laufzeit-Bootstrap beschreibbar sein. Dessen temporäre Datei wird nicht in Git aufgenommen und beim regulären Beenden entfernt. Nach Änderungen am Hauptprozess-Plugin muss Camunda vollständig neu gestartet werden.
 
-Nach Änderungen unter `src/` erzeugt `npm run build` die Datei `plugin/client.js` neu. Dafür genügt Node.js ab Version 18. Zusätzliche Laufzeit- oder Build-Abhängigkeiten sind derzeit nicht erforderlich. `npm test` führt drei gezielte Prüfungen zu Speicherung, Vererbung, externen Änderungen und A05-Parametern aus.
+Nach Änderungen unter `src/` erzeugt `npm run build` die Datei `plugin/client.js` neu. Dafür genügt Node.js ab Version 18. Camunda liest das neue Bundle beim nächsten vollständigen Start ein. Zusätzliche Laufzeit- oder Build-Abhängigkeiten sind derzeit nicht erforderlich. `npm test` führt vier gezielte Prüfungen zu Speicherung, Vererbung, externen Änderungen, A05-Parametern und Szenarioverwaltung aus.
 
 ## Beispiel und praktische Abnahme
 
 `examples/ressourcen.bpmn` enthält einen Beispielprozess mit zwei Swimlanes. Das zugehörige Szenario enthält zunächst keine quantitativen Vorgaben und keine Laufkonfiguration. Es dient der Konfiguration, nicht als bereits ausführbares Simulationsprojekt.
 
-`examples/ankuenfte.bpmn` und das zugehörige native Szenario ergänzen ein konfiguriertes Startereignis, ein exklusives Gateway mit drei Wegen und einen Zwischentimer. Die Arbeitskopie für die aktuelle visuelle Abnahme liegt unter `work/a05/ankuenfte.bpmn`. Sie enthält zusätzlich die bisherigen Ressourcen und Kalender mit Pausen. Die ausdrücklich eingegebenen Zahlen sind reine Bedienbeispiele, keine erhobenen Prozessdaten und keine Simulationsergebnisse. `work/` wird nicht in Git aufgenommen.
+`examples/ankuenfte.bpmn` und das zugehörige native Szenario ergänzen ein konfiguriertes Startereignis, ein exklusives Gateway mit drei Wegen und einen Zwischentimer. Die Arbeitskopie für die aktuelle visuelle Abnahme liegt unter `work/a06/ankuenfte.bpmn`. Sie enthält zusätzlich die bisherigen Ressourcen und Kalender mit Pausen sowie Basis, Kopie und abgeleitetes Szenario. Die ausdrücklich eingegebenen Zahlen sind reine Bedienbeispiele, keine erhobenen Prozessdaten und keine Simulationsergebnisse. `work/` wird nicht in Git aufgenommen.
 
 A04.2 verwendet gemeinsame Abstands-, Typografie- und Steuerelementvariablen. Ressourcenzuordnungen bündeln Profilzugriff, Kapazität und Mengenfeld mit Plus/Minus in einer kompakten Zeile. Geerbte Zeiten werden ohne Genauigkeitsverlust in passenden Einheiten angezeigt. Erläuterungen stehen bei Bedarf in Info-Tooltips; Validierungsfehler bleiben sichtbar. Details stehen im [Designsystem](docs/DESIGNSYSTEM.md).
 
@@ -75,7 +77,7 @@ Die sechs praktischen A04.1-Prüfungen umfassen die Gruppen je Ebene, Ressourcen
 
 Geplant ist die lokale Integration des offiziellen Pakets `@lila-modeler/engine`. Die spätere Simulation innerhalb von Camunda soll weder eine zusätzliche Lila-Anwendung noch einen laufenden MCP-Server oder einen KI-Zugang benötigen. Lila MCP bleibt eine optionale Schnittstelle für OpenCode und andere kompatible Clients.
 
-Eine zentrale Simulationsansicht, eine eigene Ergebnisansicht, interaktive Heatmaps, Auslastungs- und Engpassanalysen, Szenariovergleiche sowie Import und Export kompatibler Lila-Projekte sind noch nicht implementiert. CaMundet entwickelt keine eigene Simulationsengine, keinen Camunda-Fork und kein BPMN Kit.
+Die zentrale Simulationsansicht und die grundlegende Szenarioverwaltung sind implementiert. Engine-Ausführung, echte Ergebnisse, interaktive Heatmaps, Auslastungs- und Engpassanalysen, Szenariovergleiche sowie vollständiger Import und Export kompatibler Lila-Projekte stehen noch aus. CaMundet entwickelt keine eigene Simulationsengine, keinen Camunda-Fork und kein BPMN Kit.
 
 Details stehen in [Entwicklungsplanung](docs/MVP.md) und [Architektur](docs/ARCHITEKTUR.md). Für Beiträge gelten die [Anweisungen für Agenten](AGENTS.md).
 

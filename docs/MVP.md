@@ -1,6 +1,6 @@
 # CaMundet: Entwicklungsplanung
 
-Stand: 24. November 2026. Die Umbenennung erhält die vorhandene Commit-Historie. Repository und lokales Projekt heißen `camundet`; das Produkt heißt CaMundet.
+Stand: 25. November 2026. Die Umbenennung erhält die vorhandene Commit-Historie. Repository und lokales Projekt heißen `camundet`; das Produkt heißt CaMundet.
 
 ## Bisherige Meilensteine
 
@@ -8,21 +8,21 @@ Stand: 24. November 2026. Die Umbenennung erhält die vorhandene Commit-Historie
 - **A02 ist abgeschlossen.** Natives Plugin mit der Gruppe „Simulation“ in Camunda Desktop Modeler 5.51.0 geladen.
 - **A03 ist implementiert und praktisch geprüft.** Alle 14 nativen Zeitverteilungen, Einheitenumrechnung, Validierung sowie Speicherung und erneutes Laden von Bearbeitungszeiten.
 - **A04 ist einschließlich A04.1 und A04.2 abgeschlossen.** Die überarbeitete Gestaltung ist freigegeben. Ressourcen-Cards zeigen Kalender, direkten Bearbeitungszugriff und reguläre Wochenarbeitszeit. Ohne eigene Kalenderzuordnung gilt der native Standardkalender, andernfalls 24/7. Ressourcen, Kosten, Wochenplanung, Vererbung und die fünf eigenständigen Gruppen bleiben erhalten.
-- **A05 ist implementiert und praktisch geprüft.** Startereignisse, Ankunftsintervalle mit allen 14 Zeitverteilungen, berechenbare Ankunftsraten, Instanzgrenzen, Simulationszeitraum, XOR- und OR-Wahrscheinlichkeiten sowie simulierte Timerzeiten. Schaltbare Prozentindikatoren bleiben temporäre Overlays. Speichern und erneutes Laden sind geprüft; die visuelle Abnahme steht aus. Details stehen in [Ankünfte und Verzweigungen](ANKUENFTE.md).
+- **A05 ist einschließlich der visuellen Korrekturen abgeschlossen.** Startereignisse, Ankunftsintervalle mit allen 14 Zeitverteilungen, berechenbare Ankunftsraten, Instanzgrenzen, Simulationszeitraum, XOR- und OR-Wahrscheinlichkeiten sowie simulierte Timerzeiten. Die freigegebenen Wahrscheinlichkeitskeile bleiben temporäre Overlays. Details stehen in [Ankünfte und Verzweigungen](ANKUENFTE.md).
+- **A06 ist implementiert und praktisch geprüft.** Integrierte Simulationsansicht im nativen Camunda-Panel, Szenario-Cards mit nativer Vererbung, Erstellen, Öffnen, Speichern, Umbenennen, Duplizieren, Ableiten und bestätigtes Verschieben in den Papierkorb. Zentrale Laufparameter und Properties Panel teilen denselben Zustand. Ressourcen- und Kalenderdialoge werden wiederverwendet. Fehler und Hinweise sind getrennt erreichbar. Die visuelle Abnahme steht aus. Details stehen in [Simulationsansicht und Szenarien](SIMULATIONSANSICHT.md).
 
 Die bisherigen A04-Abnahmeschritte stehen in [Benutzerführung und Wochenplanung](BEDIENUNG.md). Die vorherigen Funktionsprüfungen bleiben in [Ressourcen und Vererbung](RESSOURCEN.md) dokumentiert. Die Implementierung bleibt lokal; für einen Push ist eine neue Freigabe nötig.
 
-A05.1 ist nach visueller Freigabe und Vergrößerung der Keile abgeschlossen. Zweigfarben gelten für Zahlenfelder, Regler, Verteilungsbalken und Diagrammindikatoren. Temporäre Keile folgen dem ersten Flusssegment und skalieren von 9 bis 27 px bei 100 Prozent Zoom. Ressourcenindikatoren, Keile und zusätzliche Prozentwerte sind unabhängig schaltbar. A06 wurde nicht begonnen.
+A05.1 ist nach visueller Freigabe und Vergrößerung der Keile abgeschlossen. Zweigfarben gelten für Zahlenfelder, Regler, Verteilungsbalken und Diagrammindikatoren. Temporäre Keile folgen dem ersten Flusssegment und skalieren von 9 bis 27 px bei 100 Prozent Zoom. Ressourcenindikatoren, Keile und zusätzliche Prozentwerte sind unabhängig schaltbar.
 
 ## Geplante Meilensteine
 
-- **A06:** Kompatible Lila-Projekte importieren und exportieren. Szenarioketten erhalten, fehlende und geänderte BPMN-IDs ausdrücklich behandeln und die gemeinsam benötigten Dateien zuverlässig zuordnen. Die derzeitige Einschränkung beim Speichern geerbter Szenarien unter einem anderen Pfad auflösen. Noch nicht begonnen.
-- **A07:** Das offizielle Paket `@lila-modeler/engine` lokal anbinden. Eine zentrale Simulationsansicht mit Laufkonfiguration, Fortschritt und Abbruch bereitstellen. Die Berechnung vom Editor entkoppeln. Kein MCP-Server, keine zusätzliche Lila-Anwendung und kein KI-Zugang als Voraussetzung. Nur tatsächliche Engine-Ergebnisse ausgeben.
+- **A07:** Das offizielle Paket `@lila-modeler/engine` lokal anbinden. Die vorhandene Simulationsansicht um Ausführung, Fortschritt und Abbruch ergänzen. Die Berechnung vom Editor entkoppeln. Kein MCP-Server, keine zusätzliche Lila-Anwendung und kein KI-Zugang als Voraussetzung. Nur tatsächliche Engine-Ergebnisse ausgeben. Noch nicht begonnen.
 - **A08:** Eine separate Ergebnisansicht und interaktive Heatmaps ergänzen. Ressourcenauslastung und Engpässe anhand der echten Ergebnisse darstellen. Diagrammdarstellungen temporär halten und Originalfarben sowie Layout erhalten.
-- **A09:** Szenarien verwalten und IST-SOLL-Vergleiche mit nachvollziehbaren Eingabeständen und echten Ergebnissen ermöglichen. Die optionale MCP-Anbindung für agentisches Arbeiten berücksichtigen.
+- **A09:** Die vorhandene Szenarioverwaltung um IST-SOLL-Vergleiche mit nachvollziehbaren Eingabeständen und echten Ergebnissen ergänzen. Die optionale MCP-Anbindung für agentisches Arbeiten berücksichtigen.
 - **A10:** Paketierung und Installation unter Linux und Windows dokumentieren. Tatsächlich getestete Plattformen ausweisen. Engine-Lizenz, NOTICE-Dateien und Rechte an Beispieldaten vor einer Veröffentlichung prüfen.
 
-Diese späteren Funktionen sind bis einschließlich A05 nur architektonisch berücksichtigt, nicht implementiert. Einzelheiten stehen in [Architektur](ARCHITEKTUR.md).
+Der Auftrag für A06 wurde auf die zentrale Arbeitsumgebung und Szenarioverwaltung ausgerichtet. Vollständiger Projektimport und -export einschließlich Dateibündelung bleiben offen; sie wurden nicht vorgezogen. Die übrigen späteren Funktionen sind bis einschließlich A06 nur architektonisch berücksichtigt, nicht implementiert. Einzelheiten stehen in [Architektur](ARCHITEKTUR.md).
 
 ## Gesamtabnahme nach den späteren Meilensteinen
 

@@ -97,12 +97,17 @@
     return from.map(() => '..').concat(to).join('/');
   }
   function assertScenario(data) {
+    for (const field of ['name', 'description', 'model', 'extends']) if (object(data) && data[field] !== undefined && data[field] !== null && typeof data[field] !== 'string') throw new Error('Das Szenariofeld „' + field + '“ muss Text enthalten.');
+    if (object(data) && data.run !== undefined && data.run !== null && !object(data.run)) throw new Error('Die Laufkonfiguration muss ein JSON-Objekt sein.');
     if (!object(data) || (data.version !== undefined && data.version !== 1) ||
         (!data.extends && (data.version !== 1 || typeof data.name !== 'string')) ||
         (data.elements !== undefined && data.elements !== null && !object(data.elements))) {
       throw new Error('Die Datei ist kein Lila-Szenario der Version 1 mit gültigem Namen und gültigen Elementdaten.');
     }
     for (const entry of Object.values(data.elements || {})) if (entry !== null && !object(entry)) throw new Error('Die Elementdaten müssen JSON-Objekte sein.');
+    for (const collection of ['resources', 'calendars']) if (data[collection] !== undefined && data[collection] !== null) {
+      if (!object(data[collection]) || Object.values(data[collection]).some(entry => entry !== null && !object(entry))) throw new Error('„' + collection + '“ muss aus JSON-Objekten bestehen.');
+    }
   }
   function merge(base, overlay) {
     const result = object(base) ? clone(base) : {};
@@ -181,8 +186,10 @@
         this.displayUnits.clear();
         this.message = '';
         if (this.afterLoad) await this.afterLoad(path);
+        return true;
       } catch (error) {
         this.message = 'Das Szenario konnte nicht geladen werden. ' + (error.message || String(error));
+        return false;
       } finally {
         this.busy = false;
         this.changed();
@@ -210,10 +217,11 @@
           }
         }
         const data = clone(this.raw);
-        if (path !== this.path && data.extends) throw new Error('Ein geerbtes Szenario muss im bisherigen Verzeichnis gespeichert werden. Kopieren Sie bei Bedarf auch das Basisszenario.');
+        if (path !== this.path && data.extends) data.extends = relativePath(dirname(path), resolve(this.path, data.extends));
         if (path !== this.path && typeof data.model === 'string') {
           data.model = relativePath(dirname(path), resolve(this.path, data.model));
         }
+        if (path !== this.path && data.model === undefined && typeof this.effective?.model === 'string') data.model = relativePath(dirname(path), this.modelPath || resolve(this.path, this.effective.model));
         for (const [ id, dist ] of this.drafts) {
           data.elements = data.elements || {};
           if (!object(data.elements[id])) Object.defineProperty(data.elements, id, { value: {}, enumerable: true, writable: true, configurable: true });
@@ -245,7 +253,7 @@
     }
   }
 
-  const api = { types, units, timeKeys, validate, convert, clone, normalize, basename, dirname, ScenarioStore, merge, own, object };
+  const api = { types, units, timeKeys, validate, convert, clone, normalize, basename, dirname, resolve, relativePath, ScenarioStore, merge, own, object };
   if (typeof module !== 'undefined') module.exports = api;
   else root.CaMundetTiming = api;
 })(typeof window === 'undefined' ? globalThis : window);

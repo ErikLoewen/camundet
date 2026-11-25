@@ -187,6 +187,7 @@
         if (!String(error.code || error.message || error).includes('ENOENT')) { this.ready = false; throw error; }
       }
       this.savedMetadata = Boolean(meta);
+      this.editorMetadata = copy(meta || {});
       this.scopes = copy(meta?.scopes || {});
       this.appearance = copy(meta?.appearance || {});
       this.calendarNames = copy(meta?.calendarNames || {});
@@ -273,9 +274,10 @@
           if (field === 'processingTime' && T.validate(value)) return this.label(scope) + ': ' + T.validate(value);
           if (field === 'fixedCost' && value !== undefined && (!Number.isFinite(value) || value < 0)) return 'Fixkosten müssen eine Zahl ab 0 sein.';
           if (field === 'resources' && value !== undefined) {
-            if (!Array.isArray(value.items)) return 'Die Ressourcenzuordnung ist ungültig.';
+            if (!T.object(value) || !Array.isArray(value.items)) return 'Die Ressourcenzuordnung ist ungültig.';
             const ids = new Set();
             for (const item of value.items) {
+              if (!T.object(item)) return 'Die Ressourcenzuordnung ist ungültig.';
               if (!this.resources[item.ref]) return 'Eine zugeordnete Ressource fehlt: ' + item.ref;
               if (ids.has(item.ref)) return 'Eine Ressource darf pro Zuordnung nur einmal vorkommen.';
               ids.add(item.ref);
@@ -327,6 +329,10 @@
         const duration = this.runValue('duration');
         if (duration !== undefined && (!Number.isFinite(duration) || duration <= 0)) return 'Die Simulationsdauer muss größer als 0 sein.';
         if (duration === undefined && !Array.from(this.nodes.values()).some(element => A.start(element) && this.elementValue(element.id, 'triggerCount') >= 1)) return 'Begrenzen Sie die Simulation durch eine Dauer oder eine maximale Instanzanzahl am Startereignis.';
+        const replications = this.runValue('replications'), seed = this.runValue('seed'), currency = this.runValue('currency');
+        if (replications !== undefined && (!Number.isSafeInteger(replications) || replications < 1)) return 'Wiederholungen müssen eine ganze Zahl ab 1 sein.';
+        if (seed !== undefined && !Number.isSafeInteger(seed)) return 'Der Zufallsstartwert muss eine ganze Zahl sein.';
+        if (currency !== undefined && !/^[A-Z]{3}$/.test(currency)) return 'Bitte geben Sie einen dreistelligen Währungscode ein, zum Beispiel EUR.';
       }
       return '';
     }
@@ -377,7 +383,7 @@
     }
     async writeScenario(path, contents) {
       const settingsPath = metaPath(path);
-      const settings = JSON.stringify({ version: 1, scenario: T.basename(path), scopes: this.scopes,
+      const settings = JSON.stringify({ ...this.editorMetadata, version: 1, scenario: T.basename(path), scopes: this.scopes,
         appearance: this.appearance, calendarNames: this.calendarNames || {}, indicators: this.indicators, probabilityIndicators: this.probabilityIndicators, probabilityWedges: this.probabilityWedges, materialized: this.nextMaterialized }, null, 2) + '\n';
       if (!this.snapshots.has(settingsPath)) {
         try { await this.io.readFile(settingsPath); throw new Error('Zu diesem Ziel existieren bereits CaMundet-Einstellungen. Laden Sie das Szenario zuerst.'); }

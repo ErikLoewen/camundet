@@ -62,4 +62,4 @@ Die aktuelle Arbeitskopie liegt unter `work/a041/ressourcen.bpmn`. Sie enthält 
 5. Einzelne Tageszeiten, Pausen und gemeinsame Zeiten mehrerer Wochentage bearbeitet. Zeitleiste und Wochenstunden geprüft. Einen zweiten Kalender direkt am Ressourcenprofil erstellt und zugeordnet.
 6. Gespeichert und erneut geöffnet. Vorhandene Zeiten, Kosten, Vererbungszustände und neue Kalenderdaten wurden wiederhergestellt. Die native Szenariodatei bleibt schema-kompatibel; das BPMN-Modell und Originalreferenzen bleiben unverändert.
 
-A04 ist nach Freigabe der kompakten Gestaltung und der letzten Kalenderergänzung abgeschlossen. Die visuelle A05-Abnahme steht aus. Ein echter Simulationslauf ist nicht Teil dieser Prüfung.
+A04 und A05 einschließlich der visuellen Korrekturen sind abgeschlossen. Die aktuelle A06-Abnahme beschreibt [Simulationsansicht und Szenarien](SIMULATIONSANSICHT.md). Ein echter Simulationslauf ist nicht Teil dieser Prüfung.

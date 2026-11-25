@@ -26,9 +26,10 @@
     p: 'Wahrscheinlichkeit pro Versuch zwischen 0 und 1.'
   };
   function CaMundetScenario(eventBus) {
-    const store = new P.ProjectStore(() => {
+    const store = new window.CaMundetWorkspace.WorkspaceStore(() => {
       eventBus.fire('propertiesPanel.providersChanged');
       if (!store.destroyed) store.renderDialogs?.();
+      if (!store.destroyed) store.workspaceRender?.();
       if (!store.overlayPending && store.modeler && !store.destroyed) {
         store.overlayPending = true;
         requestAnimationFrame(() => { store.overlayPending = false; if (!store.destroyed) drawIndicators(store); });
@@ -73,7 +74,7 @@
         store.message = 'Die Aktion konnte nicht ausgeführt werden. ' + (error.message || String(error));
         store.changed();
     });
-    const children = [ h('div', { class: 'cm-scenario', title: store.path }, h('span', { class: 'cm-hint' }, 'Aktives Szenario'), h('strong', null, store.raw?.name || 'Neues Szenario')) ];
+    const children = [ h('div', { class: 'cm-scenario', title: store.path }, h('span', { class: 'cm-hint' }, 'Aktives Szenario'), h('strong', null, store.effective?.name || (store.ready ? 'Unbenanntes Szenario' : 'Kein Szenario aktiv'))) ];
     if (P.is(element, 'Collaboration') && store.processes?.length > 1) children.push(h(UI.Field, { id: 'cm-process', label: 'Prozess', value: store.activeProcessId, options: store.processes.map(p => ({ value: p.id, label: p.name || p.id })), onChange: value => { store.activeProcessId = value; store.changed(); } }));
     children.push(h('div', { class: 'cm-actions cm-toolbar', role: 'toolbar', 'aria-label': 'Szenarioaktionen' },
       h(UI.Button, { id: 'cm-save', icon: 'save', title: 'Szenario speichern', disabled: !store.ready || store.busy, onClick: run(() => store.save()) }),
@@ -86,6 +87,7 @@
       const path = await store.dialog.showSaveFileDialog({ title: 'Szenario speichern', file: { name: T.basename(store.path) || 'simulation.scenario.json' }, defaultPath: T.dirname(store.path || store.modelPath), filters: [ { name: 'JSON', extensions: [ 'json' ] } ] });
       if (path) await store.save(path);
     }) })));
+    children.push(h(UI.Button, { id: 'cm-open-workspace', icon: 'monitor', text: 'Simulation öffnen', onClick: () => store.openWorkspace?.() }));
     children.push(h('label', { class: 'cm-toggle', title: 'Ressourcen im Diagramm anzeigen' }, h('input', { id: 'cm-indicators', type: 'checkbox', checked: store.indicators, disabled: !store.ready || store.busy, onChange: event => { store.indicators = event.target.checked; store.markDirty(); } }), ' Ressourcenindikatoren'));
     children.push(h(UI.Toggle, { id: 'cm-global-probability-wedges', label: 'Wahrscheinlichkeitskeile', checked: store.probabilityWedges, disabled: !store.ready || store.busy, onChange: checked => { store.probabilityWedges = checked; store.markDirty(); } }));
     children.push(h(UI.Toggle, { id: 'cm-global-probability-indicators', label: 'Prozentwerte', checked: store.probabilityIndicators, disabled: !store.ready || store.busy, onChange: checked => { store.probabilityIndicators = checked; store.markDirty(); } }));
@@ -237,7 +239,26 @@
     };
   };
 
+  function WorkspaceMount({ store }) {
+    const ref = window.react.useRef();
+    window.react.useEffect(() => {
+      if (!store) return;
+      const node = ref.current;
+      const render = () => {
+        const panel = document.querySelector('.bio-properties-panel');
+        if (panel) for (const token of ['surface', 'surface-subtle', 'text', 'text-subtle', 'border-subtle', 'primary', 'focus', 'danger']) {
+          const value = getComputedStyle(panel).getPropertyValue('--bio-' + token).trim();
+          if (value) node.style.setProperty('--bio-' + token, value);
+        }
+        vendor.preact.root.render(h(UI.Workspace, { store }), node);
+      };
+      store.workspaceRender = render; render();
+      return () => { if (store.workspaceRender === render) store.workspaceRender = null; vendor.preact.root.render(null, node); };
+    }, [store]);
+    return window.react.createElement('div', { ref, className: 'cm-workspace-mount' }, !store && 'Öffnen Sie ein BPMN-Modell, um die Simulation zu konfigurieren.');
+  }
   function ScenarioFiles(props) {
+    const [activeStore, setActiveStore] = window.react.useState(null);
     window.react.useEffect(() => {
       const stores = new Map();
       const created = props.subscribe('bpmn.modeler.created', ({ modeler, tab }) => {
@@ -245,8 +266,21 @@
         stores.set(tab.id, store);
         store.io = props._getGlobal('fileSystem');
         store.dialog = props._getGlobal('dialog');
+        store.files = window.CaMundetFiles;
+        store.rememberScenario = path => props.config.setForFile({ path: store.modelPath }, 'camundet.activeScenario', path);
         store.modelPath = tab.file?.path || '';
         store.attach(modeler);
+        store.openWorkspace = () => { store.workspaceView = 'simulation'; store.changed(); props.triggerAction('open-panel', { tab: 'camundet' }); };
+        store.closeWorkspace = () => props.triggerAction('close-panel');
+        store.focusElement = id => {
+          const element = modeler.get('elementRegistry').get(id);
+          if (!element) return;
+          store.closeWorkspace(); store.ensureProperties?.();
+          modeler.get('selection').select(element);
+          modeler.get('canvas').scrollToElement?.(element);
+          requestAnimationFrame(() => { for (const group of document.querySelectorAll('[data-group-id^="group-camundet-"]')) if (!group.querySelector('.bio-properties-panel-group-entries').offsetHeight) group.querySelector('button').click(); });
+        };
+        if (props._getFromApp('state').activeTab.id === tab.id) setActiveStore(store);
         const dialogRoot = document.createElement('div');
         dialogRoot.className = 'cm-dialog-host';
         document.body.appendChild(dialogRoot);
@@ -266,6 +300,7 @@
           if (!panel || !panel.getBoundingClientRect().width) props.triggerAction('toggleProperties');
         };
         modeler.get('editorActions').register({
+          'camundet-workspace': () => store.openWorkspace(),
           'camundet-settings': () => store.openGeneral('settings'),
           'camundet-resources': () => store.openGeneral('resources'),
           'camundet-calendars': () => store.openGeneral('calendars')
@@ -274,7 +309,12 @@
           const answer = await store.dialog.show({ type: 'question', title: 'Ungespeicherte Szenarioänderungen', message: 'Möchten Sie die ungespeicherten Änderungen am Szenario verwerfen?', buttons: [ { id: 'discard', label: 'Änderungen verwerfen' }, { id: 'cancel', label: 'Abbrechen' } ] });
           return answer === 'discard';
         };
-        if (store.modelPath) store.load(store.modelPath.replace(/\.bpmn$/i, '') + '.scenario.json', true);
+        if (store.modelPath) {
+          props.config.getForFile({ path: store.modelPath }, 'camundet.activeScenario').then(async path => {
+            if (store.destroyed) return;
+            if (!await store.load(path || store.modelPath.replace(/\.bpmn$/i, '') + '.scenario.json', !path)) await store.refreshCatalog();
+          }).catch(error => { store.message = 'Die Szenarioauswahl konnte nicht geladen werden. ' + error.message; store.changed(); });
+        }
         modeler.on('diagram.destroy', () => { stores.delete(tab.id); vendor.preact.root.render(null, dialogRoot); dialogRoot.remove(); });
       });
       const saved = props.subscribe('tab.saved', ({ tab }) => {
@@ -285,9 +325,10 @@
         }
       });
       const focused = props.subscribe('app.focused', () => { for (const store of stores.values()) store.checkExternal(); });
-      return () => { created.cancel(); saved.cancel(); focused.cancel(); };
+      const active = props.subscribe('app.activeTabChanged', ({ activeTab }) => setActiveStore(stores.get(activeTab.id) || null));
+      return () => { created.cancel(); saved.cancel(); focused.cancel(); active.cancel(); };
     }, []);
-    return null;
+    return window.react.createElement(window.components.Fill, { slot: 'bottom-panel', id: 'camundet', label: 'CaMundet', priority: 10 }, window.react.createElement(WorkspaceMount, { store: activeStore }));
   }
 
   // Native Desktop Modeler registration contract, shared by Camunda 7 and 8.

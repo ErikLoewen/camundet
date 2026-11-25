@@ -31,20 +31,26 @@
         h(Info, { text: boundary ? 'Die Frist gilt nur für die Simulation. Ob der Timer unterbricht, bestimmt das unveränderte BPMN-Modell. Ohne Zeitvorgabe löst ein angehefteter Timer nicht aus.' : 'Diese Zeit gilt nur für die Simulation. Die Timerdefinition im BPMN-Modell bleibt unverändert.' })),
       h(UI.TimeFields, props), h(EventCalendar, props));
   }
-  function RunSettings({ store }) {
+  function RunSettings({ store, prefix = 'cm-run' }) {
     const [unit, setUnit] = useState('h');
     const factor = T.units[unit];
     const duration = store.runValue('duration');
     const starts = Array.from(store.nodes.values()).filter(A.start);
     const start = store.runValue('start');
     return h(UI.Section, { title: 'Simulationszeitraum' },
-      h(Field, { id: 'cm-run-start', label: 'Beginn mit Zeitzonenoffset', value: start, placeholder: '2026-11-24T08:00:00+01:00', disabled: !store.ready || store.busy, invalid: start !== undefined && !A.validStart(start), onChange: value => store.setRun('start', value || undefined) }),
+      h(Field, { id: prefix + '-start', label: 'Beginn mit Zeitzonenoffset', value: start, placeholder: '2026-11-24T08:00:00+01:00', disabled: !store.ready || store.busy, invalid: start !== undefined && !A.validStart(start), onChange: value => store.setRun('start', value || undefined) }),
       start !== undefined && !A.validStart(start) && h(Note, { error: true }, 'Bitte geben Sie ein gültiges Datum mit Uhrzeit und Zeitzonenoffset ein.'),
       h('div', { class: 'cm-time-pair' },
-        h(Field, { id: 'cm-run-duration', label: 'Simulationsdauer', type: 'number', min: 0, value: duration === undefined ? undefined : duration / factor, placeholder: 'Bis alle Fälle enden', disabled: !store.ready || store.busy, invalid: duration !== undefined && duration <= 0, onChange: value => store.setRun('duration', value === undefined ? undefined : value * factor) }),
-        h(Field, { id: 'cm-run-unit', label: 'Zeiteinheit', value: unit, options: [{ value: 's', label: 'Sekunden' }, { value: 'min', label: 'Minuten' }, { value: 'h', label: 'Stunden' }], onChange: setUnit })),
+        h(Field, { id: prefix + '-duration', label: 'Simulationsdauer', type: 'number', min: 0, value: duration === undefined ? undefined : duration / factor, placeholder: 'Bis alle Fälle enden', disabled: !store.ready || store.busy, invalid: duration !== undefined && duration <= 0, onChange: value => store.setRun('duration', value === undefined ? undefined : value * factor) }),
+        h(Field, { id: prefix + '-unit', label: 'Zeiteinheit', value: unit, options: [{ value: 's', label: 'Sekunden' }, { value: 'min', label: 'Minuten' }, { value: 'h', label: 'Stunden' }], onChange: setUnit })),
       duration !== undefined && duration <= 0 && h(Note, { error: true }, 'Die Simulationsdauer muss größer als 0 sein.'),
-      starts.map(element => h(Field, { key: element.id, id: 'cm-run-count-' + element.id, label: starts.length === 1 ? 'Maximale Prozessinstanzen' : 'Instanzen: ' + (element.businessObject.name || element.id), type: 'number', min: 1, step: 1,
+      h('div', { class: 'cm-grid' },
+        h(Field, { id: prefix + '-replications', label: 'Wiederholungen', type: 'number', min: 1, step: 1, value: store.runValue('replications'), placeholder: 'Nicht vorgegeben', disabled: !store.ready || store.busy, onChange: value => store.setRun('replications', value) }),
+        h(Field, { id: prefix + '-seed', label: 'Zufallsstartwert', type: 'number', step: 'any', value: store.runValue('seed'), placeholder: 'Nicht vorgegeben', disabled: !store.ready || store.busy, invalid: store.runValue('seed') !== undefined && !Number.isSafeInteger(store.runValue('seed')), onChange: value => store.setRun('seed', value) })),
+      store.runValue('seed') !== undefined && !Number.isSafeInteger(store.runValue('seed')) && h(Note, { error: true }, 'Der Zufallsstartwert muss eine ganze Zahl sein.'),
+      h(Field, { id: prefix + '-currency', label: 'Währung', value: store.runValue('currency'), placeholder: 'Zum Beispiel EUR', disabled: !store.ready || store.busy, invalid: store.runValue('currency') !== undefined && !/^[A-Z]{3}$/.test(store.runValue('currency')), onChange: value => store.setRun('currency', value || undefined) }),
+      store.runValue('currency') !== undefined && !/^[A-Z]{3}$/.test(store.runValue('currency')) && h(Note, { error: true }, 'Bitte geben Sie einen dreistelligen Währungscode ein, zum Beispiel EUR.'),
+      starts.map(element => h(Field, { key: element.id, id: prefix + '-count-' + element.id, label: starts.length === 1 ? 'Maximale Prozessinstanzen' : 'Instanzen: ' + (element.businessObject.name || element.id), type: 'number', min: 1, step: 1,
         value: store.elementValue(element.id, 'triggerCount'), placeholder: 'Ohne Begrenzung', disabled: !store.ready || store.busy, onChange: value => store.setElement(element.id, 'triggerCount', value) })),
       h(Info, { text: 'Die Instanzgrenze gilt je Startereignis. Eine begrenzte Dauer beendet die Simulation auch mit noch laufenden Fällen. Ohne Dauer endet sie, sobald alle erzeugten Fälle abgearbeitet sind.' }));
   }
