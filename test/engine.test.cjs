@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { SimulationService } = require('../plugin/simulation.cjs');
 const R = require('../src/results.js');
+const C = require('../src/comparison.js');
 
 test('local worker matches the unchanged official engine and supports cancellation', { timeout: 60000 }, async () => {
   const { simulate } = await import('@lila-modeler/engine');
@@ -36,6 +37,12 @@ test('local worker matches the unchanged official engine and supports cancellati
     const restored = await new SimulationService().latest(modelPath);
     assert.deepEqual(restored.result, expected);
     assert.equal(restored.id, actual.id);
+    const resultBeforeAnalysis = JSON.stringify(actual.result);
+    assert.ok(C.completed(restored));
+    for (const metric of C.processRows(restored, restored)) assert.equal(metric.absolute, 0);
+    for (const task of C.taskRows(restored, restored, 'frequency')) assert.equal(task.absolute, 0);
+    for (const resource of C.resourceRows(restored, restored)) assert.equal(resource.absolute, 0);
+    assert.equal(JSON.stringify(actual.result), resultBeforeAnalysis);
     const rows = R.tasks(restored);
     assert.equal(rows.length, Object.values(model.ir.nodes).filter(node => node.type === 'task').length);
     for (const task of rows) {

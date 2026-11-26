@@ -4,7 +4,7 @@ CaMundet ist ein eigenständiges Plugin für den Camunda Desktop Modeler zur qua
 
 ## Entwicklungsstand
 
-Stand: 25. November 2026. A01 bis A05 einschließlich der visuellen Korrekturen sind abgeschlossen. A06 bis A08 sind funktional umgesetzt. A08.1 überarbeitet das Analyse-Dashboard und die Szenario-Cards. Die freigegebene Diagramm-Heatmap bleibt unverändert; die visuelle Dashboard-Abnahme steht aus. A09 wurde nicht begonnen. Geprüfte Anwendung: **Camunda Desktop Modeler 5.51.0 unter Linux**.
+Stand: 26. November 2026. A01 bis A05 einschließlich der visuellen Korrekturen sind abgeschlossen. A06 bis A08 sind funktional umgesetzt. A08.1 ist abgeschlossen. A09 ergänzt den Vergleich echter abgeschlossener Läufe und eine zusätzliche Differenz-Heatmap; die Einzellauf-Heatmap bleibt erhalten. Die visuelle Abnahme von A09 steht aus. A10 wurde nicht begonnen. Geprüfte Anwendung: **Camunda Desktop Modeler 5.51.0 unter Linux**.
 
 **Simulation öffnen** im Properties Panel oder unter **Plugins > CaMundet** öffnet die integrierte Arbeitsumgebung im nativen Camunda-Panel. Dessen oberer Rand lässt sich nach oben ziehen, um mehr Platz zu erhalten. Die Navigation bietet Modellierung, Simulation und eine kompakte Übersicht echter Ergebnisse. Szenario-Cards zeigen Namen, Beschreibungen und Basisbeziehungen. Erstellen, Öffnen, Speichern, Umbenennen, Duplizieren, Ableiten und bestätigtes Verschieben in den Papierkorb verwenden native Szenariodateien mit getrennten Editor-Einstellungen. Details stehen in [Simulationsansicht und Szenarien](docs/SIMULATIONSANSICHT.md).
 
@@ -13,6 +13,8 @@ Stand: 25. November 2026. A01 bis A05 einschließlich der visuellen Korrekturen 
 **Ergebnisse** bietet Kennzahlen-Cards, native Zeitstatistiken, sortierbare Aufgaben mit Detailansicht, Ressourcenbalken und die Auswahl gespeicherter Läufe. Die unabhängig schaltbare Heatmap zeigt Bearbeitungszeit, Wartezeit, Aufgabenfixkosten oder Ausführungshäufigkeit direkt im unveränderten Diagramm. Fehlende Beobachtungen bleiben neutral; veränderte Eingabestände werden als veraltet gekennzeichnet. Nicht bereitgestellte Kennzahlen werden nicht geschätzt. Einzelheiten und Kennzahlendefinitionen stehen in [Ergebnisanalyse und Heatmaps](docs/ERGEBNISANALYSE.md).
 
 Das [Analyse-Dashboard](docs/ANALYSE-DASHBOARD.md) zeigt größere Kennzahlen, ein Instanzen-Ringdiagramm, Aufgabenzeiten und eine nachvollziehbare Kostenstruktur. Ausführliche Statistiken sind aufklappbar. Geldbeträge, Prozentwerte und Zeiten verwenden eine einheitliche Anzeigegenauigkeit; die Rohwerte bleiben unverändert.
+
+**Vergleich** stellt einen Referenzlauf und mehrere abgeschlossene Vergleichsläufe gegenüber. Kennzahlen-Cards, gruppierte Zeitbalken, Aufgaben- und Ressourcentabellen zeigen absolute und relative Änderungen. Parameterunterschiede und Warnungen begrenzen die Bewertung bei abweichenden Zeiträumen oder Instanzmengen. Die temporäre Differenz-Heatmap ordnet Aufgaben über BPMN-IDs zu. Sie behauptet keine statistische Signifikanz. Bedienung und echte Abnahmeläufe stehen in [Szenariovergleich](docs/SZENARIOVERGLEICH.md).
 
 Die Oberfläche ist in unabhängig aufklappbare Gruppen gegliedert:
 
@@ -67,7 +69,7 @@ ln -s /mnt/hdd/projects/camundet/plugin \
 
 Ein bestehendes Verzeichnis darf nicht überschrieben werden. Die lokale Verknüpfung wurde bei der Umbenennung aktualisiert. Das Plugin-Verzeichnis muss für den privaten Laufzeit-Bootstrap beschreibbar sein. Dessen temporäre Datei wird nicht in Git aufgenommen und beim regulären Beenden entfernt. Nach Änderungen am Hauptprozess-Plugin muss Camunda vollständig neu gestartet werden.
 
-Im Repository zuerst `npm ci --ignore-scripts`, danach `npm run build` ausführen. Dafür ist Node.js ab Version 22 erforderlich. Die Installation muss das Repository mit `plugin/`, `node_modules` und Lizenzhinweisen erhalten; `plugin/` allein genügt für die Engine nicht. Camunda liest das neue Bundle beim nächsten vollständigen Start ein. Die Simulation verwendet Camundas eingebettete Node-Laufzeit. `npm test` führt die bisherigen vier gezielten Prüfungen und einen echten Engine-Vergleich mit Worker-Abbruch aus.
+Im Repository zuerst `npm ci --ignore-scripts`, danach `npm run build` ausführen. Dafür ist Node.js ab Version 22 erforderlich. Die Installation muss das Repository mit `plugin/`, `node_modules` und Lizenzhinweisen erhalten; `plugin/` allein genügt für die Engine nicht. Camunda liest das neue Bundle beim nächsten vollständigen Start ein. Die Simulation verwendet Camundas eingebettete Node-Laufzeit. `npm test` führt sechs gezielte Prüfungen einschließlich echtem Engine-Vergleich mit Worker-Abbruch und Vergleichsrechnungen aus.
 
 ## Beispiel und praktische Abnahme
 
@@ -83,7 +85,7 @@ Die sechs praktischen A04.1-Prüfungen umfassen die Gruppen je Ebene, Ressourcen
 
 Geplant ist die lokale Integration des offiziellen Pakets `@lila-modeler/engine`. Die spätere Simulation innerhalb von Camunda soll weder eine zusätzliche Lila-Anwendung noch einen laufenden MCP-Server oder einen KI-Zugang benötigen. Lila MCP bleibt eine optionale Schnittstelle für OpenCode und andere kompatible Clients.
 
-Die zentrale Simulationsansicht, Szenarioverwaltung, lokale Engine-Ausführung und Ergebnisanalyse mit temporären Heatmaps sind implementiert. Szenariovergleiche sowie vollständiger Projektimport und -export stehen noch aus. CaMundet entwickelt keine eigene Simulationsengine, keinen Camunda-Fork und kein BPMN Kit. Der offene Rechtehinweis zu `bpmn-auto-layout` bleibt ein Blocker für die spätere Veröffentlichung.
+Die zentrale Simulationsansicht, Szenarioverwaltung, lokale Engine-Ausführung, Ergebnisanalyse und Szenariovergleiche mit temporären Heatmaps sind implementiert. Vollständiger Projektimport und -export stehen noch aus. CaMundet entwickelt keine eigene Simulationsengine, keinen Camunda-Fork und kein BPMN Kit. Der offene Rechtehinweis zu `bpmn-auto-layout` bleibt ein Blocker für die spätere Veröffentlichung.
 
 Details stehen in [Entwicklungsplanung](docs/MVP.md) und [Architektur](docs/ARCHITEKTUR.md). Für Beiträge gelten die [Anweisungen für Agenten](AGENTS.md).
 

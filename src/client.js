@@ -38,10 +38,10 @@
     eventBus.on('diagram.destroy', () => { UI.disposeHeatmap(store); store.destroyed = true; clearTimeout(store.simulationTimer); clearTimeout(store.resultCheckTimer); if (store.simulationRunning()) store.cancelSimulation(); });
     eventBus.on('commandStack.changed', () => { store.modelRevision = (store.modelRevision || 0) + 1; store.scheduleResultCheck(); });
     eventBus.on('import.done', () => { store.modelRevision = (store.modelRevision || 0) + 1; store.heatmapKey = null; store.scheduleResultCheck(); });
-    eventBus.on('element.hover', ({ element }) => { if (store.heatmapEnabled) UI.showHeatmapTooltip(store, (element.labelTarget || element).id); });
-    eventBus.on('element.out', () => { if (store.heatmapEnabled) store.modeler?.get('overlays').remove({ type: 'camundet-heat-tooltip' }); });
-    eventBus.on('element.click', ({ element }) => { const id = (element.labelTarget || element).id; if (store.heatmapEnabled && store.analysisRun?.nodeTypes?.[id] === 'task') { store.selectResultTask(id); store.openResults?.(); } });
-    eventBus.on('selection.changed', ({ newSelection }) => { if (newSelection?.length === 1 && store.analysisRun?.nodeTypes?.[newSelection[0].id] === 'task' && store.resultTask !== newSelection[0].id) store.selectResultTask(newSelection[0].id); });
+    eventBus.on('element.hover', ({ element }) => { if (store.heatmapEnabled || store.differenceMapActive()) UI.showHeatmapTooltip(store, (element.labelTarget || element).id); });
+    eventBus.on('element.out', () => { if (store.heatmapEnabled || store.differenceMapActive()) store.modeler?.get('overlays').remove({ type: 'camundet-heat-tooltip' }); });
+    eventBus.on('element.click', ({ element }) => { const id = (element.labelTarget || element).id, pair = store.comparisonPair(); if (store.differenceMapActive() && (pair.reference.nodeTypes?.[id] === 'task' || pair.candidate.nodeTypes?.[id] === 'task')) { store.selectComparisonTask(id); store.openResults?.(); } else if (!store.differenceMapActive() && store.heatmapEnabled && store.analysisRun?.nodeTypes?.[id] === 'task') { store.selectResultTask(id); store.openResults?.(); } });
+    eventBus.on('selection.changed', ({ newSelection }) => { const id = newSelection?.length === 1 ? newSelection[0].id : ''; if (store.differenceMapActive()) { if (store.comparisonTask !== id) store.selectComparisonTask(id); } else if (id && store.analysisRun?.nodeTypes?.[id] === 'task' && store.resultTask !== id) store.selectResultTask(id); });
     return store;
   }
   CaMundetScenario.$inject = [ 'eventBus' ];
@@ -280,6 +280,7 @@
         store.dialog = props._getGlobal('dialog');
         store.files = window.CaMundetFiles;
         store.rememberScenario = path => props.config.setForFile({ path: store.modelPath }, 'camundet.activeScenario', path);
+        store.rememberComparison = choice => props.config.setForFile({ path: store.modelPath }, 'camundet.comparison', choice);
         store.modelPath = tab.file?.path || '';
         store.attach(modeler);
         store.openWorkspace = () => { store.workspaceView = 'simulation'; store.changed(); props.triggerAction('open-panel', { tab: 'camundet' }); };
@@ -323,6 +324,11 @@
           return answer === 'discard';
         };
         if (store.modelPath) {
+          props.config.getForFile({ path: store.modelPath }, 'camundet.comparison').then(async choice => {
+            if (store.destroyed || !choice?.referenceId || !Array.isArray(choice.candidateIds)) return;
+            await store.setComparison(choice.referenceId, choice.candidateIds, choice.activeId, false);
+            store.resultSection = 'compare'; store.changed();
+          }).catch(error => { store.comparisonError = 'Die Vergleichsauswahl konnte nicht wiederhergestellt werden. ' + error.message; store.changed(); });
           props.config.getForFile({ path: store.modelPath }, 'camundet.activeScenario').then(async path => {
             if (store.destroyed) return;
             if (!await store.load(path || store.modelPath.replace(/\.bpmn$/i, '') + '.scenario.json', !path)) await store.refreshCatalog();

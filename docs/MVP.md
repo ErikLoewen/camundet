@@ -1,6 +1,6 @@
 # CaMundet: Entwicklungsplanung
 
-Stand: 25. November 2026. Die Umbenennung erhält die vorhandene Commit-Historie. Repository und lokales Projekt heißen `camundet`; das Produkt heißt CaMundet.
+Stand: 26. November 2026. Die Umbenennung erhält die vorhandene Commit-Historie. Repository und lokales Projekt heißen `camundet`; das Produkt heißt CaMundet.
 
 ## Bisherige Meilensteine
 
@@ -15,15 +15,16 @@ Die bisherigen A04-Abnahmeschritte stehen in [Benutzerführung und Wochenplanung
 
 A05.1 ist nach visueller Freigabe und Vergrößerung der Keile abgeschlossen. Zweigfarben gelten für Zahlenfelder, Regler, Verteilungsbalken und Diagrammindikatoren. Temporäre Keile folgen dem ersten Flusssegment und skalieren von 9 bis 27 px bei 100 Prozent Zoom. Ressourcenindikatoren, Keile und zusätzliche Prozentwerte sind unabhängig schaltbar.
 
-**A07 ist integriert und tatsächlich geprüft.** Die lokale Ausführung verwendet das offizielle Paket `@lila-modeler/engine@1.0.1` in einem isolierten Worker. Eingabesnapshots, Fortschritt, Abbruch, native Ergebnisdateien und kompakte Kennzahlen sind verfügbar. Der Referenzlauf mit 30 Wiederholungen und Seed 42 ist kennzahlengleich zur unveränderten Engine. CaMundet-Beispiel und Parameteränderung wurden in Camunda ausgeführt. Die visuelle und funktionale Abnahme steht aus. Details stehen in [Lokale Simulationsausführung](SIMULATIONSENGINE.md). A08 wurde nicht begonnen.
+**A07 ist integriert und tatsächlich geprüft.** Die lokale Ausführung verwendet das offizielle Paket `@lila-modeler/engine@1.0.1` in einem isolierten Worker. Eingabesnapshots, Fortschritt, Abbruch, native Ergebnisdateien und kompakte Kennzahlen sind verfügbar. Der Referenzlauf mit 30 Wiederholungen und Seed 42 ist kennzahlengleich zur unveränderten Engine. CaMundet-Beispiel und Parameteränderung wurden in Camunda ausgeführt. Die visuelle und funktionale Abnahme steht aus. Details stehen in [Lokale Simulationsausführung](SIMULATIONSENGINE.md).
 
 - **A08 ist implementiert und praktisch geprüft.** Der integrierte Analysebereich zeigt native Prozesskennzahlen, sortierbare Aufgabenanalysen, Ressourcenkennzahlen und gespeicherte Laufparameter. Temporäre Heatmaps verwenden vier tatsächlich verfügbare Aufgabenmetriken. Fehlende Beobachtungen und veraltete Eingabestände werden getrennt gekennzeichnet. Die Laufauswahl verändert weder Szenarien noch Ergebnisse. Die visuelle Abnahme steht aus. Details stehen in [Ergebnisanalyse und Heatmaps](ERGEBNISANALYSE.md).
 
-A08.1 überarbeitet Dashboard und Szenario-Cards mit größeren Kennzahlen, Ring- und Balkendiagrammen, einheitlicher Zahlenformatierung und kompakter Navigation. Die Statistiken bleiben aufklappbar erhalten. Engine und Diagramm-Heatmap bleiben unverändert. Die visuelle Abnahme steht aus. Siehe [Analyse-Dashboard](ANALYSE-DASHBOARD.md).
+A08.1 ist abgeschlossen. Dashboard und Szenario-Cards verwenden größere Kennzahlen, Ring- und Balkendiagramme, einheitliche Zahlenformatierung und kompakte Navigation. Die Statistiken bleiben aufklappbar erhalten. Engine und Einzellauf-Heatmap bleiben unverändert. Siehe [Analyse-Dashboard](ANALYSE-DASHBOARD.md).
+
+**A09 ist implementiert und mit echten Läufen praktisch geprüft.** Ein Referenzlauf und mehrere abgeschlossene Vergleichsläufe liefern Kennzahlen-Cards, gruppierte Zeitbalken, Aufgaben- und Ressourcenvergleiche sowie nachvollziehbare Parameterunterschiede. Absolute und relative Änderungen berücksichtigen fehlende Werte, Nullreferenzen und Währungen. Eine temporäre Differenz-Heatmap ergänzt die bestehende Einzellauf-Heatmap. Zwei tatsächlich simulierte Kapazitätsvarianten und ein kurzer Lauf prüfen Vergleich, Referenzwechsel und eingeschränkte Vergleichbarkeit. Die visuelle Abnahme steht aus. Details stehen in [Szenariovergleich](SZENARIOVERGLEICH.md).
 
 ## Geplante Meilensteine
 
-- **A09:** Die vorhandene Szenarioverwaltung um IST-SOLL-Vergleiche mit nachvollziehbaren Eingabeständen und echten Ergebnissen ergänzen. Die optionale MCP-Anbindung für agentisches Arbeiten berücksichtigen.
 - **A10:** Paketierung und Installation unter Linux und Windows dokumentieren. Tatsächlich getestete Plattformen ausweisen. Engine-Lizenz, NOTICE-Dateien und Rechte an Beispieldaten vor einer Veröffentlichung prüfen.
 
 Der Auftrag für A06 wurde auf die zentrale Arbeitsumgebung und Szenarioverwaltung ausgerichtet. Vollständiger Projektimport und -export einschließlich Dateibündelung bleiben offen; sie wurden nicht vorgezogen. Die übrigen späteren Funktionen sind bis einschließlich A06 nur architektonisch berücksichtigt, nicht implementiert. Einzelheiten stehen in [Architektur](ARCHITEKTUR.md).

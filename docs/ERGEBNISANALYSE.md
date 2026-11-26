@@ -1,6 +1,6 @@
 # Ergebnisanalyse und Heatmaps
 
-A08 erweitert die integrierte Ergebnisansicht. Die Berechnung verwendet unverändert `@lila-modeler/engine@1.0.1` über die lokale A07-Schnittstelle. Es gibt keine künstlichen Ergebnisse, keine neue Simulationslogik und keinen IST-SOLL-Vergleich. A09 wurde nicht begonnen.
+A08 erweitert die integrierte Ergebnisansicht. Die Berechnung verwendet unverändert `@lila-modeler/engine@1.0.1` über die lokale A07-Schnittstelle. Es gibt keine künstlichen Ergebnisse und keine neue Simulationslogik. Der ab A09 ergänzte Vergleich gespeicherter Läufe steht in [Szenariovergleich](SZENARIOVERGLEICH.md).
 
 Die visuelle Überarbeitung ab A08.1 beschreibt [Analyse-Dashboard](ANALYSE-DASHBOARD.md). Die nachfolgenden Kennzahlendefinitionen und fachlichen Grenzen bleiben gültig.
 
@@ -49,7 +49,7 @@ Die Ressourcenübersicht verwendet die aufgezeichneten Profile. Vorhandene Resso
 
 ## Läufe und Aktualität
 
-Die Laufauswahl erfasst vorhandene Läufe des geöffneten Modells aus dessen `.camundet-runs/`-Verzeichnis sowie Läufe des aktuellen Prozesses. Datum, Szenario, Status und gekürzte Lauf-ID unterscheiden die Einträge. Abgebrochene Läufe mit nativem Teilergebnis sind auswertbar und sichtbar gekennzeichnet; Läufe ohne Ergebnis sind nicht auswählbar. Der ausgewertete Lauf bleibt vom aktiven Szenario und von einer gleichzeitig laufenden Simulation getrennt. Ein Szenariovergleich wird nicht vorgenommen.
+Die Laufauswahl erfasst vorhandene Läufe des geöffneten Modells aus dessen `.camundet-runs/`-Verzeichnis sowie Läufe des aktuellen Prozesses. Datum, Szenario und gegebenenfalls Status unterscheiden die Einträge; interne IDs stehen seit A08.1 ausschließlich in den Laufdetails. Abgebrochene Läufe mit nativem Teilergebnis sind einzeln auswertbar und sichtbar gekennzeichnet, aber für den A09-Vergleich nicht zulässig. Läufe ohne Ergebnis sind nicht auswählbar. Der ausgewertete Lauf bleibt vom aktiven Szenario und von einer gleichzeitig laufenden Simulation getrennt.
 
 **Laufparameter** zeigt die tatsächlichen Eingaben, Zeitpunkte und die Lauf-ID. Aufgezeichnete, von der Engine normalisierte Angaben sind zusätzlich einsehbar. Die Eingaben enthalten vollständig aufgelöste Szenario- und Aufgabenvererbung. Frühere A07-Läufe werden ohne Umschreiben ihrer Dateien eingelesen. Falls ihre Aufgaben-Typzuordnung fehlt, liefert der offizielle BPMN-Parser diese aus dem gespeicherten Modell nach.
 

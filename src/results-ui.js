@@ -168,7 +168,7 @@
       h(Note, null, run.outputPath ? 'Laufdateien: ' + run.outputPath : 'Die Laufdateien wurden nicht vollständig gespeichert.'));
   }
   function Results({ store }) {
-    const run = runOf(store), rows = R.tasks(run);
+    const run = runOf(store), rows = R.tasks(run), comparing = store.resultSection === 'compare';
     const status = { completed: 'Abgeschlossen', cancelled: 'Abgebrochen', failed: 'Fehlgeschlagen', running: 'Läuft', cancelling: 'Abbruch angefordert' };
     const runs = [...store.runs];
     if (run && !runs.some(item => item.id === run.id)) runs.unshift({ ...run, hasResult: Boolean(run.result) });
@@ -181,18 +181,19 @@
     return h('div', { class: 'cm-results', id: 'cm-results' },
       h('div', { class: 'cm-analysis-toolbar' },
         h('div', { class: 'cm-analysis-title' }, h('h2', null, 'Prozessanalyse')),
-        h(Field, { id: 'cm-result-run', label: 'Simulationslauf', value: run?.id || '', disabled: store.runLoading, options: [{ value: '', label: 'Lauf auswählen', disabled: true }, ...runs.map(item => ({ value: item.id, label: labels.get(item.id), disabled: !item.hasResult }))], onChange: id => store.selectRun(id) }),
+        !comparing && h(Field, { id: 'cm-result-run', label: 'Simulationslauf', value: run?.id || '', disabled: store.runLoading, options: [{ value: '', label: 'Lauf auswählen', disabled: true }, ...runs.map(item => ({ value: item.id, label: labels.get(item.id), disabled: !item.hasResult }))], onChange: id => store.selectRun(id) }),
         h(Button, { icon: 'reset', title: 'Simulationsläufe aktualisieren', disabled: store.runsLoading, onClick: () => store.refreshRuns() })),
       store.runsError && h(Note, { error: true }, store.runsError),
-      !run?.result ? h(Note, null, 'Wählen Sie einen abgeschlossenen Lauf oder starten Sie eine Simulation.') : h('div', null,
-        h(Freshness, { store, run }),
+      !run?.result && !comparing ? h('div', null, h(Button, { text: 'Vergleich', onClick: () => set(store, 'resultSection', 'compare') }), h(Note, null, 'Wählen Sie einen abgeschlossenen Lauf oder starten Sie eine Simulation.')) : h('div', null,
+        !comparing && h(Freshness, { store, run }),
         h('div', { class: 'cm-result-control-row' },
-          h('nav', { class: 'cm-actions cm-result-tabs cm-subnav', 'aria-label': 'Ergebnisanalysen' }, [['overview', 'Überblick'], ['tasks', 'Aufgaben (' + rows.length + ')'], ['resources', 'Ressourcen (' + Object.keys(run.result.resources).length + ')'], ['parameters', 'Laufdetails']].map(([value, label]) => h(Button, { key: value, text: label, primary: store.resultSection === value, current: store.resultSection === value, onClick: () => set(store, 'resultSection', value) }))),
-          h('div', { class: 'cm-result-display-controls' }, h(Toggle, { id: 'cm-heatmap-enabled', label: 'Heatmap', checked: Boolean(store.heatmapEnabled), onChange: value => set(store, 'heatmapEnabled', value) }),
+          h('nav', { class: 'cm-actions cm-result-tabs cm-subnav', 'aria-label': 'Ergebnisanalysen' }, [['overview', 'Überblick'], ['tasks', 'Aufgaben (' + rows.length + ')'], ['resources', 'Ressourcen (' + Object.keys(run?.result?.resources || {}).length + ')'], ['compare', 'Vergleich'], ['parameters', 'Laufdetails']].map(([value, label]) => h(Button, { key: value, text: label, primary: store.resultSection === value, current: store.resultSection === value, onClick: () => set(store, 'resultSection', value) }))),
+          h('div', { class: 'cm-result-display-controls' }, !comparing && h(Toggle, { id: 'cm-heatmap-enabled', label: store.differenceMapActive() ? 'Differenz-Heatmap' : 'Heatmap', checked: store.differenceMapActive() || Boolean(store.heatmapEnabled), onChange: value => { if (store.differenceMapActive()) store.comparisonHeatmapEnabled = value; else store.heatmapEnabled = value; store.changed(); } }),
             h('details', { class: 'cm-display-settings', onKeyDown: event => { if (event.key === 'Escape') { event.currentTarget.open = false; event.currentTarget.querySelector('summary').focus(); } } }, h('summary', null, h(UI.Icon, { name: 'settings' }), 'Darstellung'), h('div', { class: 'cm-display-settings-body' },
-              h(HeatmapControls, { store, run, rows, hideToggle: true }),
+              !comparing && !store.differenceMapActive() && h(HeatmapControls, { store, run, rows, hideToggle: true }),
+              !comparing && store.differenceMapActive() && h(Note, null, 'Die Differenzmetrik wählen Sie im Reiter Vergleich.'),
               h(Field, { id: 'cm-result-time-unit', label: 'Zeitanzeige', value: store.resultTimeUnit, options: [['auto', 'Automatisch'], ['s', 'Sekunden'], ['min', 'Minuten'], ['h', 'Stunden'], ['day', 'Tage']].map(([value, label]) => ({ value, label })), onChange: value => set(store, 'resultTimeUnit', value) }))))),
-        store.resultSection === 'tasks' ? h(TaskAnalysis, { store, run, rows }) : store.resultSection === 'resources' ? h(Resources, { store, run }) : store.resultSection === 'parameters' ? h(Parameters, { run }) : h(Overview, { store, run })));
+        comparing ? h(UI.Comparison, { store }) : !run?.result ? h(Note, null, 'Kein Einzellauf ausgewählt.') : store.resultSection === 'tasks' ? h(TaskAnalysis, { store, run, rows }) : store.resultSection === 'resources' ? h(Resources, { store, run }) : store.resultSection === 'parameters' ? h(Parameters, { run }) : h(Overview, { store, run })));
   }
   UI.Results = Results;
 })();

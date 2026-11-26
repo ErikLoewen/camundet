@@ -13,7 +13,7 @@ Das Dashboard ergänzt ausschließlich Visualisierungen vorhandener Ergebnisse:
 - Ressourcenbalken verwenden native Auslastungen sowie die bestehenden Profilfarben und Symbole. Ein Profilzugriff bleibt möglich. Hohe Auslastung wird nicht als Beweis für einen Engpass gewertet.
 - Die Kostenstruktur verwendet Aufgabenfixkosten und die nativen festen sowie zeitabhängigen Ressourcenkosten. Der zusammengesetzte Balken erscheint nur, wenn diese vorhandenen Bestandteile die Gesamtkosten bis auf eine kleine Gleitkommatoleranz erklären. Andernfalls wird die unvollständige Zuordnung genannt. Es gibt keinen erfundenen Restbetrag und keine Verteilung von Ressourcenkosten auf einzelne Aufgaben.
 
-Ausführliche Prozess- und Aufgabenstatistiken bleiben in aufklappbaren Detailbereichen erhalten. Die gemeinsamen Komponenten `MetricCard`, `ChartCard`, `Ring`, `Value` und `Bar` stehen in `src/ui.js`. Sie erhalten Daten und Beschriftungen von außen. Dadurch können spätere Analysen dieselben Darstellungsbausteine und einen eigenen Laufkontext verwenden. Ein IST-SOLL-Vergleich oder eine A09-Funktion wurde nicht implementiert.
+Ausführliche Prozess- und Aufgabenstatistiken bleiben in aufklappbaren Detailbereichen erhalten. Die gemeinsamen Komponenten `MetricCard`, `ChartCard`, `Ring`, `Value` und `Bar` stehen in `src/ui.js`. Sie erhalten Daten und Beschriftungen von außen. A09 verwendet dieselben Bausteine mit einem eigenen Laufkontext; siehe [Szenariovergleich](SZENARIOVERGLEICH.md).
 
 ## Zahlen und Einheiten
 
@@ -42,4 +42,4 @@ Die echte Modeler-Oberfläche wurde mit dem vorhandenen abgeschlossenen Lauf `05
 
 Geprüft wurden eine normale Ansichtsgröße von 1440 × 900 px und native Panelhöhen von 320 sowie 640 px. Der Panelrand wurde über die vorhandene Größenverstellung bedient. Die verfügbare Inhaltsfläche betrug dabei 288 beziehungsweise 608 px. Die Kennzahlen wechselten von 32 auf 24 px und der Ring von 160 auf 112 px. Zusätzlich blieben alle vier Analysebereiche bei 340 px Breite ohne horizontalen Überlauf; auch die Darstellungseinstellungen blieben innerhalb des Panels. Das Ringdiagramm, die Zeitbalken, Ressourcenfarben, Kostenstruktur, aufklappbare Statistik und Szenario-Cards verwenden tatsächliche Lauf- und Szenariodaten. Die fünf vorhandenen gezielten Tests bleiben erfolgreich. Es wurden keine Diagrammabhängigkeiten oder zusätzlichen Testsuiten eingeführt.
 
-Die visuelle Abnahme durch den Benutzer steht aus. Der bekannte Rechtehinweis zu `bpmn-auto-layout` bleibt ein Blocker für die spätere Veröffentlichung. Kein Push und kein Beginn von A09.
+A08.1 ist abgeschlossen. A09 ergänzt darauf aufbauend den eigenständigen Vergleichsreiter, ohne das Dashboard erneut grundlegend zu überarbeiten. Der bekannte Rechtehinweis zu `bpmn-auto-layout` bleibt ein Blocker für die spätere Veröffentlichung. Es wurde nichts gepusht.

@@ -4,6 +4,7 @@
   const P = typeof module === 'undefined' ? root.CaMundetProject : require('./project.js');
   const A = typeof module === 'undefined' ? root.CaMundetArrivals : require('./arrivals.js');
   const R = typeof module === 'undefined' ? root.CaMundetResults : require('./results.js');
+  const C = typeof module === 'undefined' ? root.CaMundetComparison : require('./comparison.js');
   class WorkspaceStore extends P.ProjectStore {
     constructor(notify) { super(notify); this.catalog = []; this.folders = new Set(); this.workspaceView = 'simulation'; this.runs = []; this.resultSection = 'overview'; this.heatmapMetric = 'waiting'; this.resultTimeUnit = 'auto'; }
     async load(path, allowMissing = false) {
@@ -76,6 +77,55 @@
       finally { this.runLoading = false; if (!this.destroyed) this.changed(); }
     }
     showResults() { this.workspaceView = 'results'; this.refreshRuns(); this.scheduleResultCheck(); this.changed(); }
+    async setComparison(referenceId, candidateIds = [], activeId, remember = true) {
+      if (this.comparisonLoading) return;
+      const ids = [...new Set(candidateIds)].filter(id => id !== referenceId);
+      this.comparisonLoading = true; this.comparisonError = ''; this.changed();
+      try {
+        const runs = await Promise.all([...new Set([referenceId, ...ids].filter(Boolean))].map(id => this.files.request('simulation/read', { modelPath: this.modelPath, id })));
+        if (runs.some(run => !C.completed(run))) throw new Error('Für den Vergleich sind ausschließlich abgeschlossene Läufe ohne Abbruch zulässig.');
+        if (this.destroyed) return;
+        this.comparisonRuns = new Map(runs.map(run => [run.id, run]));
+        this.comparisonReference = referenceId; this.comparisonCandidates = ids;
+        this.comparisonActive = ids.includes(activeId) ? activeId : ids[0] || '';
+        await this.checkComparisonModel();
+        if (remember) await this.rememberComparison?.({ referenceId, candidateIds: ids, activeId: this.comparisonActive });
+      } catch (error) { this.comparisonError = 'Der Vergleich konnte nicht geladen werden. ' + error.message; }
+      finally { this.comparisonLoading = false; if (!this.destroyed) this.changed(); }
+    }
+    async changeReference(id) {
+      const previous = this.comparisonReference;
+      const ids = (this.comparisonCandidates || []).map(candidate => candidate === id ? previous : candidate).filter(Boolean);
+      return this.setComparison(id, ids, this.comparisonActive);
+    }
+    comparisonPair() {
+      const reference = this.comparisonRuns?.get(this.comparisonReference), candidate = this.comparisonRuns?.get(this.comparisonActive);
+      return C.completed(reference) && C.completed(candidate) ? { reference, candidate } : null;
+    }
+    selectComparisonTask(id, focus = false) {
+      const pair = this.comparisonPair();
+      if (!pair || !(pair.reference.nodeTypes?.[id] === 'task' || pair.candidate.nodeTypes?.[id] === 'task')) return;
+      this.comparisonTask = id; this.comparisonSection = 'tasks'; this.resultSection = 'compare';
+      const element = this.modeler?.get('elementRegistry').get(id);
+      if (element) {
+        const selection = this.modeler.get('selection');
+        if (selection.get().length !== 1 || selection.get()[0].id !== id) selection.select(element);
+        if (focus) this.modeler.get('canvas').scrollToElement?.(element);
+      }
+      this.changed();
+    }
+    differenceMapActive() { return Boolean(this.comparisonHeatmapEnabled && this.comparisonPair()); }
+    async checkComparisonModel() {
+      const pair = this.comparisonPair(), revision = this.modelRevision || 0;
+      if (!pair || !this.modeler || this.destroyed) return;
+      let state = 'unknown';
+      try {
+        const { xml } = await this.modeler.saveXML({ format: true });
+        state = R.modelEqual(xml, pair.reference.modelXml) && R.modelEqual(xml, pair.candidate.modelXml) ? 'current' : 'different';
+      } catch { /* Keep historical results available if the current diagram cannot be serialized. */ }
+      if (this.destroyed || revision !== (this.modelRevision || 0) || this.comparisonPair()?.reference !== pair.reference || this.comparisonPair()?.candidate !== pair.candidate) return;
+      this.comparisonModelState = state; this.changed();
+    }
     selectResultTask(id, focus = false) {
       if (this.analysisRun?.nodeTypes?.[id] !== 'task') return;
       this.resultTask = id; this.resultSection = 'tasks';
@@ -90,9 +140,10 @@
     scheduleResultCheck() {
       clearTimeout(this.resultCheckTimer);
       this.resultCheckVersion = (this.resultCheckVersion || 0) + 1;
-      if (!this.analysisRun?.result || !this.modeler || this.destroyed) return;
-      this.resultFreshness = { state: 'checking', reasons: [] };
-      this.resultCheckTimer = setTimeout(() => this.checkResultFreshness(), 180);
+      if ((!this.analysisRun?.result && !this.comparisonPair()) || !this.modeler || this.destroyed) return;
+      if (this.analysisRun?.result) this.resultFreshness = { state: 'checking', reasons: [] };
+      if (this.comparisonPair()) this.comparisonModelState = 'checking';
+      this.resultCheckTimer = setTimeout(() => { this.checkResultFreshness(); this.checkComparisonModel(); }, 180);
     }
     async checkResultFreshness() {
       const run = this.analysisRun;

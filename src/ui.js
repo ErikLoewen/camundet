@@ -28,7 +28,9 @@
     waiting: [ 'M6 3h12M6 21h12M8 3v5l4 4-4 4v5M16 3v5l-4 4 4 4v5' ],
     coins: [ 'M20 6c0 2-4 3-8 3S4 8 4 6s4-3 8-3 8 1 8 3z', 'M4 6v6c0 2 4 3 8 3s8-1 8-3V6M4 12v6c0 2 4 3 8 3s8-1 8-3v-6' ],
     check: [ 'M20 6 9 17l-5-5' ],
-    branch: [ 'M6 3v12c0 4 12 4 12 0V9M3 6l3-3 3 3M15 12l3-3 3 3' ]
+    branch: [ 'M6 3v12c0 4 12 4 12 0V9M3 6l3-3 3 3M15 12l3-3 3 3' ],
+    up: [ 'M12 20V4M6 10l6-6 6 6' ],
+    down: [ 'M12 4v16M6 14l6 6 6-6' ]
   };
   function Icon({ name = 'user', size = 16 }) {
     return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },

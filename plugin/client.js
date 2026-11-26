@@ -927,10 +927,131 @@
 
 (function(root) {
   'use strict';
+  const R = typeof module === 'undefined' ? root.CaMundetResults : require('./results.js');
+  const processMetrics = {
+    cycle: { label: 'Ø Durchlaufzeit', unit: 'time', direction: 'lower', path: 'cycleTime.mean', observed: true },
+    waiting: { label: 'Ø Wartezeit', unit: 'time', direction: 'lower', path: 'waitTime.mean', observed: true },
+    caseCost: { label: 'Ø Prozesskosten', unit: 'cost', direction: 'lower', path: 'costPerCase', observed: true },
+    totalCost: { label: 'Gesamtkosten', unit: 'cost', direction: 'context', path: 'totalCost' },
+    completed: { label: 'Abgeschlossene Instanzen', unit: 'count', direction: 'context', path: 'completed' },
+    inFlight: { label: 'Nicht abgeschlossene Instanzen', unit: 'count', direction: 'context', path: 'inFlight' },
+    throughput: { label: 'Durchsatz', unit: 'rate', direction: 'higher', path: 'throughputPerHour' }
+  };
+  const taskMetrics = Object.fromEntries(Object.entries(R.metrics).map(([key, spec]) => [key, { ...spec, direction: ['processing', 'waiting'].includes(key) ? 'lower' : 'context' }]));
+  const statusLabels = { paired: 'Zugeordnet', added: 'Hinzugefügt', removed: 'Entfernt', type: 'Elementtyp geändert', missing: 'Keine gemeinsame Beobachtung', unmapped: 'Nicht in den ausgewählten Läufen', currency: 'Währung nicht vergleichbar' };
+  const completed = run => run?.status === 'completed' && run.result && !run.result.cancelled;
+  const parameters = run => run?.normalizedParameters || run?.parameters || {};
+  const currencyMatches = (a, b) => Boolean(/^[A-Z]{3}$/.test(a?.currency || '') && a.currency === b?.currency);
+  const get = (object, path) => path.split('.').reduce((value, key) => value?.[key], object);
+  function delta(reference, value) {
+    if (!R.finite(reference) || !R.finite(value)) return { reference, value, absolute: null, relative: null, reason: 'missing', unchanged: false };
+    const absolute = value - reference;
+    if (!R.finite(absolute)) return { reference, value, absolute: null, relative: null, reason: 'range', unchanged: false };
+    const relative = reference === 0 ? null : absolute / Math.abs(reference);
+    return { reference, value, absolute, relative: R.finite(relative) ? relative : null, reason: reference === 0 ? 'zero' : !R.finite(relative) ? 'range' : '', unchanged: Math.abs(absolute) <= 8 * Number.EPSILON * Math.max(1, Math.abs(reference), Math.abs(value)) };
+  }
+  function differences(a, b, path = '', output = []) {
+    if (R.equal(a, b)) return output;
+    const object = value => value && typeof value === 'object' && !Array.isArray(value);
+    if (object(a) && object(b)) {
+      for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) differences(a[key], b[key], path ? path + '.' + key : key, output);
+    } else output.push({ path, reference: a, value: b });
+    return output;
+  }
+  function arrivals(run) {
+    return Object.fromEntries(Object.entries(run?.nodeTypes || {}).filter(([, type]) => type === 'start').map(([id]) => [id, parameters(run).elements?.[id] || {}]));
+  }
+  function compatibility(a, b) {
+    const pa = parameters(a), pb = parameters(b), ra = pa.run || {}, rb = pb.run || {}, warnings = [];
+    let restricted = false, cohort = false;
+    const warn = (text, limits = false) => { warnings.push(text); restricted = restricted || limits; };
+    if (!a?.parameters || !b?.parameters) warn('Mindestens ein Lauf enthält keinen vollständigen Parameterstand.', true);
+    if (!R.modelEqual(a?.modelXml, b?.modelXml)) warn('Die gespeicherten BPMN-Modelle unterscheiden sich. Gleiche IDs allein bestätigen keine gleiche Prozesssemantik.', true);
+    if (a?.engineVersion !== b?.engineVersion || !a?.engineVersion || !b?.engineVersion) warn('Engine-Versionen unterscheiden sich oder sind nicht dokumentiert.', true);
+    for (const [key, label] of [['start', 'Simulationsbeginn'], ['duration', 'Simulationsdauer'], ['warmup', 'Aufwärmphase']]) if (!R.equal(ra[key], rb[key])) warn(label + ' unterscheidet sich.', true);
+    if (!R.equal(arrivals(a), arrivals(b))) warn('Ankünfte oder Instanzgrenzen unterscheiden sich.', true);
+    const routing = run => Object.fromEntries(Object.entries(parameters(run).elements || {}).filter(([, element]) => element?.probability !== undefined).map(([id, element]) => [id, element.probability]));
+    if (!R.equal(routing(a), routing(b))) warn('Verzweigungswahrscheinlichkeiten unterscheiden sich. Die Arbeitsmischung kann abweichen.', true);
+    if (!R.equal(pa.elements, pb.elements)) warn('Elementparameter unterscheiden sich. Die vollständigen effektiven Änderungen stehen unter Parameter.');
+    if (!R.equal(pa.calendars, pb.calendars)) warn('Arbeitszeitkalender unterscheiden sich.', true);
+    if (!R.equal(ra.replications, rb.replications)) warn('Die Anzahl der Wiederholungen unterscheidet sich. Die Unsicherheit kann unterschiedlich sein.');
+    if (!R.equal(ra.seed, rb.seed)) warn('Die Zufallsstartwerte unterscheiden sich. Beobachtete Änderungen können auch zufallsbedingt sein.');
+    if (ra.seed === undefined || rb.seed === undefined) warn('Mindestens ein Zufallsstartwert ist nicht ausdrücklich dokumentiert.');
+    if (!currencyMatches(a, b)) warn('Währungen fehlen oder unterscheiden sich. Monetäre Veränderungen werden nicht berechnet.');
+    if (!R.equal(pa.resources, pb.resources)) warn('Ressourcenparameter unterscheiden sich. Auslastung muss zusammen mit Kapazität und Kalender betrachtet werden.');
+    if (Object.values(arrivals(a)).some(value => value.triggerCount !== undefined) || Object.values(arrivals(b)).some(value => value.triggerCount !== undefined)) warn('Instanzbegrenzte Läufe können vor der angegebenen Dauer enden. Der native Durchsatz verwendet das tatsächlich beobachtete Zeitfenster.');
+    if (!R.equal(a?.result?.process?.started, b?.result?.process?.started)) warn('Die beobachteten Instanzzahlen unterscheiden sich. Summen und Durchsatz haben möglicherweise eine andere Bezugsmenge.', true);
+    if (!R.equal(a?.result?.process?.completed, b?.result?.process?.completed)) { cohort = true; warn('Die Zahl abgeschlossener Instanzen unterscheidet sich. Zeit- und Fallkostenmittel können unterschiedliche Teilmengen beschreiben.'); }
+    return { warnings, restricted, cohort, currency: currencyMatches(a, b), changes: differences({ ...pa, name: undefined, description: undefined, model: undefined, $schema: undefined }, { ...pb, name: undefined, description: undefined, model: undefined, $schema: undefined }) };
+  }
+  function evaluate(change, spec, policy, observedCohort = false) {
+    if (change.absolute === null) return 'unavailable';
+    if (change.unchanged) return 'unchanged';
+    if (spec.direction === 'context' || policy.restricted || (observedCohort && policy.cohort)) return 'neutral';
+    return (spec.direction === 'lower' ? change.absolute < 0 : change.absolute > 0) ? 'improved' : 'worsened';
+  }
+  function processRows(a, b, policy = compatibility(a, b)) {
+    return Object.entries(processMetrics).map(([key, spec]) => {
+      const value = run => spec.observed && (!(run?.result?.process?.completed > 0) || run.result.replications?.kpis?.['process.' + spec.path]?.n === 0) ? null : key === 'throughput' && parameters(run).run?.duration !== undefined && parameters(run).run.duration <= (parameters(run).run.warmup || 0) ? null : get(run?.result?.process, spec.path);
+      const reference = value(a), next = value(b);
+      const change = spec.unit === 'cost' && !policy.currency ? { reference, value: next, absolute: null, relative: null, reason: 'currency' } : delta(reference, next);
+      return { key, ...spec, ...change, tone: evaluate(change, spec, policy, Boolean(spec.observed)) };
+    });
+  }
+  function taskState(a, b, id) {
+    const left = a.nodeTypes?.[id], right = b.nodeTypes?.[id];
+    if (left === 'task' && right === 'task') return 'paired';
+    if (left === 'task') return right ? 'type' : 'removed';
+    if (right === 'task') return left ? 'type' : 'added';
+    return 'missing';
+  }
+  function taskRows(a, b, metric = 'waiting', policy = compatibility(a, b)) {
+    const aa = new Map(R.tasks(a).map(task => [task.id, task])), bb = new Map(R.tasks(b).map(task => [task.id, task]));
+    const value = task => !task ? null : metric === 'frequency' ? task.raw.completed : metric === 'cost' ? task.raw.fixedCostTotal : task[metric];
+    const ids = [...new Set([...aa.keys(), ...bb.keys(), ...Object.entries(a.nodeTypes || {}).filter(([, type]) => type === 'task').map(([id]) => id), ...Object.entries(b.nodeTypes || {}).filter(([, type]) => type === 'task').map(([id]) => id)])];
+    return ids.map(id => {
+      const left = aa.get(id), right = bb.get(id);
+      let state = taskState(a, b, id);
+      const reference = value(left), next = value(right);
+      if (state === 'paired' && (!R.finite(reference) || !R.finite(next))) state = 'missing';
+      if (state === 'paired' && metric === 'cost' && !policy.currency) state = 'currency';
+      const change = state === 'paired' ? delta(reference, next) : { reference, value: next, absolute: null, relative: null, reason: state };
+      const taskPolicy = { ...policy, cohort: policy.cohort || !R.equal(left?.raw.completed, right?.raw.completed) };
+      return { id, name: right?.name || left?.name || b.labels?.elements?.[id] || a.labels?.elements?.[id] || id, state, left, right, ...change, tone: state === 'paired' ? evaluate(change, taskMetrics[metric], taskPolicy, true) : 'unavailable' };
+    });
+  }
+  function resourceRows(a, b, key = 'utilization', policy = compatibility(a, b)) {
+    const aa = a.result.resources || {}, bb = b.result.resources || {};
+    return [...new Set([...Object.keys(aa), ...Object.keys(bb)])].map(id => {
+      let state = aa[id] && bb[id] ? 'paired' : aa[id] ? 'removed' : 'added';
+      const reference = aa[id]?.[key], value = bb[id]?.[key];
+      if (state === 'paired' && /Cost|fixedCost/.test(key) && !policy.currency) state = 'currency';
+      const change = state === 'paired' ? delta(reference, value) : { reference, value, absolute: null, relative: null, reason: state };
+      return { id, name: b.labels?.resources?.[id] || a.labels?.resources?.[id] || id, state, ...change, tone: change.absolute === null ? 'unavailable' : change.unchanged ? 'unchanged' : 'neutral' };
+    });
+  }
+  function diverging(rows) {
+    const values = rows.map(row => row.unchanged ? 0 : row.absolute).filter(R.finite);
+    return { max: values.length ? Math.max(...values.map(Math.abs)) : 0, count: values.length };
+  }
+  function color(value, range) {
+    if (!R.finite(value)) return null;
+    const amount = range.max > 0 ? Math.min(1, Math.abs(value) / range.max) : 0;
+    const middle = [238, 240, 244], end = value < 0 ? [40, 120, 181] : [201, 75, 70];
+    return '#' + middle.map((channel, i) => Math.round(channel + (end[i] - channel) * amount).toString(16).padStart(2, '0')).join('');
+  }
+  const api = { processMetrics, taskMetrics, statusLabels, completed, parameters, currencyMatches, delta, differences, compatibility, evaluate, processRows, taskState, taskRows, resourceRows, diverging, color };
+  if (typeof module !== 'undefined') module.exports = api;
+  else root.CaMundetComparison = api;
+})(typeof window === 'undefined' ? globalThis : window);
+
+(function(root) {
+  'use strict';
   const T = typeof module === 'undefined' ? root.CaMundetTiming : require('./timing.js');
   const P = typeof module === 'undefined' ? root.CaMundetProject : require('./project.js');
   const A = typeof module === 'undefined' ? root.CaMundetArrivals : require('./arrivals.js');
   const R = typeof module === 'undefined' ? root.CaMundetResults : require('./results.js');
+  const C = typeof module === 'undefined' ? root.CaMundetComparison : require('./comparison.js');
   class WorkspaceStore extends P.ProjectStore {
     constructor(notify) { super(notify); this.catalog = []; this.folders = new Set(); this.workspaceView = 'simulation'; this.runs = []; this.resultSection = 'overview'; this.heatmapMetric = 'waiting'; this.resultTimeUnit = 'auto'; }
     async load(path, allowMissing = false) {
@@ -1003,6 +1124,55 @@
       finally { this.runLoading = false; if (!this.destroyed) this.changed(); }
     }
     showResults() { this.workspaceView = 'results'; this.refreshRuns(); this.scheduleResultCheck(); this.changed(); }
+    async setComparison(referenceId, candidateIds = [], activeId, remember = true) {
+      if (this.comparisonLoading) return;
+      const ids = [...new Set(candidateIds)].filter(id => id !== referenceId);
+      this.comparisonLoading = true; this.comparisonError = ''; this.changed();
+      try {
+        const runs = await Promise.all([...new Set([referenceId, ...ids].filter(Boolean))].map(id => this.files.request('simulation/read', { modelPath: this.modelPath, id })));
+        if (runs.some(run => !C.completed(run))) throw new Error('Für den Vergleich sind ausschließlich abgeschlossene Läufe ohne Abbruch zulässig.');
+        if (this.destroyed) return;
+        this.comparisonRuns = new Map(runs.map(run => [run.id, run]));
+        this.comparisonReference = referenceId; this.comparisonCandidates = ids;
+        this.comparisonActive = ids.includes(activeId) ? activeId : ids[0] || '';
+        await this.checkComparisonModel();
+        if (remember) await this.rememberComparison?.({ referenceId, candidateIds: ids, activeId: this.comparisonActive });
+      } catch (error) { this.comparisonError = 'Der Vergleich konnte nicht geladen werden. ' + error.message; }
+      finally { this.comparisonLoading = false; if (!this.destroyed) this.changed(); }
+    }
+    async changeReference(id) {
+      const previous = this.comparisonReference;
+      const ids = (this.comparisonCandidates || []).map(candidate => candidate === id ? previous : candidate).filter(Boolean);
+      return this.setComparison(id, ids, this.comparisonActive);
+    }
+    comparisonPair() {
+      const reference = this.comparisonRuns?.get(this.comparisonReference), candidate = this.comparisonRuns?.get(this.comparisonActive);
+      return C.completed(reference) && C.completed(candidate) ? { reference, candidate } : null;
+    }
+    selectComparisonTask(id, focus = false) {
+      const pair = this.comparisonPair();
+      if (!pair || !(pair.reference.nodeTypes?.[id] === 'task' || pair.candidate.nodeTypes?.[id] === 'task')) return;
+      this.comparisonTask = id; this.comparisonSection = 'tasks'; this.resultSection = 'compare';
+      const element = this.modeler?.get('elementRegistry').get(id);
+      if (element) {
+        const selection = this.modeler.get('selection');
+        if (selection.get().length !== 1 || selection.get()[0].id !== id) selection.select(element);
+        if (focus) this.modeler.get('canvas').scrollToElement?.(element);
+      }
+      this.changed();
+    }
+    differenceMapActive() { return Boolean(this.comparisonHeatmapEnabled && this.comparisonPair()); }
+    async checkComparisonModel() {
+      const pair = this.comparisonPair(), revision = this.modelRevision || 0;
+      if (!pair || !this.modeler || this.destroyed) return;
+      let state = 'unknown';
+      try {
+        const { xml } = await this.modeler.saveXML({ format: true });
+        state = R.modelEqual(xml, pair.reference.modelXml) && R.modelEqual(xml, pair.candidate.modelXml) ? 'current' : 'different';
+      } catch { /* Keep historical results available if the current diagram cannot be serialized. */ }
+      if (this.destroyed || revision !== (this.modelRevision || 0) || this.comparisonPair()?.reference !== pair.reference || this.comparisonPair()?.candidate !== pair.candidate) return;
+      this.comparisonModelState = state; this.changed();
+    }
     selectResultTask(id, focus = false) {
       if (this.analysisRun?.nodeTypes?.[id] !== 'task') return;
       this.resultTask = id; this.resultSection = 'tasks';
@@ -1017,9 +1187,10 @@
     scheduleResultCheck() {
       clearTimeout(this.resultCheckTimer);
       this.resultCheckVersion = (this.resultCheckVersion || 0) + 1;
-      if (!this.analysisRun?.result || !this.modeler || this.destroyed) return;
-      this.resultFreshness = { state: 'checking', reasons: [] };
-      this.resultCheckTimer = setTimeout(() => this.checkResultFreshness(), 180);
+      if ((!this.analysisRun?.result && !this.comparisonPair()) || !this.modeler || this.destroyed) return;
+      if (this.analysisRun?.result) this.resultFreshness = { state: 'checking', reasons: [] };
+      if (this.comparisonPair()) this.comparisonModelState = 'checking';
+      this.resultCheckTimer = setTimeout(() => { this.checkResultFreshness(); this.checkComparisonModel(); }, 180);
     }
     async checkResultFreshness() {
       const run = this.analysisRun;
@@ -1252,7 +1423,9 @@
     waiting: [ 'M6 3h12M6 21h12M8 3v5l4 4-4 4v5M16 3v5l-4 4 4 4v5' ],
     coins: [ 'M20 6c0 2-4 3-8 3S4 8 4 6s4-3 8-3 8 1 8 3z', 'M4 6v6c0 2 4 3 8 3s8-1 8-3V6M4 12v6c0 2 4 3 8 3s8-1 8-3v-6' ],
     check: [ 'M20 6 9 17l-5-5' ],
-    branch: [ 'M6 3v12c0 4 12 4 12 0V9M3 6l3-3 3 3M15 12l3-3 3 3' ]
+    branch: [ 'M6 3v12c0 4 12 4 12 0V9M3 6l3-3 3 3M15 12l3-3 3 3' ],
+    up: [ 'M12 20V4M6 10l6-6 6 6' ],
+    down: [ 'M12 4v16M6 14l6 6 6-6' ]
   };
   function Icon({ name = 'user', size = 16 }) {
     return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
@@ -1726,6 +1899,128 @@
 
 (function() {
   'use strict';
+  const UI = window.CaMundetUI, R = window.CaMundetResults, C = window.CaMundetComparison, F = R.display, P = window.CaMundetProject;
+  const { h, Field, Button, Note, Toggle, MetricCard, ChartCard, Bar, Value } = UI;
+  const date = value => new Date(value).toLocaleString('de-DE');
+  const baseLabel = run => (run.scenarioName || 'Unbenannt') + ' | ' + date(run.startedAt);
+  const label = (run, names) => names?.get(run.id) || baseLabel(run);
+  function runLabels(runs) {
+    const names = new Map(), occurrences = new Map();
+    for (const run of runs) {
+      const base = baseLabel(run), occurrence = (occurrences.get(base) || 0) + 1;
+      occurrences.set(base, occurrence); names.set(run.id, base + (occurrence > 1 ? ' (' + occurrence + ')' : ''));
+    }
+    return names;
+  }
+  const labels = { improved: 'Günstigerer beobachteter Wert', worsened: 'Ungünstigerer beobachteter Wert', neutral: 'Kontextabhängig', unchanged: 'Unverändert', unavailable: 'Nicht vergleichbar' };
+  const set = (store, key, value) => { store[key] = value; store.changed(); };
+  function valueText(value, spec, run, unit) {
+    if (!R.finite(value)) return 'Nicht verfügbar';
+    if (spec.unit === 'time') return F.time(value, unit);
+    if (spec.unit === 'cost') return F.money(value, run.currency);
+    if (spec.unit === 'percent') return F.percent(value);
+    return F.number(value) + (spec.unit === 'rate' ? ' Instanzen/h' : '');
+  }
+  function formatted(value, spec, run, unit) {
+    return h(Value, { text: valueText(value, spec, run, unit), exact: F.exact(value, spec.unit === 'time' ? ' s' : spec.unit === 'cost' ? ' ' + (run.currency || 'ohne Währung') : spec.unit === 'percent' ? ' Anteil' : '') });
+  }
+  function deltaText(change, spec, run, unit, relative = false) {
+    if (relative && change.relative === null) return change.reason === 'zero' ? 'Nicht definiert (Referenz 0)' : 'Nicht vergleichbar';
+    if (change.absolute === null) return 'Nicht vergleichbar';
+    const value = relative ? change.relative : change.absolute;
+    const sign = value > 0 ? '+' : value < 0 ? '−' : '';
+    if (change.unchanged && value !== 0) return '≈ 0';
+    let text = relative ? F.percent(Math.abs(value)) : spec.unit === 'percent' ? F.percent(Math.abs(value)).replace(' %', ' Prozentpunkte') : valueText(Math.abs(value), spec, run, unit);
+    const factor = !relative && spec.unit === 'time' ? R.factors[R.unitFor(value, unit)] : 1;
+    const displayed = relative || spec.unit === 'percent' ? Math.abs(value) * 100 : Math.abs(value) / factor;
+    if (value !== 0 && Number(displayed.toFixed(relative || spec.unit === 'percent' ? 1 : 2)) === 0) text = text.replace(/^0(?:,0+)?/, relative || spec.unit === 'percent' ? '<0,1' : '<0,01');
+    return sign + text;
+  }
+  function Change({ row, spec, run, unit, relative = false }) {
+    const exact = relative ? F.exact(row.relative, ' Anteil') : F.exact(row.absolute, spec.unit === 'time' ? ' s' : spec.unit === 'percent' ? ' Anteil; Δ Prozentpunkte = Anteil × 100' : spec.unit === 'cost' ? ' ' + run.currency : '');
+    const tone = relative && row.relative === null ? 'unavailable' : row.tone;
+    return h('span', { class: 'cm-change cm-change-' + tone, title: labels[row.tone] + '. ' + (row.reason === 'zero' && relative ? 'Eine relative Änderung mit Referenzwert 0 ist nicht definiert.' : 'Exakter Wert: ' + exact) },
+      !relative && row.absolute !== null && h(UI.Icon, { name: row.unchanged ? 'minus' : row.absolute < 0 ? 'down' : 'up', size: 14 }), deltaText(row, spec, run, unit, relative));
+  }
+  function ComparisonTable({ rows, reference, candidate, store, resource = false, tasks = false }) {
+    return h('table', { class: 'cm-analysis-table cm-comparison-table' },
+      h('thead', null, h('tr', null, ['Kennzahl / Element', 'Referenz', 'Vergleich', resource ? 'Δ Prozentpunkte' : 'Δ absolut', 'Δ relativ', 'Einordnung'].map(text => h('th', { key: text, scope: 'col' }, text)))),
+      h('tbody', null, rows.map(row => h('tr', { key: row.key || row.id, 'data-comparison-row': row.key || row.id, 'data-delta': row.absolute ?? '', class: row.id === store.comparisonTask ? 'is-selected' : '' },
+        h('th', { scope: 'row' }, row.id && tasks ? h('button', { type: 'button', class: 'cm-table-link', title: row.id, onClick: () => store.selectComparisonTask(row.id, true) }, row.name) : row.label || row.name),
+        h('td', { 'data-label': 'Referenz' }, formatted(row.reference, row, reference, store.resultTimeUnit)),
+        h('td', { 'data-label': 'Vergleich' }, formatted(row.value, row, candidate, store.resultTimeUnit)),
+        h('td', { 'data-label': 'Δ absolut' }, h(Change, { row, spec: row, run: candidate, unit: store.resultTimeUnit })),
+        h('td', { 'data-label': 'Δ relativ' }, h(Change, { row, spec: row, run: candidate, unit: store.resultTimeUnit, relative: true })),
+        h('td', { 'data-label': 'Einordnung' }, row.state && row.state !== 'paired' ? C.statusLabels[row.state] : labels[row.tone])))));
+  }
+  function GroupedTimes({ reference, candidates, store, names }) {
+    const runs = [reference, ...candidates], keys = ['cycle', 'waiting'];
+    const values = runs.flatMap(run => keys.map(key => C.processRows(reference, run).find(row => row.key === key).value)).filter(R.finite);
+    const max = values.length ? Math.max(...values) : 0;
+    return h(ChartCard, { title: 'Zeitvergleich', icon: 'clock', caption: 'Gemeinsame Skala, Mittelwerte abgeschlossener Instanzen' },
+      h('div', { class: 'cm-comparison-chart-legend' }, runs.map((run, index) => h('span', { key: run.id, style: { '--cm-run-color': index === 0 ? '#728399' : P.colors[(index - 1) % P.colors.length] } }, (index === 0 ? 'Referenz: ' : '') + label(run, names)))),
+      keys.map(key => h('div', { class: 'cm-comparison-bar-group', key }, h('h4', null, C.processMetrics[key].label), runs.map((run, index) => {
+        const row = C.processRows(reference, run).find(item => item.key === key), color = index === 0 ? '#728399' : P.colors[(index - 1) % P.colors.length];
+        return h('div', { key: run.id, class: 'cm-comparison-bar-row' }, h('span', { title: label(run, names) }, label(run, names)), h(Bar, { fraction: max > 0 && R.finite(row.value) ? row.value / max : 0, color, label: label(run, names) + ': ' + valueText(row.value, row, run, store.resultTimeUnit) }), formatted(row.value, row, run, store.resultTimeUnit));
+      }))));
+  }
+  function ParameterChanges({ reference, candidate, policy }) {
+    const a = C.parameters(reference).run || {}, b = C.parameters(candidate).run || {};
+    const stringify = value => value === undefined ? 'Nicht angegeben' : typeof value === 'object' ? JSON.stringify(value) : String(value);
+    return h('div', null,
+      h('table', { class: 'cm-analysis-table cm-comparison-parameters' }, h('thead', null, h('tr', null, ['Laufparameter', 'Referenz', 'Vergleich'].map(text => h('th', { key: text }, text)))),
+        h('tbody', null, [['start', 'Simulationsbeginn'], ['duration', 'Simulationsdauer (s)'], ['warmup', 'Aufwärmphase (s)'], ['replications', 'Wiederholungen'], ['seed', 'Zufallsstartwert'], ['currency', 'Währung']].map(([key, text]) => h('tr', { key }, h('th', { scope: 'row' }, text), h('td', null, stringify(a[key])), h('td', null, stringify(b[key])))),
+          h('tr', null, h('th', { scope: 'row' }, 'Beobachtete Instanzen, Mittel je Wiederholung'), h('td', null, F.number(reference.result.process.started)), h('td', null, F.number(candidate.result.process.started))))),
+      h('h4', null, 'Ressourcenkapazitäten im Lauf'),
+      h('table', { class: 'cm-analysis-table cm-comparison-parameters' }, h('thead', null, h('tr', null, ['Ressourcenprofil', 'Referenzkapazität', 'Vergleichskapazität'].map(text => h('th', { key: text }, text)))),
+        h('tbody', null, [...new Set([...Object.keys(C.parameters(reference).resources || {}), ...Object.keys(C.parameters(candidate).resources || {})])].map(id => h('tr', { key: id }, h('th', { scope: 'row', title: id }, candidate.labels?.resources?.[id] || reference.labels?.resources?.[id] || id), h('td', null, stringify(C.parameters(reference).resources?.[id]?.capacity)), h('td', null, stringify(C.parameters(candidate).resources?.[id]?.capacity)))))),
+      h('details', { class: 'cm-statistics-details' }, h('summary', null, 'Geänderte effektive Parameter (' + policy.changes.length + ')'),
+        h('table', { class: 'cm-analysis-table cm-comparison-parameters' }, h('thead', null, h('tr', null, ['Nativer Parameterpfad', 'Referenz', 'Vergleich'].map(text => h('th', { key: text }, text)))), h('tbody', null, policy.changes.map(change => h('tr', { key: change.path }, h('th', { scope: 'row' }, change.path), h('td', null, stringify(change.reference)), h('td', null, stringify(change.value))))))),
+      h('details', { class: 'cm-statistics-details' }, h('summary', null, 'Laufdetails'), h('dl', { class: 'cm-analysis-facts' }, [['Referenzlauf', reference.id], ['Vergleichslauf', candidate.id], ['Referenz ausgeführt', date(reference.startedAt)], ['Vergleich ausgeführt', date(candidate.startedAt)], ['Engine Referenz', reference.engineVersion], ['Engine Vergleich', candidate.engineVersion]].flatMap(([key, value]) => [h('dt', { key: key + '-label' }, key), h('dd', { key }, value)]))));
+  }
+  function Comparison({ store }) {
+    const reference = store.comparisonRuns?.get(store.comparisonReference), pair = store.comparisonPair();
+    const candidates = (store.comparisonCandidates || []).map(id => store.comparisonRuns?.get(id)).filter(Boolean);
+    const available = store.runs.filter(run => run.status === 'completed' && run.hasResult);
+    const names = runLabels(available);
+    const selectOptions = [{ value: '', label: 'Referenz auswählen', disabled: true }, ...available.map(run => ({ value: run.id, label: label(run, names) }))];
+    const active = pair?.candidate, policy = pair ? C.compatibility(reference, active) : null;
+    const conditions = pair ? candidates.map(candidate => ({ candidate, policy: candidate.id === active.id ? policy : C.compatibility(reference, candidate) })) : [];
+    const limited = conditions.some(item => item.policy.restricted || item.policy.cohort || !item.policy.currency);
+    const section = store.comparisonSection || 'process', metric = store.comparisonMetric || 'waiting';
+    const changeActive = id => store.setComparison(store.comparisonReference, store.comparisonCandidates, id);
+    return h('div', { class: 'cm-comparison', id: 'cm-comparison' },
+      h('div', { class: 'cm-comparison-selection' },
+        h(Field, { id: 'cm-comparison-reference', label: 'Referenzlauf', value: store.comparisonReference || '', disabled: store.comparisonLoading, options: selectOptions, onChange: id => store.changeReference(id) }),
+        h('fieldset', { class: 'cm-comparison-candidates', disabled: store.comparisonLoading || !reference }, h('legend', null, 'Vergleichsläufe'), available.filter(run => run.id !== store.comparisonReference).map(run => h(Toggle, { key: run.id, id: 'cm-compare-' + run.id, label: label(run, names), checked: (store.comparisonCandidates || []).includes(run.id), onChange: checked => store.setComparison(store.comparisonReference, checked ? [...store.comparisonCandidates || [], run.id] : (store.comparisonCandidates || []).filter(id => id !== run.id), store.comparisonActive) })))),
+      store.comparisonError && h(Note, { error: true }, store.comparisonError),
+      !pair ? h(Note, null, 'Wählen Sie einen Referenzlauf und mindestens einen abgeschlossenen Vergleichslauf.') : h('div', null,
+        h('div', { class: 'cm-comparison-context' }, h(Field, { id: 'cm-comparison-active', label: 'Aktiver Vergleich und Differenz-Heatmap', value: store.comparisonActive, options: candidates.map(run => ({ value: run.id, label: label(run, names) })), disabled: store.comparisonLoading, onChange: changeActive }),
+          h(Toggle, { id: 'cm-difference-map-enabled', label: 'Differenz-Heatmap', checked: Boolean(store.comparisonHeatmapEnabled), onChange: checked => { store.comparisonHeatmapEnabled = checked; if (checked) store.heatmapEnabled = false; store.changed(); } }),
+          h(Field, { id: 'cm-difference-metric', label: 'Aufgabenmetrik', value: metric, options: Object.entries(R.metrics).map(([value, spec]) => ({ value, label: spec.label })), onChange: value => set(store, 'comparisonMetric', value) })),
+        h('p', { class: 'cm-hint' }, 'Verglichen werden gespeicherte Ergebnisse, nicht aktuelle Editorwerte. Bei mehreren Wiederholungen sind Kennzahlen und Summen Mittelwerte je Wiederholung. Beobachtete Unterschiede sind kein Signifikanznachweis.'),
+        store.comparisonHeatmapEnabled && store.comparisonModelState !== 'current' && h(Note, { error: true }, store.comparisonModelState === 'different' ? 'Das aktuelle BPMN-Diagramm weicht vom gespeicherten Laufmodell ab. Die Differenz-Heatmap ordnet ausschließlich über BPMN-IDs zu.' : 'Der aktuelle Diagrammstand ist noch nicht vollständig geprüft.'),
+        conditions.some(item => item.policy.warnings.length) && h('details', { class: 'cm-comparison-warnings', open: limited }, h('summary', null, limited ? 'Eingeschränkte Vergleichbarkeit' : 'Vergleichsbedingungen beachten'), h('ul', null, conditions.map(item => item.policy.warnings.length ? h('li', { key: item.candidate.id }, candidates.length > 1 && h('strong', null, label(item.candidate, names)), h('ul', null, item.policy.warnings.map((warning, index) => h('li', { key: index }, warning)))) : null))),
+        h('nav', { class: 'cm-actions cm-comparison-tabs cm-subnav', 'aria-label': 'Vergleichsbereiche' }, [['process', 'Prozess'], ['tasks', 'Aufgaben'], ['resources', 'Ressourcen'], ['parameters', 'Parameter']].map(([key, text]) => h(Button, { key, text, primary: section === key, current: section === key, onClick: () => set(store, 'comparisonSection', key) }))),
+        section === 'process' ? h('div', null,
+          h('div', { class: 'cm-kpi-grid cm-comparison-kpis' }, C.processRows(reference, active, policy).filter(row => ['cycle', 'waiting', 'caseCost', 'totalCost'].includes(row.key)).map(row => h(MetricCard, { key: row.key, label: row.label, icon: row.unit === 'cost' ? 'coins' : 'clock', value: formatted(row.value, row, active, store.resultTimeUnit), detail: h('span', { class: 'cm-comparison-card-detail' }, h('span', null, 'Referenz: ', formatted(row.reference, row, reference, store.resultTimeUnit)), h(Change, { row, spec: row, run: active, unit: store.resultTimeUnit }), h(Change, { row, spec: row, run: active, unit: store.resultTimeUnit, relative: true })) }))),
+          h(GroupedTimes, { reference, candidates, store, names }),
+          candidates.map(candidate => h('details', { key: candidate.id, class: 'cm-statistics-details', open: candidate.id === active.id }, h('summary', null, label(candidate, names)), h(ComparisonTable, { rows: C.processRows(reference, candidate), reference, candidate, store })))) :
+        section === 'tasks' ? h('div', null,
+          h(ComparisonTable, { rows: C.taskRows(reference, active, metric, policy).map(row => ({ ...C.taskMetrics[metric], ...row })), reference, candidate: active, store, tasks: true }),
+          store.comparisonTask && h(Note, null, 'BPMN-ID: ' + store.comparisonTask + (!store.modeler.get('elementRegistry').get(store.comparisonTask) ? '. Dieses Element ist im aktuellen Modell nicht vorhanden.' : ''))) :
+        section === 'resources' ? h('div', null,
+          h(Note, null, 'Auslastungsänderungen sind kontextabhängig. Absolute Änderungen stehen in Prozentpunkten, relative Änderungen in Prozent.'),
+          h(ComparisonTable, { rows: C.resourceRows(reference, active, 'utilization', policy).map(row => ({ ...row, unit: 'percent', direction: 'context' })), reference, candidate: active, store, resource: true }),
+          h('details', { class: 'cm-statistics-details' }, h('summary', null, 'Ressourcenzeit und Kosten'), ['busyTime', 'fixedCost', 'unitCost', 'totalCost'].map(key => h('div', { key }, h('h4', null, { busyTime: 'Belegte Ressourcenzeit', fixedCost: 'Ressourcenfixkosten', unitCost: 'Zeitabhängige Ressourcenkosten', totalCost: 'Ressourcengesamtkosten' }[key]), h(ComparisonTable, { rows: C.resourceRows(reference, active, key, policy).map(row => ({ ...row, unit: key === 'busyTime' ? 'time' : 'cost', direction: 'context' })), reference, candidate: active, store }))))) : h(ParameterChanges, { reference, candidate: active, policy })));
+  }
+  UI.Comparison = Comparison;
+  UI.comparisonValueText = valueText;
+  UI.comparisonDeltaText = deltaText;
+})();
+
+(function() {
+  'use strict';
   const UI = window.CaMundetUI, R = window.CaMundetResults, P = window.CaMundetProject;
   const { h, Button, Field, Section, Note, Info, Toggle, Chip } = UI;
   const { MetricCard, ChartCard, Ring, Value, Bar } = UI;
@@ -1894,7 +2189,7 @@
       h(Note, null, run.outputPath ? 'Laufdateien: ' + run.outputPath : 'Die Laufdateien wurden nicht vollständig gespeichert.'));
   }
   function Results({ store }) {
-    const run = runOf(store), rows = R.tasks(run);
+    const run = runOf(store), rows = R.tasks(run), comparing = store.resultSection === 'compare';
     const status = { completed: 'Abgeschlossen', cancelled: 'Abgebrochen', failed: 'Fehlgeschlagen', running: 'Läuft', cancelling: 'Abbruch angefordert' };
     const runs = [...store.runs];
     if (run && !runs.some(item => item.id === run.id)) runs.unshift({ ...run, hasResult: Boolean(run.result) });
@@ -1907,25 +2202,26 @@
     return h('div', { class: 'cm-results', id: 'cm-results' },
       h('div', { class: 'cm-analysis-toolbar' },
         h('div', { class: 'cm-analysis-title' }, h('h2', null, 'Prozessanalyse')),
-        h(Field, { id: 'cm-result-run', label: 'Simulationslauf', value: run?.id || '', disabled: store.runLoading, options: [{ value: '', label: 'Lauf auswählen', disabled: true }, ...runs.map(item => ({ value: item.id, label: labels.get(item.id), disabled: !item.hasResult }))], onChange: id => store.selectRun(id) }),
+        !comparing && h(Field, { id: 'cm-result-run', label: 'Simulationslauf', value: run?.id || '', disabled: store.runLoading, options: [{ value: '', label: 'Lauf auswählen', disabled: true }, ...runs.map(item => ({ value: item.id, label: labels.get(item.id), disabled: !item.hasResult }))], onChange: id => store.selectRun(id) }),
         h(Button, { icon: 'reset', title: 'Simulationsläufe aktualisieren', disabled: store.runsLoading, onClick: () => store.refreshRuns() })),
       store.runsError && h(Note, { error: true }, store.runsError),
-      !run?.result ? h(Note, null, 'Wählen Sie einen abgeschlossenen Lauf oder starten Sie eine Simulation.') : h('div', null,
-        h(Freshness, { store, run }),
+      !run?.result && !comparing ? h('div', null, h(Button, { text: 'Vergleich', onClick: () => set(store, 'resultSection', 'compare') }), h(Note, null, 'Wählen Sie einen abgeschlossenen Lauf oder starten Sie eine Simulation.')) : h('div', null,
+        !comparing && h(Freshness, { store, run }),
         h('div', { class: 'cm-result-control-row' },
-          h('nav', { class: 'cm-actions cm-result-tabs cm-subnav', 'aria-label': 'Ergebnisanalysen' }, [['overview', 'Überblick'], ['tasks', 'Aufgaben (' + rows.length + ')'], ['resources', 'Ressourcen (' + Object.keys(run.result.resources).length + ')'], ['parameters', 'Laufdetails']].map(([value, label]) => h(Button, { key: value, text: label, primary: store.resultSection === value, current: store.resultSection === value, onClick: () => set(store, 'resultSection', value) }))),
-          h('div', { class: 'cm-result-display-controls' }, h(Toggle, { id: 'cm-heatmap-enabled', label: 'Heatmap', checked: Boolean(store.heatmapEnabled), onChange: value => set(store, 'heatmapEnabled', value) }),
+          h('nav', { class: 'cm-actions cm-result-tabs cm-subnav', 'aria-label': 'Ergebnisanalysen' }, [['overview', 'Überblick'], ['tasks', 'Aufgaben (' + rows.length + ')'], ['resources', 'Ressourcen (' + Object.keys(run?.result?.resources || {}).length + ')'], ['compare', 'Vergleich'], ['parameters', 'Laufdetails']].map(([value, label]) => h(Button, { key: value, text: label, primary: store.resultSection === value, current: store.resultSection === value, onClick: () => set(store, 'resultSection', value) }))),
+          h('div', { class: 'cm-result-display-controls' }, !comparing && h(Toggle, { id: 'cm-heatmap-enabled', label: store.differenceMapActive() ? 'Differenz-Heatmap' : 'Heatmap', checked: store.differenceMapActive() || Boolean(store.heatmapEnabled), onChange: value => { if (store.differenceMapActive()) store.comparisonHeatmapEnabled = value; else store.heatmapEnabled = value; store.changed(); } }),
             h('details', { class: 'cm-display-settings', onKeyDown: event => { if (event.key === 'Escape') { event.currentTarget.open = false; event.currentTarget.querySelector('summary').focus(); } } }, h('summary', null, h(UI.Icon, { name: 'settings' }), 'Darstellung'), h('div', { class: 'cm-display-settings-body' },
-              h(HeatmapControls, { store, run, rows, hideToggle: true }),
+              !comparing && !store.differenceMapActive() && h(HeatmapControls, { store, run, rows, hideToggle: true }),
+              !comparing && store.differenceMapActive() && h(Note, null, 'Die Differenzmetrik wählen Sie im Reiter Vergleich.'),
               h(Field, { id: 'cm-result-time-unit', label: 'Zeitanzeige', value: store.resultTimeUnit, options: [['auto', 'Automatisch'], ['s', 'Sekunden'], ['min', 'Minuten'], ['h', 'Stunden'], ['day', 'Tage']].map(([value, label]) => ({ value, label })), onChange: value => set(store, 'resultTimeUnit', value) }))))),
-        store.resultSection === 'tasks' ? h(TaskAnalysis, { store, run, rows }) : store.resultSection === 'resources' ? h(Resources, { store, run }) : store.resultSection === 'parameters' ? h(Parameters, { run }) : h(Overview, { store, run })));
+        comparing ? h(UI.Comparison, { store }) : !run?.result ? h(Note, null, 'Kein Einzellauf ausgewählt.') : store.resultSection === 'tasks' ? h(TaskAnalysis, { store, run, rows }) : store.resultSection === 'resources' ? h(Resources, { store, run }) : store.resultSection === 'parameters' ? h(Parameters, { run }) : h(Overview, { store, run })));
   }
   UI.Results = Results;
 })();
 
 (function() {
   'use strict';
-  const UI = window.CaMundetUI, R = window.CaMundetResults;
+  const UI = window.CaMundetUI, R = window.CaMundetResults, C = window.CaMundetComparison;
   const { h, Button } = UI;
   const render = window.vendor.propertiesPanel.preact.root.render;
   function theme(node) {
@@ -1941,19 +2237,29 @@
   function tooltip(store, id) {
     const overlays = store.modeler.get('overlays');
     overlays.remove({ type: 'camundet-heat-tooltip' });
-    if (!store.heatmapEnabled) return;
-    const run = store.analysisRun, task = R.tasks(run).find(row => row.id === id);
+    const pair = store.differenceMapActive() ? store.comparisonPair() : null;
+    if (!store.heatmapEnabled && !pair) return;
+    const metric = store.comparisonMetric || 'waiting', spec = C.taskMetrics[metric];
+    const change = pair ? C.taskRows(pair.reference, pair.candidate, metric).find(row => row.id === id) : null;
+    const run = store.analysisRun, task = pair ? change || (store.nodes.get(id) ? { name: store.nodes.get(id).businessObject.name || id, state: 'unmapped' } : null) : R.tasks(run).find(row => row.id === id);
     const element = store.modeler.get('elementRegistry').get(id);
     if (!task || !element) return;
     const html = document.createElement('div'); html.className = 'cm-panel cm-heat-tooltip'; html.setAttribute('role', 'tooltip');
     theme(html);
-    render(h('div', null, h('strong', null, task.name),
+    const content = pair ? h('div', null, h('strong', null, task.name), h('span', { class: 'cm-hint' }, 'Δ ' + spec.label),
+      change ? h('dl', { class: 'cm-analysis-facts' },
+        h('dt', null, 'Referenz'), h('dd', null, UI.comparisonValueText(change.reference, spec, pair.reference, store.resultTimeUnit)),
+        h('dt', null, 'Vergleich'), h('dd', null, UI.comparisonValueText(change.value, spec, pair.candidate, store.resultTimeUnit)),
+        h('dt', null, 'Δ absolut'), h('dd', null, UI.comparisonDeltaText(change, spec, pair.candidate, store.resultTimeUnit)),
+        h('dt', null, 'Δ relativ'), h('dd', null, UI.comparisonDeltaText(change, spec, pair.candidate, store.resultTimeUnit, true))) : null,
+      task.state !== 'paired' && h('span', { class: 'cm-hint' }, C.statusLabels[task.state] || 'Nicht in den ausgewählten Läufen')) : h('div', null, h('strong', null, task.name),
       h('dl', { class: 'cm-analysis-facts' },
         h('dt', null, 'Abgeschlossen'), h('dd', null, R.number(task.completed)),
         h('dt', null, 'Ø Bearbeitung'), h('dd', null, R.time(task.processing, store.resultTimeUnit)),
         h('dt', null, 'Ø Wartezeit'), h('dd', null, R.time(task.waiting, store.resultTimeUnit)),
         h('dt', null, 'Fixkosten, Summe'), h('dd', null, R.money(task.cost, run.currency))),
-      !R.observed(run, id) && h('span', { class: 'cm-hint' }, 'Keine abgeschlossene Ausführung.')), html);
+       !R.observed(run, id) && h('span', { class: 'cm-hint' }, 'Keine abgeschlossene Ausführung.'));
+    render(content, html);
     const view = store.modeler.get('canvas').viewbox(), zoom = view.scale || 1;
     const width = Math.min(260, Math.max(120, view.outer.width - 16));
     html.style.width = width + 'px';
@@ -1965,6 +2271,7 @@
   }
   function draw(store) {
     if (!store.modeler || store.destroyed) return;
+    if (store.differenceMapActive()) { drawDifference(store); return; }
     if (store.heatmapLegend) theme(store.heatmapLegend);
     const run = store.analysisRun;
     const key = [Boolean(store.heatmapEnabled), run?.id, store.heatmapMetric, store.resultTimeUnit, store.resultTask, store.modelRevision, store.resultFreshness?.state].join('|');
@@ -1997,6 +2304,48 @@
       range.count ? h('div', null, h('div', { class: 'cm-heatmap-gradient' }), h('div', { class: 'cm-heatmap-scale' }, h('span', null, R.metricText(range.min, metric, run, unit)), h('span', null, range.min === range.max ? 'Werte gleich' : R.metricText(range.max, metric, run, unit)))) : h('span', { class: 'cm-hint' }, 'Keine beobachteten Werte'),
       h('span', { class: 'cm-heatmap-empty' }, h('i', null), 'Keine Beobachtung / Wert fehlt'),
       store.resultFreshness?.state === 'stale' && h('strong', { class: 'cm-error' }, 'Veralteter Lauf')), legend);
+    store.modeler.get('canvas').getContainer().appendChild(legend);
+  }
+  function drawDifference(store) {
+    const pair = store.comparisonPair(), metric = store.comparisonMetric || 'waiting';
+    const key = ['difference', pair.reference.id, pair.candidate.id, metric, store.resultTimeUnit, store.comparisonTask, store.modelRevision, store.comparisonModelState].join('|');
+    if (store.heatmapLegend) theme(store.heatmapLegend);
+    if (store.heatmapKey === key) return;
+    store.heatmapKey = key;
+    const overlays = store.modeler.get('overlays');
+    overlays.remove({ type: 'camundet-heatmap' }); overlays.remove({ type: 'camundet-heat-tooltip' });
+    dispose(store);
+    const policy = C.compatibility(pair.reference, pair.candidate);
+    const rows = C.taskRows(pair.reference, pair.candidate, metric, policy), range = C.diverging(rows);
+    const ids = new Set(rows.map(row => row.id));
+    for (const element of store.tasks()) if (!ids.has(element.id)) rows.push({ id: element.id, name: element.businessObject.name || element.id, state: 'unmapped', absolute: null });
+    for (const row of rows) {
+      const element = store.modeler.get('elementRegistry').get(row.id);
+      if (!element || element.labelTarget) continue;
+      const color = row.state === 'paired' ? C.color(row.unchanged ? 0 : row.absolute, range) : null;
+      const html = document.createElement('div'); theme(html);
+      html.className = 'cm-heatmap-task cm-difference-task cm-difference-' + row.state + (row.id === store.comparisonTask ? ' is-selected' : '');
+      html.dataset.task = row.id; html.dataset.metric = metric; html.dataset.state = row.state; html.dataset.delta = row.absolute ?? '';
+      html.setAttribute('aria-hidden', 'true'); html.style.width = element.width + 'px'; html.style.height = element.height + 'px';
+      if (color) { html.style.backgroundColor = color + '42'; html.style.borderColor = color; }
+      if (row.state === 'added' || row.state === 'removed') { const badge = document.createElement('span'); badge.className = 'cm-difference-badge'; badge.textContent = row.state === 'added' ? '+' : '−'; html.appendChild(badge); }
+      overlays.add(element, 'camundet-heatmap', { position: { top: 0, left: 0 }, html });
+    }
+    const legend = store.heatmapLegend = document.createElement('div'); legend.className = 'cm-panel cm-heatmap-canvas-legend cm-difference-legend'; theme(legend);
+    const spec = C.taskMetrics[metric], unit = R.unitFor(range.max, store.resultTimeUnit);
+    const negative = { absolute: -range.max, relative: null }, positive = { absolute: range.max, relative: null };
+    render(h('div', null,
+      h('div', { class: 'cm-section-heading' }, h('strong', null, 'Differenz: ' + spec.label), h(Button, { icon: 'close', title: 'Differenz-Heatmap ausblenden', onClick: () => { store.comparisonHeatmapEnabled = false; store.changed(); } })),
+      h('span', { class: 'cm-hint' }, pair.reference.scenarioName + ' → ' + pair.candidate.scenarioName),
+      h('span', { class: 'cm-hint' }, spec.scope + (pair.reference.result.replications?.count > 1 || pair.candidate.result.replications?.count > 1 ? ', Mittel je Wiederholung' : '')),
+      range.count > 0 && h('div', { class: 'cm-difference-gradient' }),
+      range.count > 0 && h('div', { class: 'cm-heatmap-scale' }, h('span', null, UI.comparisonDeltaText(negative, spec, pair.candidate, unit)), h('span', null, '0'), h('span', null, UI.comparisonDeltaText(positive, spec, pair.candidate, unit))),
+      range.count > 0 && range.max === 0 && h('span', { class: 'cm-hint' }, 'Vergleichbare Werte unverändert.'),
+      h('span', { class: 'cm-hint' }, 'Blau: niedriger. Rot: höher. Keine automatische Bewertung.'),
+      !range.count && h('span', { class: 'cm-error' }, 'Keine vergleichbaren Werte.'),
+      h('div', { class: 'cm-difference-state-legend' }, h('span', null, '+ Hinzugefügt'), h('span', null, '− Entfernt'), h('span', null, 'Schraffur: nicht vergleichbar')),
+      store.comparisonModelState !== 'current' && h('strong', { class: 'cm-error' }, store.comparisonModelState === 'different' ? 'Das aktuelle Diagramm weicht vom Laufmodell ab.' : 'Der aktuelle Diagrammstand ist nicht vollständig geprüft.'),
+      (policy.restricted || policy.cohort || (metric === 'cost' && !policy.currency)) && h('strong', { class: 'cm-error' }, 'Eingeschränkte Vergleichbarkeit')), legend);
     store.modeler.get('canvas').getContainer().appendChild(legend);
   }
   function dispose(store) {
@@ -2157,10 +2506,10 @@
     eventBus.on('diagram.destroy', () => { UI.disposeHeatmap(store); store.destroyed = true; clearTimeout(store.simulationTimer); clearTimeout(store.resultCheckTimer); if (store.simulationRunning()) store.cancelSimulation(); });
     eventBus.on('commandStack.changed', () => { store.modelRevision = (store.modelRevision || 0) + 1; store.scheduleResultCheck(); });
     eventBus.on('import.done', () => { store.modelRevision = (store.modelRevision || 0) + 1; store.heatmapKey = null; store.scheduleResultCheck(); });
-    eventBus.on('element.hover', ({ element }) => { if (store.heatmapEnabled) UI.showHeatmapTooltip(store, (element.labelTarget || element).id); });
-    eventBus.on('element.out', () => { if (store.heatmapEnabled) store.modeler?.get('overlays').remove({ type: 'camundet-heat-tooltip' }); });
-    eventBus.on('element.click', ({ element }) => { const id = (element.labelTarget || element).id; if (store.heatmapEnabled && store.analysisRun?.nodeTypes?.[id] === 'task') { store.selectResultTask(id); store.openResults?.(); } });
-    eventBus.on('selection.changed', ({ newSelection }) => { if (newSelection?.length === 1 && store.analysisRun?.nodeTypes?.[newSelection[0].id] === 'task' && store.resultTask !== newSelection[0].id) store.selectResultTask(newSelection[0].id); });
+    eventBus.on('element.hover', ({ element }) => { if (store.heatmapEnabled || store.differenceMapActive()) UI.showHeatmapTooltip(store, (element.labelTarget || element).id); });
+    eventBus.on('element.out', () => { if (store.heatmapEnabled || store.differenceMapActive()) store.modeler?.get('overlays').remove({ type: 'camundet-heat-tooltip' }); });
+    eventBus.on('element.click', ({ element }) => { const id = (element.labelTarget || element).id, pair = store.comparisonPair(); if (store.differenceMapActive() && (pair.reference.nodeTypes?.[id] === 'task' || pair.candidate.nodeTypes?.[id] === 'task')) { store.selectComparisonTask(id); store.openResults?.(); } else if (!store.differenceMapActive() && store.heatmapEnabled && store.analysisRun?.nodeTypes?.[id] === 'task') { store.selectResultTask(id); store.openResults?.(); } });
+    eventBus.on('selection.changed', ({ newSelection }) => { const id = newSelection?.length === 1 ? newSelection[0].id : ''; if (store.differenceMapActive()) { if (store.comparisonTask !== id) store.selectComparisonTask(id); } else if (id && store.analysisRun?.nodeTypes?.[id] === 'task' && store.resultTask !== id) store.selectResultTask(id); });
     return store;
   }
   CaMundetScenario.$inject = [ 'eventBus' ];
@@ -2399,6 +2748,7 @@
         store.dialog = props._getGlobal('dialog');
         store.files = window.CaMundetFiles;
         store.rememberScenario = path => props.config.setForFile({ path: store.modelPath }, 'camundet.activeScenario', path);
+        store.rememberComparison = choice => props.config.setForFile({ path: store.modelPath }, 'camundet.comparison', choice);
         store.modelPath = tab.file?.path || '';
         store.attach(modeler);
         store.openWorkspace = () => { store.workspaceView = 'simulation'; store.changed(); props.triggerAction('open-panel', { tab: 'camundet' }); };
@@ -2442,6 +2792,11 @@
           return answer === 'discard';
         };
         if (store.modelPath) {
+          props.config.getForFile({ path: store.modelPath }, 'camundet.comparison').then(async choice => {
+            if (store.destroyed || !choice?.referenceId || !Array.isArray(choice.candidateIds)) return;
+            await store.setComparison(choice.referenceId, choice.candidateIds, choice.activeId, false);
+            store.resultSection = 'compare'; store.changed();
+          }).catch(error => { store.comparisonError = 'Die Vergleichsauswahl konnte nicht wiederhergestellt werden. ' + error.message; store.changed(); });
           props.config.getForFile({ path: store.modelPath }, 'camundet.activeScenario').then(async path => {
             if (store.destroyed) return;
             if (!await store.load(path || store.modelPath.replace(/\.bpmn$/i, '') + '.scenario.json', !path)) await store.refreshCatalog();
