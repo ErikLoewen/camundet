@@ -44,14 +44,14 @@
       !relative && row.absolute !== null && h(UI.Icon, { name: row.unchanged ? 'minus' : row.absolute < 0 ? 'down' : 'up', size: 14 }), deltaText(row, spec, run, unit, relative));
   }
   function ComparisonTable({ rows, reference, candidate, store, resource = false, tasks = false }) {
-    return h('table', { class: 'cm-analysis-table cm-comparison-table' },
-      h('thead', null, h('tr', null, ['Kennzahl / Element', 'Referenz', 'Vergleich', resource ? 'Δ Prozentpunkte' : 'Δ absolut', 'Δ relativ', 'Einordnung'].map(text => h('th', { key: text, scope: 'col' }, text)))),
+    return h('table', { class: 'cm-table cm-table-responsive cm-comparison-table' },
+      h('thead', null, h('tr', null, ['Kennzahl / Element', 'Referenz', 'Vergleich', resource ? 'Δ Prozentpunkte' : 'Δ absolut', 'Δ relativ', 'Einordnung'].map((text, index) => h('th', { key: text, scope: 'col', class: index === 0 ? 'cm-table-label' : index < 5 ? 'cm-table-number' : '' }, text)))),
       h('tbody', null, rows.map(row => h('tr', { key: row.key || row.id, 'data-comparison-row': row.key || row.id, 'data-delta': row.absolute ?? '', class: row.id === store.comparisonTask ? 'is-selected' : '' },
         h('th', { scope: 'row' }, row.id && tasks ? h('button', { type: 'button', class: 'cm-table-link', title: row.id, onClick: () => store.selectComparisonTask(row.id, true) }, row.name) : row.label || row.name),
-        h('td', { 'data-label': 'Referenz' }, formatted(row.reference, row, reference, store.resultTimeUnit)),
-        h('td', { 'data-label': 'Vergleich' }, formatted(row.value, row, candidate, store.resultTimeUnit)),
-        h('td', { 'data-label': 'Δ absolut' }, h(Change, { row, spec: row, run: candidate, unit: store.resultTimeUnit })),
-        h('td', { 'data-label': 'Δ relativ' }, h(Change, { row, spec: row, run: candidate, unit: store.resultTimeUnit, relative: true })),
+        h('td', { class: 'cm-table-number', 'data-label': 'Referenz' }, formatted(row.reference, row, reference, store.resultTimeUnit)),
+        h('td', { class: 'cm-table-number', 'data-label': 'Vergleich' }, formatted(row.value, row, candidate, store.resultTimeUnit)),
+        h('td', { class: 'cm-table-number', 'data-label': 'Δ absolut' }, h(Change, { row, spec: row, run: candidate, unit: store.resultTimeUnit })),
+        h('td', { class: 'cm-table-number', 'data-label': 'Δ relativ' }, h(Change, { row, spec: row, run: candidate, unit: store.resultTimeUnit, relative: true })),
         h('td', { 'data-label': 'Einordnung' }, row.state && row.state !== 'paired' ? C.statusLabels[row.state] : labels[row.tone])))));
   }
   function GroupedTimes({ reference, candidates, store, names }) {
@@ -69,14 +69,14 @@
     const a = C.parameters(reference).run || {}, b = C.parameters(candidate).run || {};
     const stringify = value => value === undefined ? 'Nicht angegeben' : typeof value === 'object' ? JSON.stringify(value) : String(value);
     return h('div', null,
-      h('table', { class: 'cm-analysis-table cm-comparison-parameters' }, h('thead', null, h('tr', null, ['Laufparameter', 'Referenz', 'Vergleich'].map(text => h('th', { key: text }, text)))),
-        h('tbody', null, [['start', 'Simulationsbeginn'], ['duration', 'Simulationsdauer (s)'], ['warmup', 'Aufwärmphase (s)'], ['replications', 'Wiederholungen'], ['seed', 'Zufallsstartwert'], ['currency', 'Währung']].map(([key, text]) => h('tr', { key }, h('th', { scope: 'row' }, text), h('td', null, stringify(a[key])), h('td', null, stringify(b[key])))),
-          h('tr', null, h('th', { scope: 'row' }, 'Beobachtete Instanzen, Mittel je Wiederholung'), h('td', null, F.number(reference.result.process.started)), h('td', null, F.number(candidate.result.process.started))))),
+      h('table', { class: 'cm-table' }, h('thead', null, h('tr', null, ['Laufparameter', 'Referenz', 'Vergleich'].map(text => h('th', { key: text }, text)))),
+        h('tbody', null, [['start', 'Simulationsbeginn'], ['duration', 'Simulationsdauer (s)'], ['warmup', 'Aufwärmphase (s)'], ['replications', 'Wiederholungen'], ['seed', 'Zufallsstartwert'], ['currency', 'Währung']].map(([key, text]) => h('tr', { key }, h('th', { scope: 'row' }, text), h('td', { class: typeof a[key] === 'number' ? 'cm-table-number' : '' }, stringify(a[key])), h('td', { class: typeof b[key] === 'number' ? 'cm-table-number' : '' }, stringify(b[key])))),
+          h('tr', null, h('th', { scope: 'row' }, 'Beobachtete Instanzen, Mittel je Wiederholung'), h('td', { class: 'cm-table-number' }, F.number(reference.result.process.started)), h('td', { class: 'cm-table-number' }, F.number(candidate.result.process.started))))),
       h('h4', null, 'Ressourcenkapazitäten im Lauf'),
-      h('table', { class: 'cm-analysis-table cm-comparison-parameters' }, h('thead', null, h('tr', null, ['Ressourcenprofil', 'Referenzkapazität', 'Vergleichskapazität'].map(text => h('th', { key: text }, text)))),
-        h('tbody', null, [...new Set([...Object.keys(C.parameters(reference).resources || {}), ...Object.keys(C.parameters(candidate).resources || {})])].map(id => h('tr', { key: id }, h('th', { scope: 'row', title: id }, candidate.labels?.resources?.[id] || reference.labels?.resources?.[id] || id), h('td', null, stringify(C.parameters(reference).resources?.[id]?.capacity)), h('td', null, stringify(C.parameters(candidate).resources?.[id]?.capacity)))))),
+      h('table', { class: 'cm-table' }, h('thead', null, h('tr', null, ['Ressourcenprofil', 'Referenzkapazität', 'Vergleichskapazität'].map((text, index) => h('th', { key: text, class: index ? 'cm-table-number' : '' }, text)))),
+        h('tbody', null, [...new Set([...Object.keys(C.parameters(reference).resources || {}), ...Object.keys(C.parameters(candidate).resources || {})])].map(id => h('tr', { key: id }, h('th', { scope: 'row', title: id }, candidate.labels?.resources?.[id] || reference.labels?.resources?.[id] || id), h('td', { class: 'cm-table-number' }, stringify(C.parameters(reference).resources?.[id]?.capacity)), h('td', { class: 'cm-table-number' }, stringify(C.parameters(candidate).resources?.[id]?.capacity)))))),
       h('details', { class: 'cm-statistics-details' }, h('summary', null, 'Geänderte effektive Parameter (' + policy.changes.length + ')'),
-        h('table', { class: 'cm-analysis-table cm-comparison-parameters' }, h('thead', null, h('tr', null, ['Nativer Parameterpfad', 'Referenz', 'Vergleich'].map(text => h('th', { key: text }, text)))), h('tbody', null, policy.changes.map(change => h('tr', { key: change.path }, h('th', { scope: 'row' }, change.path), h('td', null, stringify(change.reference)), h('td', null, stringify(change.value))))))),
+        h('table', { class: 'cm-table' }, h('thead', null, h('tr', null, ['Nativer Parameterpfad', 'Referenz', 'Vergleich'].map(text => h('th', { key: text }, text)))), h('tbody', null, policy.changes.map(change => h('tr', { key: change.path }, h('th', { scope: 'row' }, change.path), h('td', { class: typeof change.reference === 'number' ? 'cm-table-number' : '' }, stringify(change.reference)), h('td', { class: typeof change.value === 'number' ? 'cm-table-number' : '' }, stringify(change.value))))))),
       h('details', { class: 'cm-statistics-details' }, h('summary', null, 'Laufdetails'), h('dl', { class: 'cm-analysis-facts' }, [['Referenzlauf', reference.id], ['Vergleichslauf', candidate.id], ['Referenz ausgeführt', date(reference.startedAt)], ['Vergleich ausgeführt', date(candidate.startedAt)], ['Engine Referenz', reference.engineVersion], ['Engine Vergleich', candidate.engineVersion]].flatMap(([key, value]) => [h('dt', { key: key + '-label' }, key), h('dd', { key }, value)]))));
   }
   function Comparison({ store }) {

@@ -20,4 +20,25 @@ A08.1 ergänzt ein responsives Analytics-Dashboard. Kennzahlen verwenden 24 bis 
 
 A09 verwendet dieselben Kennzahlen-Cards, Balken und Tabellen. Vorzeichen, Richtungssymbole und Text ergänzen die beobachtete Bewertung; kontextabhängige Änderungen bleiben neutral. Die zusätzliche Differenz-Heatmap verwendet eine symmetrische blau-neutral-rote Skala, keine automatische Gut-Schlecht-Bewertung. Hinzugefügte und entfernte Aufgaben erhalten Plus- beziehungsweise Minuszeichen, nicht vergleichbare Werte eine Schraffur. Schmale Vergleichstabellen wechseln zu gestapelten Datensätzen. Der native äußere Scrollbereich bleibt erhalten. Details stehen in [Szenariovergleich](SZENARIOVERGLEICH.md).
 
+## Gemeinsame Tabellenrichtlinien ab A09.1
+
+Die Zeitstatistik unter **Überblick > Statistik und Beobachtungsumfang** ist die gestalterische Referenz für alle CaMundet-Tabellen. Neue Tabellen verwenden die Klasse `cm-table`. Die gemeinsame Basis in `plugin/style.css` gilt zusätzlich automatisch für jedes `table` innerhalb eines `cm-panel`, damit neue Ansichten keinen abweichenden Standard erhalten. Ansichtsspezifische Tabellenfarben, Rahmen, Schriftgrößen und Zellabstände sind nicht vorgesehen.
+
+- Der Tabellenkopf verwendet eine hellgraue Fläche. Datenzeilen wechseln zwischen weißer und dezent hellgrauer Fläche. Im dunklen Farbschema übernehmen Kopf und Zeilen die entsprechenden dunklen Oberflächenfarben.
+- Dünne horizontale Linien trennen die Zeilen. Vertikale Zellrahmen und blaue Zeilenumrandungen entfallen. Eine ausgewählte interaktive Zeile erhält ausschließlich eine neutrale Hintergrundfläche.
+- Nur Zeilen mit tatsächlich bedienbaren Schaltflächen, Links oder Eingabefeldern erhalten eine dezente Hover-Hervorhebung. Statische Statistikzeilen bleiben beim Überfahren unverändert.
+- Alle Tabellen verwenden 11 px Schriftgröße, Zeilenhöhe 1,4 und Zellabstände von 8 px vertikal sowie 4 px horizontal. Die gemeinsame Grundhöhe beträgt 32 px; mehrzeilige Inhalte dürfen die Zeile vergrößern.
+- Textzellen sind linksbündig. Numerische Spalten verwenden `cm-table-number` sowohl am Spaltenkopf als auch an den Datenzellen. Das gilt auch für formatierte Zeiten, Kosten und Prozentwerte sowie fehlende Werte innerhalb einer numerischen Spalte. Gemischte Parameterspalten behalten einen linksbündigen Kopf; einzelne numerische Werte werden rechtsbündig ausgezeichnet.
+- `cm-table-label` reserviert bei Bedarf Platz für eine Beschriftungsspalte. `cm-table-action` hält Aktionsspalten einschließlich ihrer Überschrift ungebrochen. Diese Hilfsklassen sind nicht an eine bestimmte Ansicht gebunden.
+- `cm-table-responsive` stellt umfangreiche Tabellen unter 700 px verfügbarer Breite als gestapelte Datensätze dar. Die Spaltenbeschriftungen bleiben über `data-label` sichtbar. Numerische Werte bleiben rechtsbündig, und der äußere Panel-Scrollbereich bleibt erhalten. Vorhandene Sortierbedienelemente bleiben erreichbar.
+- Semantische Farben für positive und negative Veränderungen bleiben unverändert. Tatsächlich fokussierte Bedienelemente behalten einen sichtbaren `:focus-visible`-Rahmen. Eine ausgewählte Zeile ist kein Tastaturfokus und erhält deshalb keinen Fokusrahmen.
+
+Die gemeinsamen Tokens heißen `--cm-table-head`, `--cm-table-row`, `--cm-table-stripe`, `--cm-table-hover`, `--cm-table-selected`, `--cm-table-border`, `--cm-table-font-size`, `--cm-table-line-height`, `--cm-table-cell-y`, `--cm-table-cell-x` und `--cm-table-row-height`. Farben beziehen sich auf die vorhandenen CaMundet- und Camunda-Theme-Tokens. Änderungen am Tabellenstandard erfolgen ausschließlich zentral, nicht durch Sonderregeln einzelner Ansichten.
+
+A09.1 ändert ausschließlich die Präsentation. Tabelleninhalte, Berechnungen, Sortierung und Simulationsdaten bleiben unverändert. A10 wurde nicht begonnen.
+
+Vergleichstabelle und Zeitstatistik wurden im Modeler visuell kontrolliert. Helle und dunkle Tabellenflächen, unveränderte Änderungsfarben und sichtbarer Tastaturfokus wurden geprüft. Die Vergleichstabelle bleibt auch bei 340 px äußerer Panelbreite ohne horizontalen Überlauf. Die dargestellten Tabelleninhalte stimmen mit dem Stand vor der Überarbeitung überein; alle 23 Dateien der verwendeten A09-Arbeitskopie sind bytegleich geblieben.
+
+## Bisherige Oberflächenprüfungen
+
 Die tatsächliche Oberfläche wurde bei 260 und 360 px Panelbreite in Camunda geprüft, sowohl mit hellen als auch mit dunklen Theme-Variablen. Die drei Ressourcenzuordnungen sind jeweils 52 px hoch; in den CaMundet-Panelbereichen wurde kein horizontaler Überlauf festgestellt. Mengenänderung, direkte Mengenvalidierung, Zeitdarstellung und Speicherung wurden mit der Arbeitskopie `work/a042/ressourcen.bpmn` geprüft. Nach dem Speichern stimmen BPMN, native Szenariodaten und Vererbungszustände weiterhin mit der übernommenen A04.1-Arbeitskopie überein. A04 und A05 einschließlich der visuellen Korrekturen sind abgeschlossen. Funktionale Farben verbinden die Gateway-Pfade mit dem Verteilungsbalken, Reglern und Keilen. A06 verwendet dieselben Komponenten in einer responsiven Rasteransicht. Der native äußere Panel-Scrollbereich bleibt der einzige Inhalts-Scrollbereich.

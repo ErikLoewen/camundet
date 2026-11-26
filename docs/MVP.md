@@ -23,6 +23,8 @@ A08.1 ist abgeschlossen. Dashboard und Szenario-Cards verwenden größere Kennza
 
 **A09 ist implementiert und mit echten Läufen praktisch geprüft.** Ein Referenzlauf und mehrere abgeschlossene Vergleichsläufe liefern Kennzahlen-Cards, gruppierte Zeitbalken, Aufgaben- und Ressourcenvergleiche sowie nachvollziehbare Parameterunterschiede. Absolute und relative Änderungen berücksichtigen fehlende Werte, Nullreferenzen und Währungen. Eine temporäre Differenz-Heatmap ergänzt die bestehende Einzellauf-Heatmap. Zwei tatsächlich simulierte Kapazitätsvarianten und ein kurzer Lauf prüfen Vergleich, Referenzwechsel und eingeschränkte Vergleichbarkeit. Die visuelle Abnahme steht aus. Details stehen in [Szenariovergleich](SZENARIOVERGLEICH.md).
 
+**A09.1 vereinheitlicht sämtliche Tabellen.** Ein gemeinsamer Tabellenstandard übernimmt die Zeitstatistik als gestalterische Referenz. Kopf- und Zeilenflächen, Zebra-Striping, horizontale Trennlinien, Zellabstände und Ausrichtung gelten für bestehende und zukünftige Tabellen. Blaue Zeilenumrandungen entfallen; Tastaturfokus und semantische Änderungsfarben bleiben erhalten. Inhalte, Berechnungen, Sortierung und Simulationsdaten werden nicht verändert. Die dauerhaften Regeln stehen im [Designsystem](DESIGNSYSTEM.md). Die visuelle Abnahme steht aus.
+
 ## Geplante Meilensteine
 
 - **A10:** Paketierung und Installation unter Linux und Windows dokumentieren. Tatsächlich getestete Plattformen ausweisen. Engine-Lizenz, NOTICE-Dateien und Rechte an Beispieldaten vor einer Veröffentlichung prüfen.
