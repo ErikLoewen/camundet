@@ -3,6 +3,7 @@ const { Worker } = require('node:worker_threads');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const nativeRuns = require('./native-runs.cjs');
 
 class SimulationService {
   constructor() { this.jobs = new Map(); }
@@ -65,9 +66,12 @@ class SimulationService {
       } catch (error) { issues.push(path.basename(directory) + ': ' + error.message); }
     }
     for (const job of this.jobs.values()) if (job.modelPath === modelPath) runs.set(job.id, { id: job.id, scenarioName: job.input.scenario.name, scenarioPath: job.input.scenarioPath, startedAt: job.startedAt, status: job.status, hasResult: Boolean(job.result) });
-    return { runs: [...runs.values()].sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt) || b.id.localeCompare(a.id)), issues };
+    const native = nativeRuns.catalog(modelPath);
+    for (const run of native.runs) runs.set(run.id, run);
+    return { runs: [...runs.values()].sort((a, b) => (Date.parse(b.startedAt) || 0) - (Date.parse(a.startedAt) || 0) || b.id.localeCompare(a.id)), issues: [...issues, ...native.issues] };
   }
   async read(modelPath, id) {
+    if (typeof id === 'string' && id.startsWith('lila:')) return nativeRuns.open(modelPath, id);
     const memory = this.jobs.get(id);
     if (memory) return this.view(this.get(modelPath, id));
     const directory = this.storedDirectories(modelPath).find(file => path.basename(file) === id);

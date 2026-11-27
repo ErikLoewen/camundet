@@ -246,10 +246,9 @@
     };
   };
 
-  function WorkspaceMount({ store }) {
+  function WorkspaceMount({ store, emptyStore }) {
     const ref = window.react.useRef();
     window.react.useEffect(() => {
-      if (!store) return;
       const node = ref.current;
       const render = () => {
         const panel = document.querySelector('.bio-properties-panel');
@@ -257,20 +256,27 @@
           const value = getComputedStyle(panel).getPropertyValue('--bio-' + token).trim();
           if (value) node.style.setProperty('--bio-' + token, value);
         }
-        vendor.preact.root.render(h(UI.Workspace, { store }), node);
+        vendor.preact.root.render(store ? h(UI.Workspace, { store }) : h('div', { class: 'cm-panel' }, h(UI.Note, null, 'Öffnen Sie ein BPMN-Modell oder importieren Sie ein Lila-Projekt.'), h(UI.DataExchange, { store: emptyStore })), node);
       };
-      store.workspaceRender = render; render();
+      if (store) store.workspaceRender = render;
+      render();
       let viewport = node.parentElement;
       while (viewport && !/auto|scroll/.test(getComputedStyle(viewport).overflowY)) viewport = viewport.parentElement;
       const resize = () => { node.dataset.density = viewport && viewport.clientHeight < 440 ? 'compact' : 'regular'; };
       const observer = viewport ? new ResizeObserver(resize) : null;
       observer?.observe(viewport); resize();
-      return () => { observer?.disconnect(); if (store.workspaceRender === render) store.workspaceRender = null; vendor.preact.root.render(null, node); };
-    }, [store]);
-    return window.react.createElement('div', { ref, className: 'cm-workspace-mount' }, !store && 'Öffnen Sie ein BPMN-Modell, um die Simulation zu konfigurieren.');
+      return () => { observer?.disconnect(); if (store?.workspaceRender === render) store.workspaceRender = null; vendor.preact.root.render(null, node); };
+    }, [store, emptyStore]);
+    return window.react.createElement('div', { ref, className: 'cm-workspace-mount' });
   }
   function ScenarioFiles(props) {
     const [activeStore, setActiveStore] = window.react.useState(null);
+    const openExchangeModel = async (path, scenario) => {
+      if (scenario) await props.config.setForFile({ path }, 'camundet.activeScenario', scenario);
+      const file = await props._getGlobal('fileSystem').readFile(path);
+      return props._getFromApp('openFiles')([{ ...file, path, name: T.basename(path) }]);
+    };
+    const emptyStore = window.react.useMemo(() => ({ modelPath: '', ready: false, busy: false, runs: [], files: window.CaMundetFiles, dialog: props._getGlobal('dialog'), refreshRuns() {}, openExchangeModel }), []);
     window.react.useEffect(() => {
       const stores = new Map();
       const created = props.subscribe('bpmn.modeler.created', ({ modeler, tab }) => {
@@ -285,6 +291,7 @@
         store.attach(modeler);
         store.openWorkspace = () => { store.workspaceView = 'simulation'; store.changed(); props.triggerAction('open-panel', { tab: 'camundet' }); };
         store.openResults = () => { store.showResults(); props.triggerAction('open-panel', { tab: 'camundet' }); };
+        store.openExchangeModel = openExchangeModel;
         store.closeWorkspace = () => props.triggerAction('close-panel');
         store.focusElement = id => {
           const element = modeler.get('elementRegistry').get(id);
@@ -347,11 +354,12 @@
       const active = props.subscribe('app.activeTabChanged', ({ activeTab }) => setActiveStore(stores.get(activeTab.id) || null));
       return () => { created.cancel(); saved.cancel(); focused.cancel(); active.cancel(); };
     }, []);
-    return window.react.createElement(window.components.Fill, { slot: 'bottom-panel', id: 'camundet', label: 'CaMundet', priority: 10 }, window.react.createElement(WorkspaceMount, { store: activeStore }));
+    return window.react.createElement(window.components.Fill, { slot: 'bottom-panel', id: 'camundet', label: 'CaMundet', priority: 10 }, window.react.createElement(WorkspaceMount, { store: activeStore, emptyStore }));
   }
 
   // Native Desktop Modeler registration contract, shared by Camunda 7 and 8.
   const plugins = window.plugins = window.plugins || [];
+  plugins.push({ type: 'bpmn.modeler.moddleExtension', plugin: window.CaMundetLilaModdle });
   plugins.push({ type: 'bpmn.modeler.additionalModules', plugin: {
     __init__: [ 'camundetSimulationPropertiesProvider' ],
     camundetScenario: [ 'type', CaMundetScenario ],

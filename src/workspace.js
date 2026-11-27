@@ -77,6 +77,14 @@
       finally { this.runLoading = false; if (!this.destroyed) this.changed(); }
     }
     showResults() { this.workspaceView = 'results'; this.refreshRuns(); this.scheduleResultCheck(); this.changed(); }
+    async assertExchangeSaved() {
+      if (!this.modelPath || !this.ready) throw new Error('Öffnen und speichern Sie zuerst ein BPMN-Modell mit Szenario.');
+      if (!this.snapshots.has(this.path)) throw new Error('Bitte speichern Sie zuerst das aktive Szenario.');
+      if (this.isDirty() || this.hierarchyConflicts.length) throw new Error('Bitte prüfen und speichern Sie zuerst die Szenarioänderungen.');
+      for (const [file, expected] of this.snapshots) if ((await this.io.readFile(file)).contents !== expected) throw new Error('Szenariodateien wurden extern geändert. Laden Sie das Szenario erneut und prüfen Sie die Änderungen.');
+      const { xml } = await this.modeler.saveXML({ format: true });
+      if (!R.modelEqual(xml, (await this.io.readFile(this.modelPath)).contents)) throw new Error('Bitte speichern Sie zuerst das BPMN-Modell in Camunda.');
+    }
     async setComparison(referenceId, candidateIds = [], activeId, remember = true) {
       if (this.comparisonLoading) return;
       const ids = [...new Set(candidateIds)].filter(id => id !== referenceId);
@@ -157,12 +165,13 @@
         if (!R.modelEqual(xml, run.modelXml)) changed('Das geöffnete BPMN-Modell wurde verändert.');
         const disk = (await this.io.readFile(this.modelPath)).contents;
         if (run.modelSource !== undefined && !R.modelEqual(disk, run.modelSource) && !R.modelEqual(disk, run.modelXml)) changed('Die BPMN-Datei wurde extern verändert.');
-        if (run.modelSource === undefined) { unknown = true; reasons.push('Dieser ältere Lauf enthält keinen Dateistand für den externen BPMN-Abgleich.'); }
+        if (run.modelSource === undefined) { unknown = true; reasons.push('Dieser Lauf enthält keinen ursprünglichen Dateistand für den externen BPMN-Abgleich.'); }
         if (this.ready && T.normalize(this.path) === T.normalize(run.scenarioPath)) {
           try {
             const data = T.clone(this.raw); this.prepareSave(data);
             const current = T.merge(this.inherited, data); delete current.extends;
-            if (!R.equal(current, run.parameters)) changed('Die Szenarioparameter wurden verändert.');
+            const same = run.nativeId ? (await this.files.request('exchange/parameters-equal', { modelPath: this.modelPath, current, expected: run.parameters })).equal : R.equal(current, run.parameters);
+            if (!same) changed('Die Szenarioparameter wurden verändert.');
           } catch (error) { changed('Die aktuellen Szenarioparameter sind ungültig. ' + error.message); }
           for (const [file, expected] of this.snapshots) if ((await this.io.readFile(file)).contents !== expected) { changed('Eine Szenario- oder Vererbungsdatei wurde extern verändert.'); break; }
         } else {

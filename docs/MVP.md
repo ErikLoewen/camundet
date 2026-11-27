@@ -25,9 +25,11 @@ A08.1 ist abgeschlossen. Dashboard und Szenario-Cards verwenden größere Kennza
 
 **A09.1 vereinheitlicht sämtliche Tabellen.** Ein gemeinsamer Tabellenstandard übernimmt die Zeitstatistik als gestalterische Referenz. Kopf- und Zeilenflächen, Zebra-Striping, horizontale Trennlinien, Zellabstände und Ausrichtung gelten für bestehende und zukünftige Tabellen. Blaue Zeilenumrandungen entfallen; Tastaturfokus und semantische Änderungsfarben bleiben erhalten. Inhalte, Berechnungen, Sortierung und Simulationsdaten werden nicht verändert. Die dauerhaften Regeln stehen im [Designsystem](DESIGNSYSTEM.md). Die visuelle Abnahme steht aus.
 
+**A09.1 ist abgeschlossen. A10 ist implementiert und in beide Richtungen praktisch geprüft.** Der Auftrag für A10 umfasst nun MCP-Kompatibilität und Datenaustausch statt Paketierung. Native Projekte und Ergebnisse verwenden die offiziellen Adapter; Zusatzdaten und Hierarchiekonflikte bleiben getrennt. Prüfumfang und Einschränkungen stehen in [Datenaustausch](DATENAUSTAUSCH.md). Die visuelle Abnahme steht aus.
+
 ## Geplante Meilensteine
 
-- **A10:** Paketierung und Installation unter Linux und Windows dokumentieren. Tatsächlich getestete Plattformen ausweisen. Engine-Lizenz, NOTICE-Dateien und Rechte an Beispieldaten vor einer Veröffentlichung prüfen.
+- **A11, nicht begonnen:** Paketierung und Installation unter Linux und Windows dokumentieren. Tatsächlich getestete Plattformen ausweisen. Engine-Lizenz, NOTICE-Dateien und Rechte an Beispieldaten vor einer Veröffentlichung prüfen.
 
 Der Auftrag für A06 wurde auf die zentrale Arbeitsumgebung und Szenarioverwaltung ausgerichtet. Vollständiger Projektimport und -export einschließlich Dateibündelung bleiben offen; sie wurden nicht vorgezogen. Die übrigen späteren Funktionen sind bis einschließlich A06 nur architektonisch berücksichtigt, nicht implementiert. Einzelheiten stehen in [Architektur](ARCHITEKTUR.md).
 

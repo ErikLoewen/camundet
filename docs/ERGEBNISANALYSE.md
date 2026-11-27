@@ -59,6 +59,10 @@ Der Aktualitätsabgleich vergleicht das geöffnete BPMN-XML und die materialisie
 
 Veränderte Eingaben führen zu **Ergebnis veraltet**, unvollständige Prüfungen zu einem eigenen Status. Die Auswertung bleibt als historischer Snapshot verfügbar. Ungültige aktive Parameter machen einen zuvor gültigen Lauf ebenfalls veraltet. Camunda 5.51 kann nach dem Rückgängigmachen einer Aufgaben-Umbenennung einen leeren `bpmndi:BPMNLabel`-Eintrag hinterlassen. Ausschließlich dieser leere Darstellungseintrag wird beim Vergleich ignoriert. Namen, Farben und Bounds bleiben Bestandteil des Abgleichs; am tatsächlichen XML wird nichts entfernt.
 
+## Native Ergebnisse ab A10
+
+Zusätzlich werden native gespeicherte Lila-Läufe aus `runs/*.result.json` ausgewertet. Fehlende Ausführungszeitpunkte bleiben ausdrücklich unbekannt. Der Aktualitätsvergleich berücksichtigt offizielle Szenariostandardwerte und ignoriert zusätzlich die reinen Autorentool-Angaben `exporter` und `exporterVersion` am Definitionsknoten. Prozesssemantik, IDs, Namen, Farben und Layout bleiben Bestandteil des Vergleichs. Details und Einschränkungen stehen in [Datenaustausch](DATENAUSTAUSCH.md).
+
 ## Praktische Prüfung
 
 Die Arbeitskopie liegt unter `work/a08/ankuenfte.bpmn`. Der tatsächliche 30-Tage-Lauf mit drei Wiederholungen und Seed 23 liefert 120 abgeschlossene Instanzen, keine unvollständigen Instanzen, eine mittlere Durchlaufzeit von 1516251,6070539101 Sekunden, mittlere Prozesskosten von 91,09600012593769 EUR und mittlere Gesamtkosten je Wiederholung von 10931,520015112583 EUR. Die fünf Aufgaben und drei Ressourcen werden aus den nativen Ergebnissen zugeordnet.

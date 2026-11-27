@@ -4,7 +4,7 @@ CaMundet ist ein eigenständiges Plugin für den Camunda Desktop Modeler zur qua
 
 ## Entwicklungsstand
 
-Stand: 26. November 2026. A01 bis A05 einschließlich der visuellen Korrekturen sind abgeschlossen. A06 bis A08 sind funktional umgesetzt. A08.1 ist abgeschlossen. A09 ergänzt den Vergleich echter abgeschlossener Läufe und eine zusätzliche Differenz-Heatmap; die Einzellauf-Heatmap bleibt erhalten. Die visuelle Abnahme von A09 steht aus. A10 wurde nicht begonnen. Geprüfte Anwendung: **Camunda Desktop Modeler 5.51.0 unter Linux**.
+Stand: 27. November 2026. A09.1 ist abgeschlossen. A10 ergänzt nativen Datenaustausch und die praktisch geprüfte Zusammenarbeit mit dem offiziellen Lila-MCP-Server. Die visuelle Abnahme der neuen Funktionen steht aus. A11 wurde nicht begonnen. Geprüfte Anwendung: **Camunda Desktop Modeler 5.51.0 unter Linux**.
 
 **Simulation öffnen** im Properties Panel oder unter **Plugins > CaMundet** öffnet die integrierte Arbeitsumgebung im nativen Camunda-Panel. Dessen oberer Rand lässt sich nach oben ziehen, um mehr Platz zu erhalten. Die Navigation bietet Modellierung, Simulation und eine kompakte Übersicht echter Ergebnisse. Szenario-Cards zeigen Namen, Beschreibungen und Basisbeziehungen. Erstellen, Öffnen, Speichern, Umbenennen, Duplizieren, Ableiten und bestätigtes Verschieben in den Papierkorb verwenden native Szenariodateien mit getrennten Editor-Einstellungen. Details stehen in [Simulationsansicht und Szenarien](docs/SIMULATIONSANSICHT.md).
 
@@ -69,7 +69,7 @@ ln -s /mnt/hdd/projects/camundet/plugin \
 
 Ein bestehendes Verzeichnis darf nicht überschrieben werden. Die lokale Verknüpfung wurde bei der Umbenennung aktualisiert. Das Plugin-Verzeichnis muss für den privaten Laufzeit-Bootstrap beschreibbar sein. Dessen temporäre Datei wird nicht in Git aufgenommen und beim regulären Beenden entfernt. Nach Änderungen am Hauptprozess-Plugin muss Camunda vollständig neu gestartet werden.
 
-Im Repository zuerst `npm ci --ignore-scripts`, danach `npm run build` ausführen. Dafür ist Node.js ab Version 22 erforderlich. Die Installation muss das Repository mit `plugin/`, `node_modules` und Lizenzhinweisen erhalten; `plugin/` allein genügt für die Engine nicht. Camunda liest das neue Bundle beim nächsten vollständigen Start ein. Die Simulation verwendet Camundas eingebettete Node-Laufzeit. `npm test` führt sechs gezielte Prüfungen einschließlich echtem Engine-Vergleich mit Worker-Abbruch und Vergleichsrechnungen aus.
+Im Repository zuerst `npm ci --ignore-scripts`, danach `npm run build` ausführen. Dafür ist Node.js ab Version 22 erforderlich. Die Installation muss das Repository mit `plugin/`, `node_modules` und Lizenzhinweisen erhalten; `plugin/` allein genügt für die Engine nicht. Camunda liest das neue Bundle beim nächsten vollständigen Start ein. Die Simulation verwendet Camundas eingebettete Node-Laufzeit. `npm test` führt sieben gezielte Prüfungen einschließlich echtem Engine-Vergleich mit Worker-Abbruch, Vergleichsrechnungen und Datenaustausch aus.
 
 ## Beispiel und praktische Abnahme
 
@@ -81,11 +81,46 @@ A04.2 verwendet gemeinsame Abstands-, Typografie- und Steuerelementvariablen. Re
 
 Die sechs praktischen A04.1-Prüfungen umfassen die Gruppen je Ebene, Ressourcenbearbeitung, verständliche Mehrfachzuordnung, direkten Kalenderzugriff, Tageszeiten mit Pausen sowie Speichern und erneutes Laden. Die native Szenariodatei bleibt mit dem offiziellen Schema kompatibel. Vorhandene Zeiten, Kosten und Vererbungszustände bleiben erhalten. BPMN-XML und Originalreferenzen wurden nicht verändert.
 
+## Kompatibilität und KI-Integration
+
+CaMundet tauscht native `.lila`-Projekte, Projektordner mit BPMN und Szenarien sowie gespeicherte Lila-Ergebnisse aus. **Datenaustausch** im CaMundet-Panel erstellt dafür neue Kopien, ohne bestehende Ziele zu überschreiben. Basis und Varianten bleiben erhalten. Zusätzliche Farben, Icons und Hierarchievorgaben liegen weiterhin getrennt; widersprüchliche native Werte müssen vor dem Speichern geprüft werden.
+
+Verwendet wird der [offizielle Lila Modeler](https://github.com/AlambritoDito/lila-modeler) mit dessen [MCP-Server und Dokumentation](https://github.com/AlambritoDito/lila-modeler/blob/main/docs/MCP.md), kein eigener Server. Tatsächlich geprüft sind `@lila-modeler/mcp@1.0.1`, Engine 1.0.1 und Projektformate 1 und 2. CaMundet bleibt ohne MCP, KI-Zugang oder API-Schlüssel vollständig lokal nutzbar. Prüfumfang, Ergebnisse und Grenzen stehen in [Datenaustausch](docs/DATENAUSTAUSCH.md).
+
+### Lila MCP in OpenCode einrichten
+
+Installieren Sie Node.js ab Version 22 mit npm. Führen Sie im gewünschten Projektordner aus:
+
+```sh
+opencode mcp add lila -- npx -y @lila-modeler/mcp@1.0.1
+opencode mcp list
+```
+
+Der Eintrag muss als verbunden erscheinen. Die erste Ausführung lädt das offizielle Paket. Für eine optionale globale Einrichtung ergänzen Sie beim Hinzufügen `--global`. Alternativ verwendet die aktuelle [OpenCode-V2-Konfiguration](https://opencode.ai/v2/docs/mcp-servers) folgende Form in `opencode.jsonc`:
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "lila": {
+        "type": "local",
+        "command": ["npx", "-y", "@lila-modeler/mcp@1.0.1"]
+      }
+    }
+  }
+}
+```
+
+V2 verwendet `mcp.servers`, nicht Servernamen unmittelbar unter `mcp`. Über `/mcps` lässt sich die Verbindung prüfen. Der lokale Server benötigt keine Cloud-Anmeldung; er liest und schreibt mit den Dateirechten des ausführenden Benutzers. Arbeiten Sie mit Kopien und prüfen Sie schreibende Agentenaktionen.
+
+Exportieren Sie in CaMundet ein `.lila`-Projekt. Lassen Sie den Agenten zuerst `get_project` und `get_scenario` aufrufen, anschließend gezielt `patch_scenario` oder `edit_process`. `run_simulation` mit `saveRun: true` speichert das vollständige Ergebnis im Archiv. Importieren Sie dieses Archiv danach erneut in CaMundet und prüfen Sie gemeldete Konflikte. Bei mehreren Prozessen nennen MCP-Aufrufe zusätzlich deren `process`-Slug. Ein vollständig über `create_process` erzeugtes Projekt lässt sich auf demselben Weg übernehmen.
+
 ## Weitere Entwicklung
 
-Geplant ist die lokale Integration des offiziellen Pakets `@lila-modeler/engine`. Die spätere Simulation innerhalb von Camunda soll weder eine zusätzliche Lila-Anwendung noch einen laufenden MCP-Server oder einen KI-Zugang benötigen. Lila MCP bleibt eine optionale Schnittstelle für OpenCode und andere kompatible Clients.
+Die lokale Engine ist integriert. Lila MCP bleibt eine optionale Schnittstelle für OpenCode und andere kompatible Clients.
 
-Die zentrale Simulationsansicht, Szenarioverwaltung, lokale Engine-Ausführung, Ergebnisanalyse und Szenariovergleiche mit temporären Heatmaps sind implementiert. Vollständiger Projektimport und -export stehen noch aus. CaMundet entwickelt keine eigene Simulationsengine, keinen Camunda-Fork und kein BPMN Kit. Der offene Rechtehinweis zu `bpmn-auto-layout` bleibt ein Blocker für die spätere Veröffentlichung.
+Die zentrale Simulationsansicht, Szenarioverwaltung, lokale Engine-Ausführung, Ergebnisanalyse, Szenariovergleiche und der native Datenaustausch sind implementiert. CaMundet entwickelt keine eigene Simulationsengine, keinen Camunda-Fork und kein BPMN Kit. Der offene Rechtehinweis zu `bpmn-auto-layout` bleibt ein Blocker für die spätere Veröffentlichung.
 
 Details stehen in [Entwicklungsplanung](docs/MVP.md) und [Architektur](docs/ARCHITEKTUR.md). Für Beiträge gelten die [Anweisungen für Agenten](AGENTS.md).
 

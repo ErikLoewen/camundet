@@ -7,6 +7,7 @@ const { SimulationService } = require('./simulation.cjs');
 
 module.exports = function(bundle) {
   const simulations = new SimulationService();
+  const exchange = import('./exchange.mjs').then(({ ExchangeService }) => new ExchangeService(simulations));
   const token = crypto.randomBytes(32).toString('hex');
   const script = path.join(__dirname, '.camundet-runtime-' + process.pid + '.js');
   const bootstrap = `window.CaMundetFiles = { async request(action, data) { const response = await fetch('camundet-files://local/' + action, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CaMundet-Token': '${token}' }, body: JSON.stringify(data) }); const result = await response.json(); if (!response.ok) throw new Error(result.error); return result; } };\n`;
@@ -19,9 +20,14 @@ module.exports = function(bundle) {
     if (request.headers.get('X-CaMundet-Token') !== token) return reply({ error: 'Kein Zugriff auf die Szenariodateien.' }, 403);
     try {
       const data = await request.json();
+      const route = new URL(request.url).pathname;
+      if (route === '/exchange/import-project') return reply(await (await exchange).importProject(data));
       const model = fs.realpathSync(data.modelPath);
       if (!/\.bpmn$/i.test(model) || !fs.statSync(model).isFile()) throw new Error('Bitte speichern Sie zuerst das BPMN-Modell.');
-      const route = new URL(request.url).pathname;
+      if (route === '/exchange/export-project') return reply(await (await exchange).exportProject({ ...data, modelPath: model }));
+      if (route === '/exchange/import-result') return reply(await (await exchange).importResult({ ...data, modelPath: model }));
+      if (route === '/exchange/export-result') return reply(await (await exchange).exportResult({ ...data, modelPath: model }));
+      if (route === '/exchange/parameters-equal') return reply((await exchange).parametersEqual(data));
       if (route === '/simulation/start') return reply(simulations.start(model, data.input));
       if (route === '/simulation/status') return reply(simulations.view(simulations.get(model, data.id)));
       if (route === '/simulation/cancel') return reply(simulations.cancel(model, data.id));

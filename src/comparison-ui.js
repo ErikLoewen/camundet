@@ -2,7 +2,7 @@
   'use strict';
   const UI = window.CaMundetUI, R = window.CaMundetResults, C = window.CaMundetComparison, F = R.display, P = window.CaMundetProject;
   const { h, Field, Button, Note, Toggle, MetricCard, ChartCard, Bar, Value } = UI;
-  const date = value => new Date(value).toLocaleString('de-DE');
+  const date = value => Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString('de-DE') : 'Zeitpunkt nicht gespeichert';
   const baseLabel = run => (run.scenarioName || 'Unbenannt') + ' | ' + date(run.startedAt);
   const label = (run, names) => names?.get(run.id) || baseLabel(run);
   function runLabels(runs) {

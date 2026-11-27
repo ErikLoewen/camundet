@@ -50,7 +50,9 @@
   const equal = (a, b) => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
   // Modeler 5.51 can retain an empty DI label after undoing a task rename.
   // Ignore only that empty presentation node, never names, bounds or colors.
-  const modelEqual = (a, b) => typeof a === 'string' && typeof b === 'string' && a.replace(/^[\t ]*<bpmndi:BPMNLabel\s*\/>\r?\n/gm, '') === b.replace(/^[\t ]*<bpmndi:BPMNLabel\s*\/>\r?\n/gm, '');
+  // Different authoring tools also stamp the root with their own exporter identity.
+  const comparableModel = xml => xml.replace(/<(?:[\w.-]+:)?definitions\b[^>]*>/, tag => tag.replace(/\s+exporter(?:Version)?=("[^"]*"|'[^']*')/g, '')).replace(/^[\t ]*<bpmndi:BPMNLabel\s*\/>\r?\n/gm, '');
+  const modelEqual = (a, b) => typeof a === 'string' && typeof b === 'string' && comparableModel(a) === comparableModel(b);
   const escapeId = id => id.replaceAll('\\', '\\\\').replaceAll('.', '\\.');
   function observed(run, id, field = 'processing.mean') {
     const element = run?.result?.elements?.[id];

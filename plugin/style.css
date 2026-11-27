@@ -130,6 +130,7 @@ textarea.cm-input { height: auto; }
 .cm-table-link, .cm-result-task-links button { color: var(--cm-primary); }
 .cm-panel table caption { text-align: left; color: var(--cm-muted); padding: var(--cm-s2) 0; }
 .cm-panel table .cm-button { min-height: 24px; padding: var(--cm-s1); }
+.cm-exchange-controls { min-width: 0; border: 0; padding: 0; margin: 0; }
 .cm-task-analysis { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--cm-s4); margin-top: var(--cm-s3); align-items: start; }
 .cm-task-detail { border-left: 1px solid var(--cm-border); padding-left: var(--cm-s4); min-width: 0; }
 .cm-task-detail h4 { margin: var(--cm-s3) 0 var(--cm-s1); font-size: 11px; font-weight: 500; }

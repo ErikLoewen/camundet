@@ -36,6 +36,7 @@
       this.activeProcessId = '';
       this.elementChanges = new Map();
       this.runChanges = new Map();
+      this.hierarchyConflicts = [];
       this.probabilityIndicators = false;
       this.probabilityWedges = true;
     }
@@ -164,14 +165,25 @@
               this.scopes[task.id] = this.scopes[task.id] || {};
               this.scopes[task.id][field] = { mode: 'own', value: values[field] };
             }
-          } else if (!equal(values[field], this.materialized?.[task.id]?.[field])) {
+          } else if (!equal(values[field], this.materialized?.[task.id]?.[field]) || (T.own(this.materialized || {}, task.id) && !equal(this.resolved(task.id, field).value, this.materialized?.[task.id]?.[field]))) {
+            this.hierarchyConflicts.push({ id: task.id, field, native: copy(values[field]), stored: copy(this.resolved(task.id, field).value), binding: copy(this.scopes[task.id]?.[field]) });
             this.scopes[task.id] = this.scopes[task.id] || {};
             this.scopes[task.id][field] = { mode: 'own', ...(values[field] === undefined ? {} : { value: values[field] }) };
             changes++;
           }
         }
       }
-      if (changes) this.message = 'Extern geänderte Aufgabenwerte wurden als individuelle Einstellungen übernommen.';
+      if (changes) this.message = 'Native Aufgabenwerte und CaMundet-Vorgaben unterscheiden sich. Die nativen Werte bleiben erhalten. Bitte prüfen Sie die Konflikte vor dem Speichern.';
+    }
+    resolveHierarchyConflict(id, field, useStored = false) {
+      const conflict = this.hierarchyConflicts.find(item => item.id === id && item.field === field);
+      if (!conflict || this.busy) return;
+      if (useStored) {
+        if (conflict.binding) this.scopes[id][field] = copy(conflict.binding);
+        else delete this.scopes[id][field];
+      }
+      this.hierarchyConflicts = this.hierarchyConflicts.filter(item => item !== conflict);
+      this.markDirty();
     }
     async afterLoad(path) {
       this.metadataReady = false;
@@ -186,12 +198,28 @@
       } catch (error) {
         if (!String(error.code || error.message || error).includes('ENOENT')) { this.ready = false; throw error; }
       }
+      if (!meta) {
+        let current = path, raw = this.raw;
+        const seen = new Set();
+        while (typeof raw?.extends === 'string' && !seen.has(current)) {
+          seen.add(current); current = T.resolve(current, raw.extends);
+          const parentSettings = metaPath(current);
+          try {
+            const { contents } = await this.io.readFile(parentSettings);
+            const inherited = JSON.parse(contents);
+            if (inherited.version !== 1 || !T.object(inherited.scopes) || !T.object(inherited.appearance) || inherited.scenario !== T.basename(current)) throw new Error('Die CaMundet-Einstellungen des Basisszenarios sind ungültig.');
+            T.merge({}, inherited); meta = inherited; this.snapshots.set(parentSettings, contents); break;
+          } catch (error) { if (!String(error.code || error.message || error).includes('ENOENT')) { this.ready = false; throw error; } }
+          raw = this.snapshots.has(current) ? JSON.parse(this.snapshots.get(current)) : null;
+        }
+      }
       this.savedMetadata = Boolean(meta);
       this.editorMetadata = copy(meta || {});
       this.scopes = copy(meta?.scopes || {});
       this.appearance = copy(meta?.appearance || {});
       this.calendarNames = copy(meta?.calendarNames || {});
       this.materialized = copy(meta?.materialized || {});
+      this.hierarchyConflicts = [];
       this.indicators = meta?.indicators !== false;
       this.probabilityIndicators = meta?.probabilityIndicators === true;
       this.probabilityWedges = meta?.probabilityWedges !== false;
@@ -261,6 +289,7 @@
       }));
     }
     validateProject() {
+      if (this.hierarchyConflicts.length) return 'Bitte lösen Sie zuerst die Konflikte zwischen nativen Aufgabenwerten und CaMundet-Vorgaben auf.';
       const simulationError = this.validateSimulation();
       if (simulationError) return simulationError;
       if (this.calendarDraftPending) return 'Bitte übernehmen oder verwerfen Sie zuerst die Zeiten für die ausgewählten Wochentage.';

@@ -57,6 +57,10 @@ test('hierarchy round-trip preserves native inheritance and external edits', asy
   assert.equal(store.resources.team.capacity, 4);
   assert.equal(store.resolved('Task_B', 'fixedCost').value, 5);
   assert.equal(store.resolved('Task_B', 'fixedCost').source, 'Task_B');
+  assert.ok(store.hierarchyConflicts.some(item => item.id === 'Task_B' && item.field === 'fixedCost'));
+  assert.match(store.validateProject(), /Konflikte/);
+  for (const conflict of [...store.hierarchyConflicts]) store.resolveHierarchyConflict(conflict.id, conflict.field);
+  assert.equal(store.resolved('Task_B', 'fixedCost').value, 5);
   store.setBinding('Task_C', 'fixedCost', 'own', 7);
   const external = JSON.parse(files.get('/work/main.scenario.json'));
   external.elements.Task_B.fixedCost = 11;

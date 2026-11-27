@@ -163,6 +163,7 @@
           assertScenario(data);
           snapshots.set(file, contents);
           const base = data.extends ? await read(resolve(file, data.extends), ancestors.concat(file)) : {};
+          if (data.extends && typeof base.model === 'string') base.model = relativePath(dirname(file), resolve(resolve(file, data.extends), base.model));
           if (file === normalize(path)) inherited = base;
           return merge(base, data);
         };

@@ -39,6 +39,10 @@ A09.1 ändert ausschließlich die Präsentation. Tabelleninhalte, Berechnungen, 
 
 Vergleichstabelle und Zeitstatistik wurden im Modeler visuell kontrolliert. Helle und dunkle Tabellenflächen, unveränderte Änderungsfarben und sichtbarer Tastaturfokus wurden geprüft. Die Vergleichstabelle bleibt auch bei 340 px äußerer Panelbreite ohne horizontalen Überlauf. Die dargestellten Tabelleninhalte stimmen mit dem Stand vor der Überarbeitung überein; alle 23 Dateien der verwendeten A09-Arbeitskopie sind bytegleich geblieben.
 
+## Datenaustausch ab A10
+
+Der Datenaustausch verwendet einen bestehenden Modal-Dialog und die gemeinsamen Tabellenklassen. Hinweise auf widersprüchliche Hierarchievorgaben zeigen native Werte und gespeicherte Vorgaben nebeneinander. Eine Auswahl allein überschreibt nichts; das Anwenden einer alten Vorgabe erfordert eine Bestätigung. Die Tabellenregeln aus A09.1 bleiben verbindlich.
+
 ## Bisherige Oberflächenprüfungen
 
 Die tatsächliche Oberfläche wurde bei 260 und 360 px Panelbreite in Camunda geprüft, sowohl mit hellen als auch mit dunklen Theme-Variablen. Die drei Ressourcenzuordnungen sind jeweils 52 px hoch; in den CaMundet-Panelbereichen wurde kein horizontaler Überlauf festgestellt. Mengenänderung, direkte Mengenvalidierung, Zeitdarstellung und Speicherung wurden mit der Arbeitskopie `work/a042/ressourcen.bpmn` geprüft. Nach dem Speichern stimmen BPMN, native Szenariodaten und Vererbungszustände weiterhin mit der übernommenen A04.1-Arbeitskopie überein. A04 und A05 einschließlich der visuellen Korrekturen sind abgeschlossen. Funktionale Farben verbinden die Gateway-Pfade mit dem Verteilungsbalken, Reglern und Keilen. A06 verwendet dieselben Komponenten in einer responsiven Rasteransicht. Der native äußere Panel-Scrollbereich bleibt der einzige Inhalts-Scrollbereich.

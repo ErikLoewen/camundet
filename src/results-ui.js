@@ -5,7 +5,7 @@
   const { MetricCard, ChartCard, Ring, Value, Bar } = UI;
   const F = R.display;
   const { useState } = window.vendor.propertiesPanel.preact.hooks;
-  const date = value => Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString('de-DE') : 'Nicht verfügbar';
+  const date = value => Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString('de-DE') : 'Zeitpunkt nicht gespeichert';
   const set = (store, key, value) => { store[key] = value; store.changed(); };
   const runOf = store => store.analysisRun;
   const multi = run => (run.result.replications?.count || run.parameters?.run?.replications || 1) > 1;
