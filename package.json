@@ -2,9 +2,11 @@
   "name": "camundet",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "Erweiterung für den Camunda Desktop Modeler zur quantitativen Simulation, Analyse und Optimierung von Geschäftsprozessen.",
   "scripts": {
     "build": "node scripts/build.cjs",
+    "package": "node scripts/package.cjs",
     "test": "node --test test/*.test.cjs"
   },
   "engines": {

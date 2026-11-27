@@ -29,7 +29,7 @@ A08.1 ist abgeschlossen. Dashboard und Szenario-Cards verwenden größere Kennza
 
 ## Geplante Meilensteine
 
-- **A11, nicht begonnen:** Paketierung und Installation unter Linux und Windows dokumentieren. Tatsächlich getestete Plattformen ausweisen. Engine-Lizenz, NOTICE-Dateien und Rechte an Beispieldaten vor einer Veröffentlichung prüfen.
+- **A11 ist als lokaler Release-Kandidat vorbereitet:** Vorkompiliertes ZIP, Laufzeitabhängigkeiten, MIT-Lizenz für eigenen Code, Installationsskripte und Produktdokumentation. Installation, echte Simulation, Aktualisierung und Deinstallation sind unter Linux geprüft. Windows ist nur vorbereitet. Die Veröffentlichung bleibt wegen des dokumentierten Rechtehinweises und bis zur abschließenden Zustimmung gesperrt. Siehe [Lizenzprüfung](LIZENZPRUEFUNG.md) und [Installation](INSTALLATION.md).
 
 Der Auftrag für A06 wurde auf die zentrale Arbeitsumgebung und Szenarioverwaltung ausgerichtet. Vollständiger Projektimport und -export einschließlich Dateibündelung bleiben offen; sie wurden nicht vorgezogen. Die übrigen späteren Funktionen sind bis einschließlich A06 nur architektonisch berücksichtigt, nicht implementiert. Einzelheiten stehen in [Architektur](ARCHITEKTUR.md).
 
