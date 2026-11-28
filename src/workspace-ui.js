@@ -85,6 +85,7 @@
     const blocking = store.readiness().filter(issue => issue.severity === 'error' && !issue.engine).length;
     return h('div', { class: 'cm-panel cm-workspace', id: 'cm-workspace' },
       h('div', { class: 'cm-workspace-header' },
+        h(UI.Brand, { store }),
         h('nav', { class: 'cm-actions cm-main-nav', 'aria-label': 'CaMundet-Arbeitsbereiche' },
           h(Button, { id: 'cm-nav-modeling', icon: 'pencil', text: 'Modellierung', onClick: () => store.closeWorkspace() }),
           h(Button, { id: 'cm-nav-simulation', icon: 'settings', text: 'Simulation', current: store.workspaceView !== 'results', primary: store.workspaceView !== 'results', onClick: () => { store.workspaceView = 'simulation'; store.changed(); } }),

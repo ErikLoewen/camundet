@@ -256,7 +256,8 @@
           const value = getComputedStyle(panel).getPropertyValue('--bio-' + token).trim();
           if (value) node.style.setProperty('--bio-' + token, value);
         }
-        vendor.preact.root.render(store ? h(UI.Workspace, { store }) : h('div', { class: 'cm-panel' }, h(UI.Note, null, 'Öffnen Sie ein BPMN-Modell oder importieren Sie ein Lila-Projekt.'), h(UI.DataExchange, { store: emptyStore })), node);
+        if (panel) UI.brandTheme(node, panel);
+        vendor.preact.root.render(store ? h(UI.Workspace, { store }) : h('div', { class: 'cm-panel' }, h(UI.Brand, {}), h(UI.Note, null, 'Öffnen Sie ein BPMN-Modell oder importieren Sie ein Lila-Projekt.'), h(UI.DataExchange, { store: emptyStore })), node);
       };
       if (store) store.workspaceRender = render;
       render();
@@ -265,7 +266,10 @@
       const resize = () => { node.dataset.density = viewport && viewport.clientHeight < 440 ? 'compact' : 'regular'; };
       const observer = viewport ? new ResizeObserver(resize) : null;
       observer?.observe(viewport); resize();
-      return () => { observer?.disconnect(); if (store?.workspaceRender === render) store.workspaceRender = null; vendor.preact.root.render(null, node); };
+      const theme = matchMedia('(prefers-color-scheme: dark)');
+      const refreshTheme = () => { render(); store?.renderDialogs?.(); };
+      theme.addEventListener('change', refreshTheme);
+      return () => { observer?.disconnect(); theme.removeEventListener('change', refreshTheme); if (store?.workspaceRender === render) store.workspaceRender = null; vendor.preact.root.render(null, node); };
     }, [store, emptyStore]);
     return window.react.createElement('div', { ref, className: 'cm-workspace-mount' });
   }
@@ -313,6 +317,7 @@
               const value = style.getPropertyValue('--bio-' + token).trim();
               if (value) dialogRoot.style.setProperty('--bio-' + token, value);
             }
+            UI.brandTheme(dialogRoot, panel);
           }
           vendor.preact.root.render(h(UI.DialogHost, { store }), dialogRoot);
         };

@@ -10,6 +10,8 @@ if (fs.existsSync(stage)) throw new Error('Paketverzeichnis existiert bereits: '
 fs.mkdirSync(path.join(stage, 'camundet'), { recursive: true });
 const target = path.join(stage, 'camundet');
 for (const name of ['plugin', 'licenses']) fs.cpSync(name, path.join(target, name), { recursive: true, filter: source => !path.basename(source).startsWith('.camundet-runtime-') });
+fs.mkdirSync(path.join(target, 'assets/branding'), { recursive: true });
+for (const name of ['logo.svg', 'signet.svg']) fs.copyFileSync(path.join('assets/branding', name), path.join(target, 'assets/branding', name));
 fs.mkdirSync(path.join(target, 'src')); fs.copyFileSync('src/results.js', path.join(target, 'src/results.js'));
 const lock = require('../package-lock.json');
 const inventory = [];

@@ -39,6 +39,26 @@
   function Button({ text, icon, title, onClick, disabled, id, primary = false, current }) {
     return h('button', { id, type: 'button', class: 'cm-button' + (primary ? ' cm-button-primary' : ''), title: title || text, onClick, disabled, 'aria-label': title || text, 'aria-current': current ? 'page' : undefined }, icon && h(Icon, { name: icon }), text);
   }
+  function brandTheme(target, panel) {
+    const channels = getComputedStyle(panel.querySelector('.cm-panel') || panel).color.match(/[\d.]+/g)?.map(Number);
+    target.dataset.cmTheme = channels && (channels[0] * .2126 + channels[1] * .7152 + channels[2] * .0722) > 140 ? 'dark' : 'light';
+    panel.dataset.cmTheme = target.dataset.cmTheme;
+  }
+  function Brand({ store }) {
+    const content = [h('img', { src: window.CaMundetBranding.signet, width: 28, height: 28, alt: '', class: 'cm-brand-signet' }), h('span', null, 'CaMundet')];
+    return store ? h('button', { type: 'button', class: 'cm-button cm-brand', title: 'Über CaMundet', 'aria-label': 'Über CaMundet', onClick: () => { store.aboutOpen = true; store.changed(); } }, content) : h('div', { class: 'cm-brand' }, content);
+  }
+  function About({ store }) {
+    useEffect(() => { if (store.aboutOpen) document.querySelector('#cm-about .cm-modal-header button')?.focus(); }, [store.aboutOpen]);
+    if (!store.aboutOpen) return null;
+    return h(Modal, { id: 'cm-about', title: 'Über CaMundet', onClose: () => { store.aboutOpen = false; store.changed(); } },
+      h('div', { class: 'cm-about' },
+        h('img', { src: window.CaMundetBranding.logo, width: 155, height: 160, alt: 'CaMundet', class: 'cm-brand-logo' }),
+        h('div', null, h('p', null, 'CaMundet ' + window.CaMundetBranding.version),
+          h('p', null, 'Prozesssimulation und Ergebnisanalyse direkt im Camunda Desktop Modeler.'),
+          h('p', null, 'Die Simulation erfolgt lokal mit der ', h('a', { href: 'https://github.com/AlambritoDito/lila-modeler', target: '_blank', rel: 'noopener noreferrer' }, 'Lila-Simulationsengine'), '.'),
+          h('p', null, h('a', { href: 'https://github.com/ErikLoewen/camundet', target: '_blank', rel: 'noopener noreferrer' }, 'CaMundet auf GitHub')))));
+  }
   function Field({ label, value, onChange, type = 'text', options, help, disabled, id, placeholder, min, max, step, rows, invalid, suffix }) {
     const error = type === 'number' && value !== undefined && (!Number.isFinite(value) || (min !== undefined && value < min) || (step === 1 && !Number.isInteger(value))) ? step === 1 ? 'Bitte eine ganze Zahl ab ' + (min ?? 1) + ' eingeben.' : 'Bitte eine Zahl ab ' + (min ?? 0) + ' eingeben.' : '';
     const props = { id, name: id, value: value === undefined ? '' : value, disabled, placeholder, min, max, step: step || 'any', class: 'cm-input', 'aria-invalid': invalid || Boolean(error) || undefined,
@@ -242,6 +262,6 @@
       own ? h(Field, { id: 'cm-fixed-cost', label: 'Fixkosten pro Ausführung', type: 'number', min: 0, value,
         disabled: store.busy, onChange: number => store.setBinding(id, 'fixedCost', 'own', number), suffix: store.runValue('currency') }) : value !== undefined && h('div', { class: 'cm-inherited-value' }, value.toLocaleString('de-DE') + (store.runValue('currency') ? ' ' + store.runValue('currency') : '')));
   }
-  function DialogHost({ store }) { return h('div', null, h(ProfilePopover, { store }), h(window.CaMundetUI.CalendarDialog, { store })); }
-  window.CaMundetUI = { h, Icon, Button, Field, Note, Section, MetricCard, ChartCard, Ring, Value, Bar, Toggle, Modal, Info, Stepper, duration, timeUnit, Chip, ProfilePopover, ResourceManager, Inheritance, Assignments, FixedCost, DialogHost };
+  function DialogHost({ store }) { return h('div', null, h(ProfilePopover, { store }), h(window.CaMundetUI.CalendarDialog, { store }), h(About, { store })); }
+  window.CaMundetUI = { h, Icon, Button, Brand, brandTheme, Field, Note, Section, MetricCard, ChartCard, Ring, Value, Bar, Toggle, Modal, Info, Stepper, duration, timeUnit, Chip, ProfilePopover, ResourceManager, Inheritance, Assignments, FixedCost, DialogHost };
 })();
