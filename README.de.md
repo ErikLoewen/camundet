@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/branding/github-banner.png" alt="CaMundet" width="100%"></p>
+<p align="center"><img src="assets/branding/github-banner.svg" alt="CaMundet" width="100%"></p>
 
 <p align="center"><a href="README.md">English</a> | <strong>Deutsch</strong></p>
 
