@@ -1,6 +1,6 @@
 <p align="center"><img src="assets/branding/github-banner.png" alt="CaMundet" width="100%"></p>
 
-<p align="center">**English** | [Deutsch](README.de.md)</p>
+<p align="center"><strong>English</strong> | <a href="README.de.md">Deutsch</a></p>
 
 # CaMundet
 
@@ -30,7 +30,7 @@ Requires [Camunda Desktop Modeler](https://camunda.com/download/modeler/) with a
 | Windows | `CaMundet-v0.1.0-Setup.exe` | 5.53.0 |
 | Linux | `camundet-v0.1.0.zip` | 5.51.0 |
 
-[Downloads and releases](https://github.com/ErikLoewen/camundet/releases)
+[Downloads and releases](https://github.com/ErikLoewen/camundet/releases) (release packages have not yet been published).
 
 **Windows:** Close Camunda, double-click the setup file, select a language and follow the installer. No administrator rights are required. Portable Modeler installations are supported. Restart Camunda after installation. The installer is unsigned, so Windows may display a SmartScreen warning.
 
@@ -59,7 +59,7 @@ Create independent scenarios or variants based on existing scenarios. Set the st
 
 ## Results
 
-Analyse completed and unfinished instances, throughput, cycle and waiting times, costs and resource utilisation. Task and resource views provide detailed statistics. Toggle the BPMN heatmap to visualise bottlenecks, processing times, waiting times and costs. Compare saved runs using absolute and relative differences and a difference heatmap. Comparisons describe observed differences, not statistical significance.
+Analyse completed and unfinished instances, throughput, cycle and waiting times, costs and resource utilisation. Task and resource views provide detailed statistics. Toggle the BPMN heatmap to visualise processing times, waiting times, task fixed costs and execution frequency. Compare saved runs using absolute and relative differences and a difference heatmap. Comparisons describe observed differences, not statistical significance.
 
 ## Integrations
 
