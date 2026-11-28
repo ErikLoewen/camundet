@@ -2,7 +2,7 @@
 
 CaMundet ist ein Plugin für den **Camunda Desktop Modeler** zur quantitativen Simulation und Analyse von Geschäftsprozessen. Die Simulation läuft vollständig lokal mit der offiziellen Lila-Engine. **KI, MCP, Cloud-Zugang und API-Schlüssel sind für die manuelle Nutzung nicht erforderlich.**
 
-**Version: v0.1.0, lokaler Abnahmekandidat.** Noch kein öffentliches Release. Die Veröffentlichung bleibt bis zur Klärung des gesonderten Rechtehinweises von `bpmn-auto-layout` und der abschließenden Freigabe gesperrt. [Lizenzprüfung](docs/LIZENZPRUEFUNG.md)
+**Version: v0.1.0, lokaler Abnahmekandidat.** Noch kein öffentliches Release. Der Lizenzhinweis ist vervollständigt; Windows-Abnahme und ausdrückliche Veröffentlichungsfreigabe stehen noch aus. [Lizenzprüfung](docs/LIZENZPRUEFUNG.md) und [kurze Windows-Abnahme](docs/WINDOWS-ABNAHME.md).
 
 ![Tatsächliche Paketabnahme in Camunda](docs/screenshots/paket-simulation.png)
 
@@ -84,7 +84,7 @@ Exportieren Sie ein `.lila`-Projekt. Lassen Sie den Agenten es mit `get_project`
 
 Eigener CaMundet-Code steht unter [MIT](LICENSE). Eingebundene Bibliotheken behalten MIT beziehungsweise Apache-2.0; [Lizenztexte und NOTICE](THIRD_PARTY_NOTICES.md) müssen mitgegeben werden. Markenrechte werden nicht übertragen. Camunda wird separat bezogen.
 
-- Die vollständige Zusammenstellung des Rechtehinweises zu `bpmn-auto-layout@1.3.0` ist noch nicht belegt. Das ist eine Dokumentations- und Freigabelücke, kein nachgewiesenes Nutzungsverbot. Bis zur Klärung erfolgt keine Veröffentlichung.
+- Der von Upstream nachgereichte MIT- und Copyright-Hinweis zu `bpmn-auto-layout@1.3.0` wird mitgeführt. Der frühere Lizenzblocker ist beseitigt; die Veröffentlichung erfordert weiterhin eine ausdrückliche Freigabe.
 - Windows-Skripte sind vorbereitet, nicht praktisch auf Windows getestet. macOS erhält in dieser Version kein geprüftes Installationsskript.
 - Es gelten die BPMN- und Kalendergrenzen der offiziellen Engine. Ein importierbares Modell ist nicht automatisch simulierbar.
 - Ergebnisse ohne ausreichende Provenienz werden entsprechend gekennzeichnet. Unterschiede sind kein statistischer Signifikanznachweis.

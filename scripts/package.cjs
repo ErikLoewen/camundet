@@ -28,7 +28,7 @@ fs.writeFileSync(path.join(target, 'DEPENDENCIES.json'), JSON.stringify(inventor
 for (const file of ['install.sh', 'install.ps1']) fs.copyFileSync('packaging/' + file, path.join(stage, file));
 for (const file of ['README.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md']) fs.copyFileSync(file, path.join(stage, file));
 fs.cpSync('docs', path.join(stage, 'docs'), { recursive: true });
-for (const [source, destination] of [['docs/INSTALLATION.md', 'INSTALLATION.md'], ['docs/RELEASE-v0.1.0.md', 'RELEASE-NOTES.md'], ['docs/LIZENZPRUEFUNG.md', 'LIZENZPRUEFUNG.md']]) fs.copyFileSync(source, path.join(stage, destination));
+for (const [source, destination] of [['docs/INSTALLATION.md', 'INSTALLATION.md'], ['docs/RELEASE-v0.1.0.md', 'RELEASE-NOTES.md'], ['docs/LIZENZPRUEFUNG.md', 'LIZENZPRUEFUNG.md'], ['docs/WINDOWS-ABNAHME.md', 'WINDOWS-ABNAHME.md']]) fs.copyFileSync(source, path.join(stage, destination));
 fs.chmodSync(path.join(stage, 'install.sh'), 0o755);
 execFileSync('python3', ['-c', 'import pathlib,zipfile,sys\np=pathlib.Path(sys.argv[1]);z=zipfile.ZipFile(str(p)+".zip","x",zipfile.ZIP_DEFLATED,compresslevel=9)\nfor f in sorted(p.rglob("*")):\n if f.is_file(): z.write(f,str(f.relative_to(p.parent)))\nz.close()', stage]);
 const zip = stage + '.zip';

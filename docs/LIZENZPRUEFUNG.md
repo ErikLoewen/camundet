@@ -10,11 +10,11 @@ CaMundets eigener Code steht unter MIT, siehe `LICENSE`. Die Rechte und Lizenzbe
 
 Das tatsächlich installierte Paket 1.3.0 bezeichnet seine Lizenz in `package.json` ausdrücklich als MIT und nennt „bpmn.io contributors“ als Autor. Auch die mitgelieferte README nennt MIT. Das ist ein konkreter Lizenznachweis, kein Beleg für fehlende Nutzungsrechte. Die Paketmetadaten werden zusätzlich unter `licenses/bpmn-auto-layout/package.json` aufbewahrt.
 
-Eine gesonderte LICENSE-Datei mit zugehörigem Copyright-Vermerk fehlt jedoch sowohl im npm-Paket als auch im geprüften Upstream-Tag `v1.3.0` und dem zuvor dokumentierten Quellstand. Der Abruf von `https://raw.githubusercontent.com/bpmn-io/bpmn-auto-layout/v1.3.0/LICENSE` ergab 404; die Dateiliste des Tags enthält keinen LICENSE-/NOTICE-Eintrag. Ein eigener Copyright-Vermerk oder ein angeblich von Upstream gelieferter Lizenztext wird deshalb nicht erfunden.
+Eine gesonderte LICENSE-Datei fehlt im Originalpaket und im zugehörigen Tag `v1.3.0`. Die erneute Prüfung des offiziellen Repositorys hat jedoch den nachgereichten Rechtehinweis gefunden: Commit `9eaa3b13532691b36f75d23806a84ccf53a91979` ergänzt am 8. September 2026 den MIT-Text mit **Copyright (c) 2016-present Camunda Services GmbH** und schließt [Issue #153](https://github.com/bpmn-io/bpmn-auto-layout/issues/153). Dieser Bericht nennt ausdrücklich Version 1.3.0. Damit handelt es sich um eine behobene Dokumentationslücke, nicht um ungeklärte Nutzungsrechte.
 
-**Unterscheidung:** Die MIT-Lizenzentscheidung ist dokumentiert. Offen ist die vollständige, verifizierbare Zusammenstellung des weiterzugebenden Rechtehinweises. Es wurde weder eine gegenteilige Lizenz noch ein ausdrückliches Nutzungsverbot gefunden. Aus der Dokumentationslücke folgt nicht automatisch, dass die Nutzung verboten wäre. Sie wird hier vorsorglich trotzdem als Freigabeblocker behandelt.
+Der nachgereichte Originaltext wird unverändert unter `licenses/bpmn-auto-layout/LICENSE` mitgegeben. [Herkunft und Zuordnung](../licenses/bpmn-auto-layout/QUELLE.md) sind dokumentiert. Das originale npm-Archiv wurde per SHA512 gegen das Lockfile geprüft; README und Paketmetadaten stimmen bytegleich mit den installierten Nachweisen überein. Die Bibliothek bleibt unverändert auf Version 1.3.0.
 
-Vor einer Veröffentlichung muss der Rechtehinweis aus einer belastbaren Upstream-Quelle ergänzt oder durch eine Bestätigung der Verantwortlichen geklärt werden. Es wurde keine öffentliche Anfrage oder Issue im Namen des Nutzers veröffentlicht. Das vorbereitete ZIP ist daher ausschließlich ein lokaler Abnahmekandidat, keine zur Weitergabe freigegebene Veröffentlichung.
+**Der bisherige Lizenzblocker ist damit beseitigt.** Es wurde keine öffentliche Anfrage im Namen des Nutzers erstellt. Das Paket bleibt bis zur Windows-Abnahme und ausdrücklichen Veröffentlichungsfreigabe ein lokaler Abnahmekandidat.
 
 ## Weitere Grenzen
 
