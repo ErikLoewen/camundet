@@ -30,7 +30,7 @@ Voraussetzung ist der [Camunda Desktop Modeler](https://camunda.com/download/mod
 | Windows | `CaMundet-v0.1.0-Setup.exe` | 5.53.0 |
 | Linux | `camundet-v0.1.0.zip` | 5.51.0 |
 
-[Downloads und Releases](https://github.com/ErikLoewen/camundet/releases) (Installationspakete noch nicht veröffentlicht).
+[Downloads und Releases](https://github.com/ErikLoewen/camundet/releases).
 
 **Windows:** Camunda schließen, die Setup-Datei per Doppelklick starten, Sprache auswählen und dem Assistenten folgen. Administratorrechte sind nicht erforderlich. Portable Modeler-Versionen werden unterstützt. Anschließend Camunda neu starten. Der Installer ist nicht digital signiert; Windows kann daher eine SmartScreen-Warnung anzeigen.
 
@@ -53,6 +53,10 @@ macOS wurde nicht geprüft. Weitere Informationen: [Windows-Installer](docs/WIND
 
 Simulationsparameter werden direkt am BPMN-Modell bearbeitet. Ressourcen und Kalender lassen sich zentral verwalten und einzelnen Aufgaben oder Swimlanes zuordnen. Übernommene Einstellungen können bei Bedarf individuell angepasst werden. BPMN-Layout und Simulationsdaten bleiben getrennt.
 
+![CaMundet-Szenarioverwaltung unter dem BPMN-Editor mit einem Beispiel zur Ressourcenverwaltung](docs/screenshots/branding-workspace-light.png)
+
+Vorhandene Anwendungsaufnahme der Szenarioverwaltung, nicht eines abgeschlossenen Simulationslaufs.
+
 ## ![Simulation](assets/branding/headers/simulation.png)
 
 Eigenständige Szenarien erstellen oder Varianten aus bestehenden Szenarien ableiten. Simulationsbeginn, Uhrzeit, Zeitzone, Simulationsgrenzen, Wiederholungen, Zufallsstartwert und Währung lassen sich konfigurieren. Die Simulation läuft offline mit Lila Engine 1.0.1 und kann während der Ausführung abgebrochen werden. Gespeicherte Läufe behalten ihren Eingabestand für die spätere Analyse.
@@ -60,6 +64,10 @@ Eigenständige Szenarien erstellen oder Varianten aus bestehenden Szenarien able
 ## ![Ergebnisse](assets/branding/headers/ergebnisse.png)
 
 Abgeschlossene und nicht abgeschlossene Instanzen, Durchsatz, Durchlauf- und Wartezeiten, Kosten sowie Ressourcenauslastung auswerten. Aufgaben- und Ressourcenansichten liefern detaillierte Statistiken. Die BPMN-Heatmap visualisiert Bearbeitungszeiten, Wartezeiten, Aufgabenfixkosten und Ausführungshäufigkeiten. Gespeicherte Läufe lassen sich anhand absoluter und relativer Veränderungen sowie einer Differenz-Heatmap vergleichen. Die Vergleiche beschreiben beobachtete Unterschiede, keinen statistischen Signifikanznachweis.
+
+![CaMundet-Ergebnisübersicht und Wartezeit-Heatmap eines tatsächlich lokal simulierten Beispiels](docs/screenshots/paket-simulation.png)
+
+Vorhandene Anwendungsaufnahme mit echten Beispielergebnissen. Die Werte beschreiben diesen gespeicherten Lauf und sind keine Vorhersage für andere Prozesse.
 
 ## ![Integration](assets/branding/headers/integration.png)
 

@@ -42,7 +42,7 @@ npm run installer:windows
 
 Optional bestimmt `CAMUNDET_INNO_CACHE` den lokalen Werkzeugcache. Alternativ kann `ISCC_PATH` einen vorhandenen Compiler angeben. Die automatische Compilerinstallation und die geprüfte Build-Route verwenden Linux und Wine; ein nativer Windows-Build mit den genannten Bildwerkzeugen ist nicht abgenommen.
 
-Die Inno-Konfiguration liegt in `packaging/camundet.iss`. `scripts/installer-artwork.py` konvertiert ausschließlich die Originale `logo.svg` und `signet.svg` in BMP beziehungsweise ICO. Die SVG-Dateien bleiben unverändert. GitHub-Banner und Streifen werden nicht verwendet. Dateizeitstempel im Installer sind auf einen festen UTC-Zeitpunkt gesetzt. Die SHA-256-Datei und ein separates Build-Protokoll mit Konfigurationshash, Laufzeit-Bundle-Hash und Abhängigkeitsliste entstehen neben der EXE. Ein nicht sauberer Quellbaum wird darin ausdrücklich gekennzeichnet.
+Die Inno-Konfiguration liegt in `packaging/camundet.iss`. `scripts/installer-artwork.py` konvertiert ausschließlich die Originale `logo.svg` und `signet.svg` in BMP beziehungsweise ICO. Die SVG-Dateien bleiben unverändert. GitHub-Banner und Streifen werden nicht für die Installer-Gestaltung verwendet. Dateizeitstempel im Installer sind auf einen festen UTC-Zeitpunkt gesetzt. ZIP und EXE erhalten SHA-256-Dateien und separate `.build.json`-Protokolle mit Quellcommit, Lockfile-Hash, Laufzeit-Bundle-Hash, Abhängigkeiten und Datei-Prüfsummen. `BUILD.json` im ZIP benennt den Quellstand. Der Installerbau verlangt einen sauberen Quellbaum und ein Paket desselben Commits. README-Grafiken und Anwendungsscreenshots liegen im ZIP neben der Dokumentation, nicht im installierten Plugin.
 
 ## Grenzen der Abnahme
 

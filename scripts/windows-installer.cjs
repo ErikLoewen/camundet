@@ -5,6 +5,7 @@ const os = require('node:os');
 const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const pkg = require('../package.json');
+const { sourceMetadata, fileInventory } = require('./build-metadata.cjs');
 const version = '6.7.4';
 const digest = 'a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c';
 const sha256 = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
@@ -12,6 +13,9 @@ const sha256 = file => crypto.createHash('sha256').update(fs.readFileSync(file))
 async function main() {
   const stage = path.resolve(process.argv[2] || 'dist/camundet-v' + pkg.version);
   const payload = path.join(stage, 'camundet');
+  const source = sourceMetadata();
+  const stagedSource = JSON.parse(fs.readFileSync(path.join(stage, 'BUILD.json'), 'utf8'));
+  if (stagedSource.sourceCommit !== source.sourceCommit || stagedSource.sourceTreeDirty || source.sourceTreeDirty || stagedSource.lockfileSha256 !== source.lockfileSha256) throw new Error('Installer benötigt ein Paket aus demselben sauberen Quellcommit.');
   if (fs.readFileSync(path.join(payload, '.camundet-package'), 'utf8').trim() !== 'CaMundet ' + pkg.version) throw new Error('Paketversion stimmt nicht überein.');
   const runtimeFiles = fs.readdirSync('plugin', { recursive: true }).filter(name => !path.basename(name).startsWith('.camundet-runtime-') && fs.statSync(path.join('plugin', name)).isFile()).map(name => path.join('plugin', name));
   for (const file of [...runtimeFiles, 'src/results.js', 'assets/branding/logo.svg', 'assets/branding/signet.svg']) {
@@ -48,7 +52,7 @@ async function main() {
   const args = ['/DAppVersion=' + pkg.version, '/DPayloadDir=' + windowsPath(payload), '/DBrandDir=' + windowsPath(artwork), '/DOutputDir=' + windowsPath(output), windowsPath('packaging/camundet.iss')];
   if (native) run(compiler, args); else run('wine', [compiler, ...args]);
   fs.writeFileSync(setup + '.sha256', sha256(setup) + '  ' + path.basename(setup) + '\n');
-  fs.writeFileSync(setup + '.build.json', JSON.stringify({ version: pkg.version, compiler: version, compilerDownloadSha256: digest, toolVersions, runtimeSourceCommit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), sourceTreeDirty: Boolean(execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' }).trim()), configurationSha256: sha256('packaging/camundet.iss'), runtimeBundleSha256: sha256(path.join(payload, 'plugin/client.js')), sha256: sha256(setup), payloadInventory: JSON.parse(fs.readFileSync(path.join(payload, 'DEPENDENCIES.json'), 'utf8')) }, null, 2) + '\n');
+  fs.writeFileSync(setup + '.build.json', JSON.stringify({ ...source, compiler: version, compilerDownloadSha256: digest, toolVersions, runtimeSourceCommit: source.sourceCommit, configurationSha256: sha256('packaging/camundet.iss'), runtimeBundleSha256: sha256(path.join(payload, 'plugin/client.js')), sha256: sha256(setup), payloadInventory: JSON.parse(fs.readFileSync(path.join(payload, 'DEPENDENCIES.json'), 'utf8')), payloadFiles: fileInventory(payload) }, null, 2) + '\n');
   console.log(setup);
 }
 main().catch(error => { console.error(error.message); process.exitCode = 1; });

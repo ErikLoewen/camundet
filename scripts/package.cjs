@@ -4,6 +4,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const pkg = require('../package.json');
+const { sourceMetadata, fileInventory } = require('./build-metadata.cjs');
 execFileSync(process.execPath, ['scripts/build.cjs'], { stdio: 'inherit' });
 const root = path.resolve('dist'), stage = path.join(root, 'camundet-v' + pkg.version);
 if (fs.existsSync(stage)) throw new Error('Paketverzeichnis existiert bereits: ' + stage);
@@ -31,7 +32,7 @@ for (const file of ['install.sh', 'install.ps1']) fs.copyFileSync('packaging/' +
 for (const file of ['README.md', 'README.de.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md']) fs.copyFileSync(file, path.join(stage, file));
 fs.cpSync('assets/branding', path.join(stage, 'assets/branding'), { recursive: true });
 fs.cpSync('licenses', path.join(stage, 'licenses'), { recursive: true });
-const internalDocs = new Set(['ARCHITEKTUR.md', 'BEARBEITUNGSZEITEN.md', 'MVP.md', 'RESSOURCEN.md']);
+const internalDocs = new Set(['ARCHITEKTUR.md', 'BEARBEITUNGSZEITEN.md', 'MVP.md', 'RESSOURCEN.md', 'RELEASE-PRUEFUNG.md']);
 fs.cpSync('docs', path.join(stage, 'docs'), { recursive: true, filter: source => !internalDocs.has(path.basename(source)) });
 const rewriteLinks = (content, sourceDir, destDir) => content.replace(/\[[^\]]*\]\(([^)]+)\)/g, (match, link) => {
   if (/^(?:https?:|mailto:|#|data:)/.test(link)) return match;
@@ -46,8 +47,11 @@ for (const [source, destination] of [['docs/INSTALLATION.md', 'INSTALLATION.md']
   fs.writeFileSync(path.join(stage, destination), rewriteLinks(content, path.dirname(source), '.'));
 }
 fs.chmodSync(path.join(stage, 'install.sh'), 0o755);
+const metadata = sourceMetadata();
+fs.writeFileSync(path.join(stage, 'BUILD.json'), JSON.stringify(metadata, null, 2) + '\n');
 execFileSync('python3', ['-c', 'import pathlib,zipfile,sys\np=pathlib.Path(sys.argv[1]);z=zipfile.ZipFile(str(p)+".zip","x",zipfile.ZIP_DEFLATED,compresslevel=9)\nfor f in sorted(p.rglob("*")):\n if f.is_file(): z.write(f,str(f.relative_to(p.parent)))\nz.close()', stage]);
 const zip = stage + '.zip';
 fs.writeFileSync(zip + '.sha256', crypto.createHash('sha256').update(fs.readFileSync(zip)).digest('hex') + '  ' + path.basename(zip) + '\n');
+fs.writeFileSync(zip + '.build.json', JSON.stringify({ ...metadata, sha256: crypto.createHash('sha256').update(fs.readFileSync(zip)).digest('hex'), dependencies: inventory, files: fileInventory(stage) }, null, 2) + '\n');
 console.log(zip);
 if (process.argv.includes('--windows-installer')) execFileSync(process.execPath, ['scripts/windows-installer.cjs', stage], { stdio: 'inherit' });

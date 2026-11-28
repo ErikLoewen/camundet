@@ -30,7 +30,7 @@ Requires [Camunda Desktop Modeler](https://camunda.com/download/modeler/) with a
 | Windows | `CaMundet-v0.1.0-Setup.exe` | 5.53.0 |
 | Linux | `camundet-v0.1.0.zip` | 5.51.0 |
 
-[Downloads and releases](https://github.com/ErikLoewen/camundet/releases) (release packages have not yet been published).
+[Downloads and releases](https://github.com/ErikLoewen/camundet/releases).
 
 **Windows:** Close Camunda, double-click the setup file, select a language and follow the installer. No administrator rights are required. Portable Modeler installations are supported. Restart Camunda after installation. The installer is unsigned, so Windows may display a SmartScreen warning.
 
@@ -53,6 +53,10 @@ macOS has not been validated. See the [Windows installer documentation](docs/WIN
 
 Simulation parameters are edited alongside the BPMN model. Resources and calendars can be managed centrally and assigned to individual tasks or lanes. Inherited settings can be overridden where necessary. The BPMN layout and simulation data remain separate.
 
+![CaMundet scenario management below the BPMN editor, using a resource-management example](docs/screenshots/branding-workspace-light.png)
+
+Existing application screenshot with the German interface; it shows scenario management, not a completed simulation.
+
 ## ![Simulation](assets/branding/headers/simulation.png)
 
 Create independent scenarios or variants based on existing scenarios. Set the start date, time, time zone, simulation limits, repetitions, random seed and currency. Simulations run offline with Lila Engine 1.0.1 and can be cancelled while running. Saved runs retain their input snapshots for later analysis.
@@ -60,6 +64,10 @@ Create independent scenarios or variants based on existing scenarios. Set the st
 ## ![Results](assets/branding/headers/results.png)
 
 Analyse completed and unfinished instances, throughput, cycle and waiting times, costs and resource utilisation. Task and resource views provide detailed statistics. Toggle the BPMN heatmap to visualise processing times, waiting times, task fixed costs and execution frequency. Compare saved runs using absolute and relative differences and a difference heatmap. Comparisons describe observed differences, not statistical significance.
+
+![CaMundet result dashboard and waiting-time heatmap from an actual local example simulation](docs/screenshots/paket-simulation.png)
+
+Existing application screenshot with actual example results and the German interface. Values describe that saved run, not a prediction for other processes.
 
 ## ![Integrations](assets/branding/headers/integrations.png)
 

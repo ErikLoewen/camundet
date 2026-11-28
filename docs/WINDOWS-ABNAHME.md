@@ -1,6 +1,6 @@
 # Kurze Windows-Abnahme für CaMundet v0.1.0
 
-Voraussetzung: Camunda Desktop Modeler 5.53.0 ist installiert. Verwenden Sie einen eigenen Arbeitsordner. Node.js, npm, Git, OpenCode und Lila werden für diese Prüfung nicht benötigt. Führen Sie die Schritte ohne Administratorrechte aus. Für den grafischen Installer genügt ein Doppelklick auf `CaMundet-v0.1.0-Setup.exe`; die folgenden PowerShell-Befehle beschreiben ausschließlich die ZIP-Alternative.
+Voraussetzung: Camunda Desktop Modeler 5.53.0 ist installiert. Verwenden Sie einen eigenen Arbeitsordner. Node.js, npm, Git, OpenCode und Lila werden für diese Prüfung nicht benötigt. Führen Sie die Schritte ohne Administratorrechte aus. Für den grafischen Installer genügt ein Doppelklick auf `CaMundet-v0.1.0-Setup.exe`; die folgenden PowerShell-Befehle beschreiben ausschließlich die ZIP-Alternative. Die native Abnahme einschließlich der fünf Korrekturen ist abgeschlossen; die Schritte dienen als nachvollziehbare Kurzprüfung.
 
 ## 1. Installation
 

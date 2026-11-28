@@ -4,7 +4,7 @@
 
 Sie benötigen einen Camunda Desktop Modeler mit eingebettetem Node.js ab Version 22. Geprüft sind **Camunda Desktop Modeler 5.51.0 unter Linux** und der grafische Windows-Installer mit **Camunda Desktop Modeler 5.53.0**. Ältere Modeler-Versionen können eine ungeeignete Laufzeit enthalten. Node.js, npm, Git, OpenCode und Lila müssen nicht zusätzlich installiert werden. Für manuelle Simulationen sind weder KI noch MCP oder ein Internetzugang erforderlich.
 
-1. Laden Sie das freigegebene Installationspaket herunter. Der derzeitige lokale Abnahmekandidat ist noch nicht zur Veröffentlichung freigegeben.
+1. Laden Sie das zu Ihrem Betriebssystem passende Installationspaket herunter.
 2. Beenden Sie den Camunda Modeler.
 3. Installieren Sie CaMundet:
 
@@ -33,7 +33,7 @@ Der angegebene Ordner ist immer der übergeordnete Plugin-Ordner. Das Skript erg
 
 ## Aktualisieren und entfernen
 
-Beenden Sie Camunda und führen Sie das Installationsskript aus dem neuen vollständig entpackten Paket erneut aus. Es ersetzt ausschließlich eine erkannte CaMundet-Installation. Die bisherige Installation wird während des Kopierens vorübergehend gesichert. Bei einem fehlgeschlagenen Austausch versucht das Skript die Wiederherstellung. Ein laufender Plugin-Bootstrap blockiert Aktualisierung und Deinstallation; starten und beenden Sie nach einem Absturz den Modeler regulär, bevor Sie es erneut versuchen.
+Beenden Sie Camunda. Unter Windows führen Sie die neue Setup-EXE erneut aus. Bei der ZIP-Alternative führen Sie das Installationsskript aus dem neuen vollständig entpackten Paket aus. Es ersetzt ausschließlich eine erkannte CaMundet-Installation. Die bisherige Installation wird während des Kopierens vorübergehend gesichert. Bei einem fehlgeschlagenen Austausch versucht das Skript die Wiederherstellung. Ein laufender Plugin-Bootstrap blockiert Aktualisierung und Deinstallation; starten und beenden Sie nach einem Absturz den Modeler regulär, bevor Sie es erneut versuchen.
 
 Deinstallation unter Windows: über Windows-Einstellungen oder den Inno-Setup-Deinstaller; bei Nutzung des ZIP-Skripts alternativ `.\install.ps1 -Uninstall`. Unter Linux: `bash install.sh --uninstall`. Bei einem abweichenden Ziel geben Sie denselben Plugin-Ordner wie bei der Installation an. Modelle, Szenarien, Editordateien und Simulationsergebnisse in Ihren Arbeitsordnern bleiben erhalten.
 

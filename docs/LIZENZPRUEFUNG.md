@@ -1,6 +1,6 @@
 # Lizenzprüfung für v0.1.0
 
-Stand: 27. November 2026. Dies ist eine technische Prüfung der vorhandenen Lizenznachweise, keine Rechtsberatung.
+Stand: 28. November 2026. Dies ist eine technische Prüfung der vorhandenen Lizenznachweise, keine Rechtsberatung.
 
 CaMundets eigener Code steht unter MIT, siehe `LICENSE`. Die Rechte und Lizenzbedingungen eingebundener Komponenten bleiben davon unberührt. Das Paket enthält ausschließlich die neun in `package-lock.json` festgeschriebenen Laufzeitpakete. Deren tatsächliche Versionen werden beim Paketbau geprüft und in `DEPENDENCIES.json` aufgeführt. Entwicklungswerkzeuge, MCP-Server, Originalreferenzen und private Arbeitsdateien werden nicht mitgeliefert.
 
@@ -14,8 +14,12 @@ Eine gesonderte LICENSE-Datei fehlt im Originalpaket und im zugehörigen Tag `v1
 
 Der nachgereichte Originaltext wird unverändert unter `licenses/bpmn-auto-layout/LICENSE` mitgegeben. [Herkunft und Zuordnung](../licenses/bpmn-auto-layout/QUELLE.md) sind dokumentiert. Das originale npm-Archiv wurde per SHA512 gegen das Lockfile geprüft; README und Paketmetadaten stimmen bytegleich mit den installierten Nachweisen überein. Die Bibliothek bleibt unverändert auf Version 1.3.0.
 
-**Der bisherige Lizenzblocker ist damit beseitigt.** Es wurde keine öffentliche Anfrage im Namen des Nutzers erstellt. Die native Windows-Abnahme mit Camunda Desktop Modeler 5.53.0 einschließlich der Korrekturen ist inzwischen bestätigt. Eine Veröffentlichung benötigt weiterhin eine gesonderte ausdrückliche Freigabe.
+**Der bisherige Lizenzblocker ist damit beseitigt.** Es wurde keine öffentliche Anfrage im Namen des Nutzers erstellt.
+
+## Testreferenzen
+
+Die Engine-Lizenz allein regelt nicht die Herkunft der Beispieldateien. Der gesonderte Vergleich mit dem offiziellen Lila-Repository weist die fünf Dateien unter `fixtures/` als Exportfassung des Restaurant-Beispiels `examples/pedido/` nach. Die Repositorylizenz Apache-2.0 umfasst dieses Beispiel; die dokumentierte CC-BY-3.0-Ausnahme gilt für andere Dateien unter `examples/bizagi-exports/`. Copyright 2026 Perfer Process, LICENSE und NOTICE werden gesondert erhalten. [Herkunft, Commits, Unterschiede und Grenzen der Zuordnung](../licenses/lila-examples/QUELLE.md) dokumentieren auch den gespeicherten Beispielrun. Das konkrete Archiv ist kein bytegleiches Upstream-Artefakt; Exportperson und Exportzeitpunkt sind nicht belegt. Die abgeleiteten Inhalte und ihre Lizenzgrundlage sind nachvollzogen. Ersatz-Fixtures und eine Änderung der Git-Historie sind dafür nicht erforderlich.
 
 ## Weitere Grenzen
 
-Camunda Desktop Modeler wird nicht mitgeliefert und bleibt separat zu beziehen. Seine eigenen Lizenz- und Markenhinweise bleiben bestehen. Das Plugin verwendet Camundas bereitgestellte UI-Komponenten, ohne diese erneut zu paketieren. Die Referenzdateien unter `fixtures/` und daraus übernommene private Arbeitsdateien fehlen bewusst im Paket. Die Windows-Abnahme ist abgeschlossen; vor einer öffentlichen Veröffentlichung ist weiterhin die abschließende Zustimmung des Repository-Inhabers erforderlich.
+Camunda Desktop Modeler wird nicht mitgeliefert und bleibt separat zu beziehen. Seine eigenen Lizenz- und Markenhinweise bleiben bestehen. Das Plugin verwendet Camundas bereitgestellte UI-Komponenten, ohne diese erneut zu paketieren. Die Testreferenzen unter `fixtures/` und private Arbeitsdateien fehlen bewusst im installierbaren Paket. Die Rechteprüfung ersetzt keine Freigabe für Push, Veröffentlichung oder eine Änderung der Repository-Sichtbarkeit.
