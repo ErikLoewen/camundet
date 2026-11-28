@@ -68,7 +68,7 @@
     });
     return h('div', null,
       h(Button, { id: 'cm-exchange-open', text: 'Datenaustausch', icon: 'folder', disabled: store.busy, onClick: () => { setOpen(true); store.refreshRuns(); } }),
-      open && h(UI.Modal, { id: 'cm-exchange', title: 'Datenaustausch', onClose: () => { if (!busy) setOpen(false); } },
+      open && h(UI.Modal, { id: 'cm-exchange', title: 'Datenaustausch', busy: busy || store.busy, onClose: () => { if (!busy) setOpen(false); } },
         h(Note, null, 'Import und Export erstellen neue Kopien. Vorhandene Dateien werden nicht überschrieben. CaMundet-Einstellungen bleiben in getrennten Zusatzdateien erhalten.'),
         h('fieldset', { class: 'cm-exchange-controls', disabled: busy },
           h(Section, { title: 'Projekte' },

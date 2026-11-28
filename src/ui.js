@@ -59,13 +59,19 @@
           h('p', null, 'Die Simulation erfolgt lokal mit der ', h('a', { href: 'https://github.com/AlambritoDito/lila-modeler', target: '_blank', rel: 'noopener noreferrer' }, 'Lila-Simulationsengine'), '.'),
           h('p', null, h('a', { href: 'https://github.com/ErikLoewen/camundet', target: '_blank', rel: 'noopener noreferrer' }, 'CaMundet auf GitHub')))));
   }
-  function Field({ label, value, onChange, type = 'text', options, help, disabled, id, placeholder, min, max, step, rows, invalid, suffix }) {
-    const error = type === 'number' && value !== undefined && (!Number.isFinite(value) || (min !== undefined && value < min) || (step === 1 && !Number.isInteger(value))) ? step === 1 ? 'Bitte eine ganze Zahl ab ' + (min ?? 1) + ' eingeben.' : 'Bitte eine Zahl ab ' + (min ?? 0) + ' eingeben.' : '';
+  function Field({ label, value, onChange, type = 'text', options, help, disabled, id, placeholder, min, max, step, rows, invalid, suffix, error: fieldError }) {
+    let error = fieldError || '';
+    if (!error && type === 'number' && value !== undefined) {
+      if (!Number.isFinite(value)) error = 'Bitte geben Sie eine gültige Zahl ein.';
+      else if ((min !== undefined && value < min) || (max !== undefined && value > max)) error = min !== undefined && max !== undefined ? 'Bitte geben Sie eine Zahl zwischen ' + min + ' und ' + max + ' ein.' : min !== undefined && value < min ? 'Bitte geben Sie eine Zahl ab ' + min + ' ein.' : 'Bitte geben Sie eine Zahl bis ' + max + ' ein.';
+      else if (step === 1 && !Number.isInteger(value)) error = 'Bitte geben Sie eine ganze Zahl ein.';
+    }
     const props = { id, name: id, value: value === undefined ? '' : value, disabled, placeholder, min, max, step: step || 'any', class: 'cm-input', 'aria-invalid': invalid || Boolean(error) || undefined,
+      'aria-describedby': [help && id ? id + '-help' : '', error && id ? id + '-error' : ''].filter(Boolean).join(' ') || undefined,
       onInput: event => onChange(type === 'number' ? (event.target.value === '' || event.target.validity.badInput ? undefined : Number(event.target.value)) : event.target.value) };
     const control = options ? h('select', props, options.map(option => h('option', { key: option.value, value: option.value, disabled: option.disabled }, option.label))) :
       type === 'textarea' ? h('textarea', { ...props, rows: rows || 3 }) : h('input', { ...props, type });
-    return h('label', { class: 'cm-field' }, h('span', { class: 'cm-label', title: help }, label), suffix ? h('span', { class: 'cm-input-affix' }, control, h('span', null, suffix)) : control, help && h('span', { class: 'cm-hint' }, help), error && h('span', { class: 'cm-error', role: 'alert' }, error));
+    return h('label', { class: 'cm-field' }, h('span', { class: 'cm-label', title: help }, label), suffix ? h('span', { class: 'cm-input-affix' }, control, h('span', null, suffix)) : control, help && h('span', { id: id ? id + '-help' : undefined, class: 'cm-hint' }, help), error && h('span', { id: id ? id + '-error' : undefined, class: 'cm-error', role: 'alert' }, error));
   }
   function Info({ text }) { return h('span', { class: 'cm-info', tabIndex: 0, role: 'img', 'aria-label': text, title: text }, h(Icon, { name: 'info', size: 14 })); }
   function Stepper({ id, value, onChange, disabled, label }) {
@@ -113,29 +119,36 @@
   function Toggle({ id, label, checked, onChange, disabled }) {
     return h('label', { class: 'cm-toggle' }, h('input', { id, type: 'checkbox', checked, disabled, onChange: event => onChange(event.target.checked) }), h('span', null, label));
   }
-  function Modal({ title, id, onClose, children, store }) {
+  function Modal({ title, id, onClose, children, store, busy = false }) {
     const ref = useRef();
+    const current = useRef();
+    const blocked = busy || Boolean(store?.busy);
+    current.current = { onClose, blocked };
+    const close = () => { if (!current.current.blocked) current.current.onClose(); };
     useEffect(() => {
       const previous = document.activeElement;
-      const focusable = () => Array.from(ref.current?.querySelectorAll('button,input,select,textarea,[tabindex="0"]') || []).filter(e => !e.disabled && e.offsetParent !== null);
-      focusable().find(e => e.tagName === 'INPUT')?.focus();
+      const focusable = () => Array.from(ref.current?.querySelectorAll('button,input,select,textarea,a[href],[tabindex]') || []).filter(e => e.tabIndex >= 0 && !e.matches(':disabled') && e.offsetParent !== null);
+      const list = focusable();
+      (list.find(e => e.matches('input:not([type=checkbox]):not([type=radio]),select,textarea')) || list[0] || ref.current)?.focus();
       const keydown = event => {
         if (Array.from(document.querySelectorAll('.cm-modal')).at(-1) !== ref.current) return;
-        if (event.key === 'Escape') { event.preventDefault(); event.stopImmediatePropagation(); onClose(); }
+        if (event.key === 'Escape') { event.preventDefault(); event.stopImmediatePropagation(); close(); }
         if (event.key === 'Tab') {
           const list = focusable(); const first = list[0], last = list.at(-1);
-          if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+          if (!list.length) { event.preventDefault(); ref.current?.focus(); }
+          else if (!ref.current.contains(document.activeElement)) { event.preventDefault(); (event.shiftKey ? last : first).focus(); }
+          else if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
           else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
         }
       };
       document.addEventListener('keydown', keydown, true);
       return () => { document.removeEventListener('keydown', keydown, true); if (previous?.isConnected) previous.focus(); };
     }, []);
-    return h('div', { class: 'cm-backdrop' }, h('section', { id, ref, class: 'cm-modal cm-panel', role: 'dialog', 'aria-modal': true, 'aria-labelledby': id + '-title' },
-      h('header', { class: 'cm-modal-header' }, h('h2', { id: id + '-title' }, title), h(Button, { icon: 'close', title: 'Dialog schließen', onClick: onClose, disabled: store?.busy })),
+    return h('div', { class: 'cm-backdrop' }, h('section', { id, ref, tabIndex: -1, class: 'cm-modal cm-panel', role: 'dialog', 'aria-modal': true, 'aria-labelledby': id + '-title', 'aria-busy': blocked || undefined },
+      h('header', { class: 'cm-modal-header' }, h('h2', { id: id + '-title' }, title), h(Button, { icon: 'close', title: 'Dialog schließen', onClick: close, disabled: blocked })),
       h('div', { class: 'cm-modal-body' }, children),
       h('footer', { class: 'cm-modal-footer' }, store?.message && h('div', { role: 'status' }, h(Note, null, store.message)),
-        h('div', { class: 'cm-actions' }, h(Button, { text: 'Schließen', onClick: onClose, disabled: store?.busy }), store && h(Button, { text: 'Speichern', icon: 'save', primary: true, disabled: !store.ready || store.busy, onClick: () => store.save() })))));
+        h('div', { class: 'cm-actions' }, h(Button, { text: 'Schließen', onClick: close, disabled: blocked }), store && h(Button, { text: 'Speichern', icon: 'save', primary: true, disabled: !store.ready || blocked, onClick: () => store.save() })))));
   }
   const unitName = (kind, quantity) => kind === 'machine' ? quantity === 1 ? 'Maschine' : 'Maschinen' : kind === 'system' ? quantity === 1 ? 'System' : 'Systeme' : 'Mitarbeiter';
   function Chip({ store, id, suffix, disabled = false, title }) {
@@ -153,21 +166,22 @@
     const changed = (key, value) => store.setResource(id, key, value);
     const field = (key, label, props = {}) => h(Field, { id: 'cm-' + prefix + '-' + key, label, value: resource[key], disabled: store.busy, onChange: value => changed(key, value), ...props });
     const tasks = store.assigned(id);
-    const error = store.resourceChanges.has(id) && (!resource.name?.trim() || (!Array.isArray(resource.capacity) && (!Number.isSafeInteger(resource.capacity) || resource.capacity < 1)));
+    const edited = store.resourceChanges.has(id);
+    const nameError = edited && !resource.name?.trim() ? 'Bitte geben Sie einen Namen für das Ressourcenprofil ein.' : '';
+    const capacityError = edited && !Array.isArray(resource.capacity) && (!Number.isSafeInteger(resource.capacity) || resource.capacity < 1) ? 'Die verfügbare Kapazität muss eine ganze Zahl ab 1 sein.' : '';
     return h('div', { class: 'cm-profile-fields' },
-      field('name', 'Name', { placeholder: 'Ressource benennen' }),
+      field('name', 'Name', { placeholder: 'Ressource benennen', error: nameError }),
       h(Field, { id: 'cm-' + prefix + '-kind', label: 'Ressourcentyp', value: visual.kind, disabled: store.busy, options: Object.entries(P.kinds).map(([ value, spec ]) => ({ value, label: spec[0] })), onChange: value => store.setVisual(id, 'kind', value) }),
       h('div', { class: 'cm-grid' },
         h(Field, { id: 'cm-' + prefix + '-color', label: 'Farbe', type: 'color', value: visual.color, disabled: store.busy, onChange: value => store.setVisual(id, 'color', value) }),
         h(Field, { id: 'cm-' + prefix + '-icon', label: 'Symbol', value: visual.icon || P.kinds[visual.kind]?.[1], disabled: store.busy, options: Object.entries(P.kinds).map(([, spec ]) => ({ value: spec[1], label: spec[0] })), onChange: value => store.setVisual(id, 'icon', value) })),
-      !Array.isArray(resource.capacity) && field('capacity', 'Verfügbare ' + unitName(visual.kind), { type: 'number', min: 1, step: 1, invalid: error }),
+      !Array.isArray(resource.capacity) && field('capacity', 'Verfügbare ' + unitName(visual.kind), { type: 'number', min: 1, step: 1, error: capacityError }),
       Array.isArray(resource.capacity) && h(Section, { title: 'Kapazität je Schicht' }, resource.capacity.map((slice, index) => h('div', { class: 'cm-card', key: index },
         h(window.CaMundetUI.CalendarPicker, { store, id: 'cm-' + prefix + '-slice-' + index + '-calendar', label: 'Arbeitszeitkalender', value: slice.calendar, disabled: store.busy, placeholder: 'Kalender auswählen', onChange: value => { const next = T.clone(resource.capacity); next[index].calendar = value; changed('capacity', next); } }),
         h(Field, { id: 'cm-' + prefix + '-slice-' + index + '-capacity', label: 'Kapazität', type: 'number', step: 1, value: slice.capacity, disabled: store.busy, onChange: value => { const next = T.clone(resource.capacity); if (value === undefined) delete next[index].capacity; else next[index].capacity = value; changed('capacity', next); } })))),
       field('costPerHour', 'Kosten pro Stunde', { type: 'number', min: 0, suffix: store.runValue('currency') }),
       field('fixedCost', 'Fixkosten pro Einsatz', { type: 'number', min: 0, suffix: store.runValue('currency') }),
       !Array.isArray(resource.capacity) && h(window.CaMundetUI.CalendarPicker, { store, id: 'cm-' + prefix + '-calendar', value: resource.calendar, disabled: store.busy, onChange: value => changed('calendar', value) }),
-      error && h(Note, { error: true }, 'Bitte geben Sie einen Namen und eine ganze Kapazität ab 1 ein.'),
       h('div', { class: 'cm-label' }, 'Zugeordnete Aufgaben (' + tasks.length + ')'),
       tasks.length ? h('ul', { class: 'cm-task-list' }, tasks.map(task => h('li', { key: task.id }, h('button', { type: 'button', onClick: () => { store.modeler.get('selection').select(task); store.profileId = ''; store.renderDialogs?.(); requestAnimationFrame(() => store.changed()); }, title: 'Aufgabe im Diagramm auswählen' }, task.businessObject.name || task.id)))) : h(Note, null, 'Noch keiner Aufgabe zugeordnet.'));
   }

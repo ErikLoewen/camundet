@@ -22,9 +22,9 @@
       } catch (failure) { setError(failure.message); }
       finally { setCreating(false); }
     };
-    return h(UI.Modal, { id: 'cm-scenario-form', title, onClose: () => { if (!creating) close(); } },
-      h(Field, { id: 'cm-scenario-form-name', label: 'Name', value: name, onChange: setName }),
-      h(Field, { id: 'cm-scenario-form-description', label: 'Beschreibung', type: 'textarea', rows: 2, value: description, onChange: setDescription }),
+    return h(UI.Modal, { id: 'cm-scenario-form', title, busy: creating || store.busy, onClose: () => { if (!creating) close(); } },
+      h(Field, { id: 'cm-scenario-form-name', label: 'Name', value: name, disabled: creating || store.busy, onChange: setName }),
+      h(Field, { id: 'cm-scenario-form-description', label: 'Beschreibung', type: 'textarea', rows: 2, value: description, disabled: creating || store.busy, onChange: setDescription }),
       mode === 'derived' && h(Note, null, 'Basisszenario: ' + store.effective?.name),
       error && h(Note, { error: true }, error),
       h(Button, { id: 'cm-scenario-create-confirm', text: title, primary: true, disabled: !name.trim() || store.busy || creating, onClick: create }));
@@ -59,7 +59,7 @@
           }))),
         store.ready && h('details', { class: 'cm-scenario-editor', open: !store.effective?.name?.trim() ? true : undefined }, h('summary', null, h(UI.Icon, { name: 'pencil' }), 'Aktives Szenario bearbeiten'),
           h('div', { class: 'cm-scenario-editor-fields' },
-          h(Field, { id: 'cm-active-scenario-name', label: 'Name', value: store.effective?.name || '', disabled: store.busy, invalid: !store.effective?.name?.trim(), onChange: value => store.setScenario('name', value) }),
+          h(Field, { id: 'cm-active-scenario-name', label: 'Name', value: store.effective?.name || '', disabled: store.busy, error: !store.effective?.name?.trim() ? 'Bitte geben Sie einen Szenarionamen ein.' : '', onChange: value => store.setScenario('name', value) }),
           h(Field, { id: 'cm-active-scenario-description', label: 'Beschreibung', type: 'textarea', rows: 2, value: store.effective?.description || '', disabled: store.busy, onChange: value => store.setScenario('description', value) })),
           h('div', { class: 'cm-hint', title: store.path }, T.basename(store.path)),
           !store.catalog.some(entry => entry.path === store.path) && h('div', { class: 'cm-actions' }, h(Button, { id: 'cm-scenario-duplicate', icon: 'copy', text: 'Duplizieren', disabled: store.busy, onClick: () => setMode('duplicate') }), h(Button, { id: 'cm-scenario-derive', icon: 'branch', text: 'Ableiten', disabled: store.busy, onClick: () => setMode('derived') })),
@@ -68,8 +68,8 @@
   }
   function QuickAccess({ store }) {
     return h('div', null,
-      h(Section, { title: 'Ressourcenprofile' }, h('div', { class: 'cm-actions' }, Object.keys(store.resources).map(id => h(UI.Chip, { key: id, store, id }))), !Object.keys(store.resources).length && h(Note, null, 'Keine Ressourcen angelegt.')),
-      h(Section, { title: 'Arbeitszeitkalender' }, h('div', { class: 'cm-actions' }, Object.keys(store.calendars).map(id => h(Button, { key: id, icon: 'calendar', text: store.calendarNames?.[id] || id, onClick: () => store.openCalendar(id) }))), !Object.keys(store.calendars).length && h(Note, null, 'Keine Kalender angelegt.')),
+      h(Section, { title: 'Ressourcenprofile', action: h(Button, { id: 'cm-workspace-create-resource', icon: 'plus', text: 'Ressource erstellen', disabled: !store.ready || store.busy, onClick: () => { const id = store.newResource(); if (id) store.openProfile(id); } }) }, h('div', { class: 'cm-actions' }, Object.keys(store.resources).map(id => h(UI.Chip, { key: id, store, id }))), !Object.keys(store.resources).length && h(Note, null, 'Keine Ressourcen angelegt.')),
+      h(Section, { title: 'Arbeitszeitkalender', action: h(Button, { id: 'cm-workspace-create-calendar', icon: 'plus', text: 'Kalender erstellen', disabled: !store.ready || store.busy, onClick: () => UI.newCalendar(store) }) }, h('div', { class: 'cm-actions' }, Object.keys(store.calendars).map(id => h(Button, { key: id, icon: 'calendar', text: store.calendarNames?.[id] || id, onClick: () => store.openCalendar(id) }))), !Object.keys(store.calendars).length && h(Note, null, 'Keine Kalender angelegt.')),
       h(Section, { title: 'Ankünfte, Verzweigungen und Timer' }, h('div', { class: 'cm-actions' }, [...store.nodes.values()].filter(element => A.start(element) || A.timer(element) || (A.gateway(element) && A.outgoing(element).length > 1)).map(element => h(Button, { key: element.id, text: element.businessObject.name || element.id, onClick: () => store.focusElement(element.id) })))));
   }
   function Readiness({ store }) {
