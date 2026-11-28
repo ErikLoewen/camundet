@@ -1,61 +1,97 @@
-# Camunda Lila Simulation
+# CaMundet
 
-Native Erweiterung für den Camunda Desktop Modeler mit dem Ziel, quantitative Simulationsparameter direkt am Geschäftsprozess zu bearbeiten und Szenarien im Lila-Dateiformat zu exportieren. Camunda bleibt der visuelle Editor, Lila übernimmt die Simulation. OpenCode dient als agentische Arbeitsumgebung für die Anbindung über Lila MCP.
+**English** | [Deutsch](README.de.md)
 
-## Entwicklungsstand
+Process simulation for the Camunda Desktop Modeler.
 
-Stand vom 24. November 2026: Die Erweiterung ist in Camunda Desktop Modeler **5.51.0** unter Linux geladen und geprüft. Sie ergänzt den Eigenschaftenbereich um die Gruppe **Simulation**. Diese zeigt die Version des Lila-Szenarioformats und die BPMN-ID des ausgewählten Elements an. Die Angaben sind nicht bearbeitbar. Die visuelle Abnahme steht noch aus.
+## Overview
 
-Die Bearbeitung von Simulationsparametern, das Speichern von Szenarien und der Export von `.lila`-Projekten sind noch nicht implementiert. Ein Simulationslauf mit Lila wurde noch nicht durchgeführt. A03 wurde noch nicht begonnen.
+CaMundet is an independent plugin project for preparing quantitative BPMN simulation scenarios directly in the Camunda Desktop Modeler. It is intended for process analysis, process improvement and practical training.
 
-Die Erweiterung verwendet einen nativen BPMN-Eigenschaftsanbieter, der für Camunda 7 und 8 registriert wird. Die praktische Prüfung erfolgte mit der mitgelieferten Beispieldatei als Camunda-7-Diagramm. Bestehende Gruppen und das Erscheinungsbild von Camunda bleiben erhalten. Die Erweiterung schreibt keine Simulationsdaten in das BPMN-Modell und benötigt weder zusätzliche Laufzeitabhängigkeiten noch einen Build-Schritt.
+Camunda remains the BPMN editor. The project builds on Lila for simulation rather than developing a separate simulation engine or a fork of Camunda.
 
-## Geplante Funktionen
+## Features
 
-Geplant sind die Eingabe quantitativer Simulationsparameter in Camunda, das Speichern nativer Lila-Szenarien und der Export gültiger `.lila`-Projektdateien. Quantitative Simulationen sollen anschließend über OpenCode und Lila MCP ausgeführt werden. Die BPMN-2.0-Modelle sollen weiterhin unabhängig von der Erweiterung nutzbar bleiben.
+The intended workflow covers:
 
-Das Projekt entwickelt keine eigene Simulationsengine und keinen Camunda-Fork. BPMN Kit wird nicht verwendet.
+- Task durations, time units and probability distributions.
+- Fixed costs, resources, capacities, hourly rates and calendars.
+- Arrival parameters and branching probabilities.
+- Saving and loading simulation scenarios and exporting Lila projects.
+- Running simulations and comparing actual simulation results.
 
-Die einzelnen Meilensteine stehen in [docs/MVP.md](docs/MVP.md). Für die Entwicklung gelten die [Anweisungen für Agenten](AGENTS.md).
+**Repository status:** The current source on GitHub contains an initial read-only simulation properties provider. The advanced features listed above describe the intended scope, not verified functionality of this revision.
 
-## Lokale Installation
+## Installation
 
-Unter Linux lässt sich das Verzeichnis `plugin/` mit dem benutzerspezifischen Plugin-Verzeichnis des Modelers verknüpfen:
+The repository currently contains a development plugin, not a packaged release. The initial plugin was tested with Camunda Desktop Modeler 5.51.0 on Linux.
+
+Clone the repository (access permission is required while it is private):
 
 ```sh
-mkdir -p ~/.config/camunda-modeler/resources/plugins
-ln -s /mnt/hdd/projects/camunda-lila-simulation/plugin \
-  ~/.config/camunda-modeler/resources/plugins/camunda-lila-simulation
+git clone https://github.com/ErikLoewen/camundet.git
+cd camundet
 ```
 
-Ein vorhandenes Plugin-Verzeichnis darf dabei nicht überschrieben werden. Wenn die Verknüpfung bereits besteht, ist keine erneute Installation nötig.
+On Linux, create a symbolic link to the plugin:
 
-Camunda Desktop Modeler anschließend neu starten, `fixtures/model.bpmn` öffnen und die Aufgabe **Take order** auswählen. Rechts im Eigenschaftenbereich die Gruppe **Simulation** aufklappen. Der englische Aufgabenname stammt aus der unveränderten Originaldatei.
+```sh
+mkdir -p "$HOME/.config/camunda-modeler/resources/plugins"
+ln -s "$PWD/plugin" "$HOME/.config/camunda-modeler/resources/plugins/camundet"
+```
 
-## Kurze Funktionsprüfung
+Do not overwrite an existing installation. Restart the Modeler after installing the plugin. Windows installation and packaged releases will be documented once verified.
+
+## Start
+
+1. Open a BPMN diagram in Camunda Desktop Modeler.
+2. Select a task.
+3. Open the **Simulation** group in the properties panel.
+4. Inspect the BPMN element ID and scenario format version.
+
+The initial GitHub revision only supports this read-only inspection.
+
+## Simulation
+
+The intended workflow is to define a baseline scenario, adjust selected process parameters, export the scenario and run a simulation with Lila. Comparing scenarios makes it possible to investigate the effects of changes before implementing them in a real process.
+
+For training, a useful exercise is to compare the expected impact of additional resources or shorter task durations. These are experimental assumptions, not measured results.
+
+## Results
+
+Simulation results are intended to support the evaluation of processing times, waiting times, resource utilisation and costs. A meaningful comparison requires consistent assumptions and an actual simulation run.
+
+No example results are claimed here for the current repository revision.
+
+## Integrations
+
+- [Camunda Desktop Modeler](https://github.com/camunda/camunda-modeler): BPMN editing and native plugin architecture.
+- [Lila Modeler](https://github.com/AlambritoDito/lila-modeler): scenario format and intended simulation engine.
+- OpenCode and Lila MCP: planned integration for agent-assisted simulation execution.
+
+## Docs
+
+- [Development plan](docs/MVP.md) (German, historical development plan)
+- [Development instructions](AGENTS.md) (German)
+
+For local development, Node.js 18 or later is specified in the current package configuration. Run the existing targeted tests with:
 
 ```sh
 npm test
 ```
 
-Der Test prüft die Registrierung des Plugins und das Ergänzen der schreibgeschützten Gruppe, ohne bestehende Gruppen oder das BPMN-Element zu verändern.
+## Roadmap
 
-In der Anwendung wurden die Plugin-Erkennung, die Darstellung der Gruppe und die Anzeige der BPMN-ID nach Auswahl einer Aufgabe geprüft.
+See the [development plan](docs/MVP.md) for the original milestones. The current implementation status should be checked against the source and verified releases before teaching or deployment.
 
-## Lila-Referenzformat
+## Contribute
 
-Die unveränderten Referenzdateien verwenden die Lila-Projektversion **1**, die Szenarioversion **1** und die Engine-Version **1.0.1**. Als Grundlage wurde das offizielle Schema `docs/scenario.schema.json` im Repository `AlambritoDito/lila-modeler` beim Commit `d5f6f69a294a7a7725d92382da9b0d20521c09fd` eingesehen.
+Report reproducible issues with your Modeler version, operating system, expected behaviour and actual behaviour. For changes, follow the [development instructions](AGENTS.md) and preserve existing BPMN semantics.
 
-Eine Schemavalidierung, eine Prüfung der Exportkompatibilität und ein echter Simulationslauf sind damit noch nicht nachgewiesen. Diese Prüfungen gehören zu späteren Meilensteinen.
+## Credits
 
-Die Originaldateien unter `fixtures/` dienen der privaten Entwicklung. Vor einer Veröffentlichung müssen die Weitergaberechte geklärt werden.
+CaMundet builds on the work of the Camunda and Lila communities. It is an independent project and is not an official Camunda or Lila product.
 
-## Bekannte Hinweise beim Start
+## License
 
-Die portable BPMN-Beispieldatei wird als Camunda-7-Diagramm geöffnet. Der Camunda-8-Dateiindexer protokolliert dafür `Not a Camunda 8 BPMN file`. Das Diagramm und die Gruppe **Simulation** werden trotzdem angezeigt. Beim Start trat außerdem ein Hinweis zur Unverträglichkeit von Wayland und Vulkan auf.
-
-## Referenzen
-
-- [Lila Modeler](https://github.com/AlambritoDito/lila-modeler)
-- [Beispiel für ein Camunda-Modeler-Plugin](https://github.com/camunda/camunda-modeler-plugin-example)
-- [Hilfsfunktionen für Camunda-Modeler-Plugins](https://github.com/camunda/camunda-modeler-plugin-helpers)
+No license file is present in the current repository. Do not assume permission to redistribute the source, branding or reference fixtures. Publication and licensing are pending clarification.
