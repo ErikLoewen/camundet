@@ -11,7 +11,7 @@
   const multi = run => (run.result.replications?.count || run.parameters?.run?.replications || 1) > 1;
   const numeric = value => h(Value, { text: F.number(value), exact: F.exact(value) });
   const timed = (value, unit) => h(Value, { text: F.time(value, unit), exact: F.exact(value, ' s') });
-  const priced = (value, currency) => h(Value, { text: F.money(value, currency), exact: F.exact(value, currency ? ' ' + currency : ' (ohne Währung)') });
+  const priced = (value, currency) => h(Value, { text: F.money(value, currency), exact: F.exact(value, ' ' + (currency || 'EUR')) });
   const percent = value => h(Value, { text: F.percent(value), exact: F.exact(value * 100, ' %') + ' (Anteil: ' + F.exact(value) + ')' });
   const metricValue = (value, metric, run, unit) => R.metrics[metric]?.unit === 'time' ? timed(value, unit) : R.metrics[metric]?.unit === 'cost' ? priced(value, run.currency) : numeric(value);
   const metricLabel = (value, metric, run, unit) => R.metrics[metric]?.unit === 'time' ? F.time(value, unit) : R.metrics[metric]?.unit === 'cost' ? F.money(value, run.currency) : F.number(value);
@@ -161,7 +161,7 @@
       h('dl', { class: 'cm-analysis-facts' }, [
         ['Szenario', run.scenarioName], ['Ausgeführt am', date(run.startedAt)], ['Beendet am', date(run.finishedAt)], ['Lauf-ID', run.id],
         ['Simulationsbeginn', parameters.start || 'Nicht angegeben'], ['Simulationsdauer', timed(parameters.duration)], ['Aufwärmphase', parameters.warmup === undefined ? 'Nativer Standard' : timed(parameters.warmup)],
-        ['Angeforderte Wiederholungen', parameters.replications === undefined ? 'Nativer Standard' : R.number(parameters.replications)], ['Zufallsstartwert', parameters.seed === undefined ? 'Nativer Standard' : R.number(parameters.seed)], ['Währung', run.currency || 'Nicht angegeben']
+        ['Angeforderte Wiederholungen', parameters.replications === undefined ? 'Nativer Standard' : R.number(parameters.replications)], ['Zufallsstartwert', parameters.seed === undefined ? 'Nativer Standard' : R.number(parameters.seed)], ['Währung', run.currency || 'EUR (Darstellungsstandard)']
       ].flatMap(([label, value]) => [h('dt', { key: label + '-label' }, label), h('dd', { key: label }, value)])),
       h('details', null, h('summary', null, 'Aufgelöste Szenarioparameter'), h('pre', { class: 'cm-parameter-json' }, JSON.stringify(run.parameters, null, 2))),
       run.normalizedParameters && h('details', null, h('summary', null, 'Von der Engine normalisierte Parameter'), h('pre', { class: 'cm-parameter-json' }, JSON.stringify(run.normalizedParameters, null, 2))),
@@ -184,6 +184,7 @@
         !comparing && h(Field, { id: 'cm-result-run', label: 'Simulationslauf', value: run?.id || '', disabled: store.runLoading, options: [{ value: '', label: 'Lauf auswählen', disabled: true }, ...runs.map(item => ({ value: item.id, label: labels.get(item.id), disabled: !item.hasResult }))], onChange: id => store.selectRun(id) }),
         h(Button, { icon: 'reset', title: 'Simulationsläufe aktualisieren', disabled: store.runsLoading, onClick: () => store.refreshRuns() })),
       store.runsError && h(Note, { error: true }, store.runsError),
+      !comparing && run?.result && h(UI.CurrencyHint, { store, missing: !run.currency }),
       !run?.result && !comparing ? h('div', null, h(Button, { text: 'Vergleich', onClick: () => set(store, 'resultSection', 'compare') }), h(Note, null, 'Wählen Sie einen abgeschlossenen Lauf oder starten Sie eine Simulation.')) : h('div', null,
         !comparing && h(Freshness, { store, run }),
         h('div', { class: 'cm-result-control-row' },

@@ -80,4 +80,4 @@ Der zusätzliche echte Lauf `a4c0185a-2b75-47ce-a03e-0c38ad7ed0dc` mit 43200 Sek
 
 Alle vier Vergleichsbereiche blieben breit und bei 340 px äußerer Panelbreite unter hellen und dunklen Theme-Variablen ohne horizontalen Überlauf. Der native Panel-Scrollbereich bleibt der einzige Inhalts-Scrollbereich. Sechs gezielte Tests einschließlich echter Engine-Ausführung und eines kleinen Rechentests bestehen; eine umfangreiche Testsuite wurde nicht ergänzt.
 
-Die visuelle Abnahme von A09 durch den Benutzer steht aus. A10 wurde nicht begonnen. Der fehlende gesonderte Rechtehinweis für `bpmn-auto-layout@1.3.0` bleibt ein Veröffentlichungsblocker.
+Eine gesonderte visuelle Abnahme des Szenariovergleichs durch den Benutzer ist nicht ausdrücklich dokumentiert. Die bestätigte Windows-Abnahme umfasst Ergebnisanalyse, Heatmap und den Erhalt mehrerer Läufe, aber keine vollständige Prüfung jeder Vergleichsansicht. A10 ist inzwischen implementiert; der frühere Rechtehinweis-Blocker ist behoben. Aktuelle Angaben stehen in [Windows-Abnahme](WINDOWS-ABNAHME.md) und [Lizenzprüfung](LIZENZPRUEFUNG.md).

@@ -40,7 +40,6 @@
     eventBus.on('import.done', () => { store.modelRevision = (store.modelRevision || 0) + 1; store.heatmapKey = null; store.scheduleResultCheck(); });
     eventBus.on('element.hover', ({ element }) => { if (store.heatmapEnabled || store.differenceMapActive()) UI.showHeatmapTooltip(store, (element.labelTarget || element).id); });
     eventBus.on('element.out', () => { if (store.heatmapEnabled || store.differenceMapActive()) store.modeler?.get('overlays').remove({ type: 'camundet-heat-tooltip' }); });
-    eventBus.on('element.click', ({ element }) => { const id = (element.labelTarget || element).id, pair = store.comparisonPair(); if (store.differenceMapActive() && (pair.reference.nodeTypes?.[id] === 'task' || pair.candidate.nodeTypes?.[id] === 'task')) { store.selectComparisonTask(id); store.openResults?.(); } else if (!store.differenceMapActive() && store.heatmapEnabled && store.analysisRun?.nodeTypes?.[id] === 'task') { store.selectResultTask(id); store.openResults?.(); } });
     eventBus.on('selection.changed', ({ newSelection }) => { const id = newSelection?.length === 1 ? newSelection[0].id : ''; if (store.differenceMapActive()) { if (store.comparisonTask !== id) store.selectComparisonTask(id); } else if (id && store.analysisRun?.nodeTypes?.[id] === 'task' && store.resultTask !== id) store.selectResultTask(id); });
     return store;
   }

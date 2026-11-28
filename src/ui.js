@@ -59,14 +59,14 @@
           h('p', null, 'Die Simulation erfolgt lokal mit der ', h('a', { href: 'https://github.com/AlambritoDito/lila-modeler', target: '_blank', rel: 'noopener noreferrer' }, 'Lila-Simulationsengine'), '.'),
           h('p', null, h('a', { href: 'https://github.com/ErikLoewen/camundet', target: '_blank', rel: 'noopener noreferrer' }, 'CaMundet auf GitHub')))));
   }
-  function Field({ label, value, onChange, type = 'text', options, help, disabled, id, placeholder, min, max, step, rows, invalid, suffix, error: fieldError }) {
+  function Field({ label, value, onChange, type = 'text', options, help, disabled, id, placeholder, min, max, step, rows, invalid, suffix, error: fieldError, list }) {
     let error = fieldError || '';
     if (!error && type === 'number' && value !== undefined) {
       if (!Number.isFinite(value)) error = 'Bitte geben Sie eine gültige Zahl ein.';
       else if ((min !== undefined && value < min) || (max !== undefined && value > max)) error = min !== undefined && max !== undefined ? 'Bitte geben Sie eine Zahl zwischen ' + min + ' und ' + max + ' ein.' : min !== undefined && value < min ? 'Bitte geben Sie eine Zahl ab ' + min + ' ein.' : 'Bitte geben Sie eine Zahl bis ' + max + ' ein.';
       else if (step === 1 && !Number.isInteger(value)) error = 'Bitte geben Sie eine ganze Zahl ein.';
     }
-    const props = { id, name: id, value: value === undefined ? '' : value, disabled, placeholder, min, max, step: step || 'any', class: 'cm-input', 'aria-invalid': invalid || Boolean(error) || undefined,
+    const props = { id, name: id, value: value === undefined ? '' : value, disabled, placeholder, min, max, step: step || 'any', list, class: 'cm-input', 'aria-invalid': invalid || Boolean(error) || undefined,
       'aria-describedby': [help && id ? id + '-help' : '', error && id ? id + '-error' : ''].filter(Boolean).join(' ') || undefined,
       onInput: event => onChange(type === 'number' ? (event.target.value === '' || event.target.validity.badInput ? undefined : Number(event.target.value)) : event.target.value) };
     const control = options ? h('select', props, options.map(option => h('option', { key: option.value, value: option.value, disabled: option.disabled }, option.label))) :
@@ -99,6 +99,9 @@
   }
   const Note = ({ children, error = false }) => h('p', { class: error ? 'cm-note cm-error' : 'cm-note', role: error ? 'alert' : undefined }, children);
   function Section({ title, children, action }) { return h('section', { class: 'cm-section' }, h('div', { class: 'cm-section-heading' }, h('h3', null, title), action), children); }
+  function CurrencyHint({ store, missing }) {
+    return missing ? h('p', { class: 'cm-hint' }, 'Keine Währung festgelegt. Beträge werden ohne Umrechnung als EUR angezeigt. ', h('button', { type: 'button', class: 'cm-table-link', onClick: () => { store.workspaceView = 'simulation'; store.workspaceSection = 'settings'; store.openWorkspace?.(); store.changed(); } }, 'Simulationseinstellungen öffnen')) : null;
+  }
   function Value({ text, exact }) { return h('span', { class: 'cm-value', title: exact ? 'Exakter Wert: ' + exact : undefined }, text); }
   function MetricCard({ label, value, help, detail, icon }) {
     return h('article', { class: 'cm-card cm-metric-card' }, h('div', { class: 'cm-metric-label' }, icon && h(Icon, { name: icon }), label, help && h(Info, { text: help })), h('strong', null, value), detail && h('span', { class: 'cm-hint' }, detail));
@@ -179,8 +182,8 @@
       Array.isArray(resource.capacity) && h(Section, { title: 'Kapazität je Schicht' }, resource.capacity.map((slice, index) => h('div', { class: 'cm-card', key: index },
         h(window.CaMundetUI.CalendarPicker, { store, id: 'cm-' + prefix + '-slice-' + index + '-calendar', label: 'Arbeitszeitkalender', value: slice.calendar, disabled: store.busy, placeholder: 'Kalender auswählen', onChange: value => { const next = T.clone(resource.capacity); next[index].calendar = value; changed('capacity', next); } }),
         h(Field, { id: 'cm-' + prefix + '-slice-' + index + '-capacity', label: 'Kapazität', type: 'number', step: 1, value: slice.capacity, disabled: store.busy, onChange: value => { const next = T.clone(resource.capacity); if (value === undefined) delete next[index].capacity; else next[index].capacity = value; changed('capacity', next); } })))),
-      field('costPerHour', 'Kosten pro Stunde', { type: 'number', min: 0, suffix: store.runValue('currency') }),
-      field('fixedCost', 'Fixkosten pro Einsatz', { type: 'number', min: 0, suffix: store.runValue('currency') }),
+      field('costPerHour', 'Kosten pro Stunde', { type: 'number', min: 0, suffix: store.runValue('currency') || 'EUR' }),
+      field('fixedCost', 'Fixkosten pro Einsatz', { type: 'number', min: 0, suffix: store.runValue('currency') || 'EUR' }),
       !Array.isArray(resource.capacity) && h(window.CaMundetUI.CalendarPicker, { store, id: 'cm-' + prefix + '-calendar', value: resource.calendar, disabled: store.busy, onChange: value => changed('calendar', value) }),
       h('div', { class: 'cm-label' }, 'Zugeordnete Aufgaben (' + tasks.length + ')'),
       tasks.length ? h('ul', { class: 'cm-task-list' }, tasks.map(task => h('li', { key: task.id }, h('button', { type: 'button', onClick: () => { store.modeler.get('selection').select(task); store.profileId = ''; store.renderDialogs?.(); requestAnimationFrame(() => store.changed()); }, title: 'Aufgabe im Diagramm auswählen' }, task.businessObject.name || task.id)))) : h(Note, null, 'Noch keiner Aufgabe zugeordnet.'));
@@ -274,8 +277,8 @@
     const value = store.resolved(id, 'fixedCost').value;
     return h('div', null, h(Inheritance, { store, element, field: 'fixedCost', label: 'Fixkosten festlegen' }),
       own ? h(Field, { id: 'cm-fixed-cost', label: 'Fixkosten pro Ausführung', type: 'number', min: 0, value,
-        disabled: store.busy, onChange: number => store.setBinding(id, 'fixedCost', 'own', number), suffix: store.runValue('currency') }) : value !== undefined && h('div', { class: 'cm-inherited-value' }, value.toLocaleString('de-DE') + (store.runValue('currency') ? ' ' + store.runValue('currency') : '')));
+        disabled: store.busy, onChange: number => store.setBinding(id, 'fixedCost', 'own', number), suffix: store.runValue('currency') || 'EUR' }) : value !== undefined && h('div', { class: 'cm-inherited-value' }, value.toLocaleString('de-DE') + ' ' + (store.runValue('currency') || 'EUR')));
   }
   function DialogHost({ store }) { return h('div', null, h(ProfilePopover, { store }), h(window.CaMundetUI.CalendarDialog, { store }), h(About, { store })); }
-  window.CaMundetUI = { h, Icon, Button, Brand, brandTheme, Field, Note, Section, MetricCard, ChartCard, Ring, Value, Bar, Toggle, Modal, Info, Stepper, duration, timeUnit, Chip, ProfilePopover, ResourceManager, Inheritance, Assignments, FixedCost, DialogHost };
+  window.CaMundetUI = { h, Icon, Button, Brand, brandTheme, Field, Note, Section, CurrencyHint, MetricCard, ChartCard, Ring, Value, Bar, Toggle, Modal, Info, Stepper, duration, timeUnit, Chip, ProfilePopover, ResourceManager, Inheritance, Assignments, FixedCost, DialogHost };
 })();

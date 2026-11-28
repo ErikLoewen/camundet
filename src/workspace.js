@@ -258,7 +258,7 @@
       }
       if (mode === 'derived' && !this.snapshots.has(this.path)) { this.message = 'Speichern Sie zuerst das Basisszenario.'; this.changed(); return false; }
       const data = mode === 'derived' ? { version: 1, name: name.trim(), description, extends: T.relativePath(T.dirname(path), this.path) } :
-        { version: 1, name: name.trim(), description, model: T.relativePath(T.dirname(path), this.modelPath), elements: {} };
+        { version: 1, name: name.trim(), description, model: T.relativePath(T.dirname(path), this.modelPath), elements: {}, run: { start: (typeof module === 'undefined' ? root.CaMundetDateTime : require('./datetime.js')).now().stamp, currency: 'EUR' } };
       if (mode === 'derived' && T.dirname(path) !== T.dirname(this.path)) data.model = T.relativePath(T.dirname(path), this.modelPath);
       if (/(^|\/)fixtures(\/|$)/i.test(T.normalize(path))) throw new Error('Originalreferenzdateien werden nicht überschrieben.');
       for (const file of [path, P.metaPath(path)]) {

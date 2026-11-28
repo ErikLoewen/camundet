@@ -35,7 +35,7 @@ Die Zeitstatistik unter **Überblick > Statistik und Beobachtungsumfang** ist di
 
 Die gemeinsamen Tokens heißen `--cm-table-head`, `--cm-table-row`, `--cm-table-stripe`, `--cm-table-hover`, `--cm-table-selected`, `--cm-table-border`, `--cm-table-font-size`, `--cm-table-line-height`, `--cm-table-cell-y`, `--cm-table-cell-x` und `--cm-table-row-height`. Farben beziehen sich auf die vorhandenen CaMundet- und Camunda-Theme-Tokens. Änderungen am Tabellenstandard erfolgen ausschließlich zentral, nicht durch Sonderregeln einzelner Ansichten.
 
-A09.1 ändert ausschließlich die Präsentation. Tabelleninhalte, Berechnungen, Sortierung und Simulationsdaten bleiben unverändert. A10 wurde nicht begonnen.
+A09.1 ändert ausschließlich die Präsentation. Tabelleninhalte, Berechnungen, Sortierung und Simulationsdaten bleiben unverändert. A10 ergänzt inzwischen den Datenaustausch unter Beibehaltung dieses Tabellenstandards.
 
 Vergleichstabelle und Zeitstatistik wurden im Modeler visuell kontrolliert. Helle und dunkle Tabellenflächen, unveränderte Änderungsfarben und sichtbarer Tastaturfokus wurden geprüft. Die Vergleichstabelle bleibt auch bei 340 px äußerer Panelbreite ohne horizontalen Überlauf. Die dargestellten Tabelleninhalte stimmen mit dem Stand vor der Überarbeitung überein; alle 23 Dateien der verwendeten A09-Arbeitskopie sind bytegleich geblieben.
 

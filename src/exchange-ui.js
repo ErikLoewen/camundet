@@ -41,11 +41,12 @@
       finally { setBusy(false); }
     };
     const pickSource = async (title, filters) => (await store.dialog.showOpenFilesDialog({ title, filters, properties: ['openFile'] }))[0];
-    const newFolder = title => store.dialog.showSaveFileDialog({ title, defaultPath: store.modelPath ? T.dirname(store.modelPath) : undefined, file: { name: 'projekt-kopie' } });
+    const newFolder = (title, name = 'projekt-kopie') => store.dialog.showSaveFileDialog({ title, defaultPath: store.modelPath ? T.dirname(store.modelPath) : undefined, file: { name } });
     const importProject = act(async () => {
       const source = await pickSource('Lila-Projekt oder BPMN mit Szenarien importieren', [{ name: 'Lila-Projekt, BPMN oder Projektbeschreibung', extensions: ['lila', 'bpmn', 'json'] }]);
       if (!source) return;
-      const target = await newFolder('Neuen Projektordner anlegen'); if (!target) return;
+      const name = T.basename(source).toLowerCase() === 'lila-project.json' ? T.basename(T.dirname(source)) : T.basename(source).replace(/\.(lila|bpmn|json)$/i, '');
+      const target = await newFolder('Neuen Projektordner anlegen', name || 'CaMundet-Projekt'); if (!target) return;
       const result = await store.files.request('exchange/import-project', { source, target });
       setImported(result); setMessage('Projekt in einen neuen Ordner importiert. Öffnen Sie den gewünschten Prozess.');
     });

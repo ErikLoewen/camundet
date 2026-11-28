@@ -1,6 +1,6 @@
 'use strict';
 const fs = require('node:fs');
-const sources = [ 'src/timing.js', 'src/calendars.js', 'src/arrivals.js', 'src/project.js', 'src/results.js', 'src/comparison.js', 'src/workspace.js', 'src/ui.js', 'src/calendar-ui.js', 'src/arrival-ui.js', 'src/comparison-ui.js', 'src/results-ui.js', 'src/results-heatmap.js', 'src/exchange-ui.js', 'src/workspace-ui.js', 'src/client.js' ];
+const sources = [ 'src/datetime.js', 'src/timing.js', 'src/calendars.js', 'src/arrivals.js', 'src/project.js', 'src/results.js', 'src/comparison.js', 'src/workspace.js', 'src/ui.js', 'src/calendar-ui.js', 'src/arrival-ui.js', 'src/comparison-ui.js', 'src/results-ui.js', 'src/results-heatmap.js', 'src/exchange-ui.js', 'src/workspace-ui.js', 'src/client.js' ];
 const lilaModdle = JSON.parse(fs.readFileSync(require.resolve('@lila-modeler/engine/bpmn/lila.moddle.json'), 'utf8'));
 const branding = { version: require('../package.json').version };
 for (const name of ['logo', 'signet']) branding[name] = 'data:image/svg+xml;base64,' + fs.readFileSync('assets/branding/' + name + '.svg').toString('base64');

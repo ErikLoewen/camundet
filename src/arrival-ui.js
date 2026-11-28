@@ -31,15 +31,42 @@
         h(Info, { text: boundary ? 'Die Frist gilt nur für die Simulation. Ob der Timer unterbricht, bestimmt das unveränderte BPMN-Modell. Ohne Zeitvorgabe löst ein angehefteter Timer nicht aus.' : 'Diese Zeit gilt nur für die Simulation. Die Timerdefinition im BPMN-Modell bleibt unverändert.' })),
       h(UI.TimeFields, props), h(EventCalendar, props));
   }
+  const timeZones = window.CaMundetDateTime.zones();
+  function StartSettings({ store, prefix }) {
+    const D = window.CaMundetDateTime, start = store.runValue('start');
+    if (!store.startDraft || store.startDraft.path !== store.path || store.startDraft.stamp !== start) {
+      const zone = D.initialZone(start, store.editorMetadata?.runTimeZone);
+      store.startDraft = { path: store.path, stamp: start, zone, ...D.parts(A.validStart(start) ? start : '', zone), error: '' };
+    }
+    const draft = store.startDraft, disabled = !store.ready || store.busy;
+    const apply = (values, previous = start) => {
+      if (disabled) return;
+      Object.assign(draft, values);
+      try {
+        const stamp = D.toStamp(draft.date, draft.time, draft.zone, previous);
+        draft.error = ''; draft.stamp = stamp;
+        store.editorMetadata.runTimeZone = draft.zone;
+        store.setRun('start', stamp);
+      } catch (error) { draft.error = error.message; store.markDirty(); }
+    };
+    const options = timeZones.includes(draft.zone) || !D.validZone(draft.zone) ? timeZones : [draft.zone, ...timeZones];
+    return h('div', null,
+      h('div', { class: 'cm-grid' },
+        h(Field, { id: prefix + '-start-date', label: 'Beginn: Datum', type: 'date', value: draft.date, disabled, onChange: date => apply({ date }) }),
+        h(Field, { id: prefix + '-start-time', label: 'Uhrzeit', type: 'time', step: 0.001, value: draft.time, disabled, error: D.validZone(draft.zone) ? draft.error : '', onChange: time => apply({ time }) })),
+      h(Field, { id: prefix + '-start-zone', label: 'Zeitzone', value: draft.zone, list: prefix + '-time-zones', placeholder: 'Zeitzone suchen', disabled, error: !D.validZone(draft.zone) ? draft.error : '', onChange: zone => apply({ zone }) }),
+      h('datalist', { id: prefix + '-time-zones' }, options.map(zone => h('option', { key: zone, value: zone }))),
+      h('div', { class: 'cm-actions' }, h(Button, { id: prefix + '-start-now', icon: 'clock', text: 'Aktuelle Zeit verwenden', disabled, onClick: () => { const current = D.now(); apply({ date: current.date, time: current.time, zone: current.zone }, current.stamp); } }),
+        h(Info, { text: 'Ortszeitzonen berücksichtigen Sommer- und Winterzeit automatisch. Ein fester UTC-Versatz tut dies nicht. Bei doppelt vorkommenden Uhrzeiten bleibt der bisherige Versatz nach Möglichkeit erhalten, sonst gilt der frühere Zeitpunkt.' })),
+      !draft.error && start !== undefined && !A.validStart(start) && h(Note, { error: true }, 'Der gespeicherte Simulationsbeginn ist ungültig. Bitte wählen Sie Datum, Uhrzeit und Zeitzone neu.'));
+  }
   function RunSettings({ store, prefix = 'cm-run' }) {
     const [unit, setUnit] = useState('h');
     const factor = T.units[unit];
     const duration = store.runValue('duration');
     const starts = Array.from(store.nodes.values()).filter(A.start);
-    const start = store.runValue('start');
     return h(UI.Section, { title: 'Simulationszeitraum' },
-      h(Field, { id: prefix + '-start', label: 'Beginn mit Zeitzonenoffset', value: start, placeholder: '2026-11-24T08:00:00+01:00', disabled: !store.ready || store.busy, invalid: start !== undefined && !A.validStart(start), onChange: value => store.setRun('start', value || undefined) }),
-      start !== undefined && !A.validStart(start) && h(Note, { error: true }, 'Bitte geben Sie ein gültiges Datum mit Uhrzeit und Zeitzonenoffset ein.'),
+      h(StartSettings, { store, prefix }),
       h('div', { class: 'cm-time-pair' },
         h(Field, { id: prefix + '-duration', label: 'Simulationsdauer', type: 'number', min: 0, value: duration === undefined ? undefined : duration / factor, placeholder: 'Bis alle Fälle enden', disabled: !store.ready || store.busy, invalid: duration !== undefined && duration <= 0, onChange: value => store.setRun('duration', value === undefined ? undefined : value * factor) }),
         h(Field, { id: prefix + '-unit', label: 'Zeiteinheit', value: unit, options: [{ value: 's', label: 'Sekunden' }, { value: 'min', label: 'Minuten' }, { value: 'h', label: 'Stunden' }], onChange: setUnit })),
@@ -48,7 +75,8 @@
         h(Field, { id: prefix + '-replications', label: 'Wiederholungen', type: 'number', min: 1, step: 1, value: store.runValue('replications'), placeholder: 'Nicht vorgegeben', disabled: !store.ready || store.busy, onChange: value => store.setRun('replications', value) }),
         h(Field, { id: prefix + '-seed', label: 'Zufallsstartwert', type: 'number', step: 'any', value: store.runValue('seed'), placeholder: 'Nicht vorgegeben', disabled: !store.ready || store.busy, invalid: store.runValue('seed') !== undefined && !Number.isSafeInteger(store.runValue('seed')), onChange: value => store.setRun('seed', value) })),
       store.runValue('seed') !== undefined && !Number.isSafeInteger(store.runValue('seed')) && h(Note, { error: true }, 'Der Zufallsstartwert muss eine ganze Zahl sein.'),
-      h(Field, { id: prefix + '-currency', label: 'Währung', value: store.runValue('currency'), placeholder: 'Zum Beispiel EUR', disabled: !store.ready || store.busy, invalid: store.runValue('currency') !== undefined && !/^[A-Z]{3}$/.test(store.runValue('currency')), onChange: value => store.setRun('currency', value || undefined) }),
+      h(Field, { id: prefix + '-currency', label: 'Währung', value: store.runValue('currency'), placeholder: 'EUR (Darstellungsstandard)', disabled: !store.ready || store.busy, invalid: store.runValue('currency') !== undefined && !/^[A-Z]{3}$/.test(store.runValue('currency')), onChange: value => store.setRun('currency', value || undefined) }),
+      h(UI.CurrencyHint, { store, missing: !store.runValue('currency') }),
       store.runValue('currency') !== undefined && !/^[A-Z]{3}$/.test(store.runValue('currency')) && h(Note, { error: true }, 'Bitte geben Sie einen dreistelligen Währungscode ein, zum Beispiel EUR.'),
       starts.map(element => h(Field, { key: element.id, id: prefix + '-count-' + element.id, label: starts.length === 1 ? 'Maximale Prozessinstanzen' : 'Instanzen: ' + (element.businessObject.name || element.id), type: 'number', min: 1, step: 1,
         value: store.elementValue(element.id, 'triggerCount'), placeholder: 'Ohne Begrenzung', disabled: !store.ready || store.busy, onChange: value => store.setElement(element.id, 'triggerCount', value) })),

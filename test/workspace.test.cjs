@@ -16,6 +16,7 @@ test('workspace scenarios preserve inheritance, editor settings and shared param
   store.confirmDiscard = async () => true;
   store.attach({ on() {}, get() { return { getAll: () => [process] }; } });
   assert.equal(await store.load('/work/base.scenario.json'), true);
+  assert.equal(store.runValue('currency'), undefined, 'Existing scenarios must not acquire a currency while loading');
   assert.equal(await store.createScenario('/work/child.scenario.json', 'Variante', 'derived'), true);
   assert.equal(store.raw.extends, 'base.scenario.json');
   assert.equal(store.runValue('seed'), 42);
@@ -68,8 +69,34 @@ test('workspace scenarios preserve inheritance, editor settings and shared param
   assert.equal(store.path, before);
   assert.equal(store.runValue('replications'), 5);
   assert.equal(await store.createScenario('/work/new.scenario.json', 'Neu', 'new'), true);
-  assert.equal(store.runValue('start'), undefined);
+  assert.ok(Math.abs(Date.now() - Date.parse(store.runValue('start'))) < 5000);
+  assert.equal(store.runValue('currency'), 'EUR');
   assert.ok(store.readiness().some(issue => issue.severity === 'error'));
   assert.deepEqual(store.resources, {});
   assert.equal(JSON.parse(files.get('/work/base.scenario.json')).name, 'Basis');
+  const windowsFiles = new Map();
+  const windows = new WorkspaceStore(() => {});
+  windows.modelPath = 'C:\\probe\\neu.bpmn';
+  windows.io = {
+    async readFile(path) { path = T.normalize(path); if (!windowsFiles.has(path)) throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' }); return { contents: windowsFiles.get(path) }; },
+    async writeFile(path, { contents }) { windowsFiles.set(T.normalize(path), contents); }
+  };
+  assert.equal(await windows.createScenario('C:\\probe\\neu.scenario.json', 'Neu'), true);
+  assert.ok([...windows.snapshots.keys()].every(path => !path.includes('\\')));
+  windows.setRun('duration', 3600);
+  await windows.save();
+  assert.equal(windows.message, 'Szenario gespeichert.');
+  const metadataPath = 'C:/probe/neu.scenario.camundet.json';
+  const originalMetadata = windowsFiles.get(metadataPath);
+  windowsFiles.set(metadataPath, originalMetadata + '\n');
+  windows.setRun('seed', 43);
+  await windows.save();
+  assert.match(windows.message, /außerhalb/);
+  assert.equal(windowsFiles.get(metadataPath), originalMetadata + '\n');
+  windowsFiles.set(metadataPath, originalMetadata);
+  windowsFiles.set('C:/probe/fremd.scenario.camundet.json', 'Fremde Daten');
+  await windows.save('C:\\probe\\fremd.scenario.json');
+  assert.match(windows.message, /existieren bereits CaMundet-Einstellungen/);
+  assert.equal(windowsFiles.has('C:/probe/fremd.scenario.json'), false);
+  assert.equal(windowsFiles.get('C:/probe/fremd.scenario.camundet.json'), 'Fremde Daten');
 });

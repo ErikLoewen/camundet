@@ -18,6 +18,10 @@ test('comparison arithmetic handles zero, missing values and metric direction', 
   assert.equal(C.color(0, { max: 10 }), '#eef0f4');
   assert.equal(C.currencyMatches({ currency: 'EUR' }, { currency: 'USD' }), false);
   assert.equal(C.currencyMatches({}, {}), false);
+  const R = require('../src/results.js');
+  assert.equal(R.money(12.5), '12,5 EUR');
+  assert.match(R.display.money(12.5), /12,50.*€/);
+  assert.match(R.display.money(12.5, 'USD'), /12,50.*\$/);
   assert.equal(C.taskState({ nodeTypes: {} }, { nodeTypes: { New: 'task' } }, 'New'), 'added');
   assert.equal(C.taskState({ nodeTypes: { Old: 'task' } }, { nodeTypes: {} }, 'Old'), 'removed');
   assert.equal(C.taskState({ nodeTypes: { Changed: 'task' } }, { nodeTypes: { Changed: 'xor' } }, 'Changed'), 'type');

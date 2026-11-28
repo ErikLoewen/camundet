@@ -1,6 +1,12 @@
 # CaMundet: Entwicklungsplanung
 
-Stand: 26. November 2026. Die Umbenennung erhält die vorhandene Commit-Historie. Repository und lokales Projekt heißen `camundet`; das Produkt heißt CaMundet.
+Stand: 28. November 2026. Die Umbenennung erhält die vorhandene Commit-Historie. Repository und lokales Projekt heißen `camundet`; das Produkt heißt CaMundet.
+
+## Aktueller Abnahmestand
+
+Die native Windows-Abnahme mit Camunda Desktop Modeler **5.53.0** ist durch den Nutzer bestätigt. Installation, Deinstallation, lokale Simulation, Ergebnisanalyse, Heatmap, Lila-Import und -Export sowie der Erhalt mehrerer Läufe wurden praktisch geprüft. Auch alle fünf anschließenden Korrekturen sind nativ nachgeprüft und funktionieren. Die sieben bestehenden Tests bestanden zuletzt vollständig; für die abschließende Statusaktualisierung wurde keine neue Testkampagne durchgeführt. Einzelheiten stehen in [Windows-Abnahme](WINDOWS-ABNAHME.md) und [Korrekturen](WINDOWS-KORREKTUREN.md).
+
+Die folgenden Meilensteine dokumentieren den Entwicklungsverlauf. Gesonderte Abnahmepunkte, etwa für den Szenariovergleich oder die komplette optionale MCP-Werkzeugpalette, werden durch diese Windows-Rückmeldung nicht pauschal bestätigt. Der Entwicklungsstand wird im privaten Repository gesichert; ein GitHub Release und eine öffentliche Veröffentlichung sind nicht beauftragt.
 
 ## Bisherige Meilensteine
 
@@ -11,7 +17,7 @@ Stand: 26. November 2026. Die Umbenennung erhält die vorhandene Commit-Historie
 - **A05 ist einschließlich der visuellen Korrekturen abgeschlossen.** Startereignisse, Ankunftsintervalle mit allen 14 Zeitverteilungen, berechenbare Ankunftsraten, Instanzgrenzen, Simulationszeitraum, XOR- und OR-Wahrscheinlichkeiten sowie simulierte Timerzeiten. Die freigegebenen Wahrscheinlichkeitskeile bleiben temporäre Overlays. Details stehen in [Ankünfte und Verzweigungen](ANKUENFTE.md).
 - **A06 ist implementiert und praktisch geprüft.** Integrierte Simulationsansicht im nativen Camunda-Panel, Szenario-Cards mit nativer Vererbung, Erstellen, Öffnen, Speichern, Umbenennen, Duplizieren, Ableiten und bestätigtes Verschieben in den Papierkorb. Zentrale Laufparameter und Properties Panel teilen denselben Zustand. Ressourcen- und Kalenderdialoge werden wiederverwendet. Fehler und Hinweise sind getrennt erreichbar. Die visuelle Abnahme steht aus. Details stehen in [Simulationsansicht und Szenarien](SIMULATIONSANSICHT.md).
 
-Die bisherigen A04-Abnahmeschritte stehen in [Benutzerführung und Wochenplanung](BEDIENUNG.md). Die vorherigen Funktionsprüfungen bleiben in [Ressourcen und Vererbung](RESSOURCEN.md) dokumentiert. Die Implementierung bleibt lokal; für einen Push ist eine neue Freigabe nötig.
+Die bisherigen A04-Abnahmeschritte stehen in [Benutzerführung und Wochenplanung](BEDIENUNG.md). Die vorherigen Funktionsprüfungen bleiben in [Ressourcen und Vererbung](RESSOURCEN.md) dokumentiert. Push und Veröffentlichung benötigen jeweils eine ausdrückliche Freigabe; eine Push-Freigabe ist keine Release-Freigabe.
 
 A05.1 ist nach visueller Freigabe und Vergrößerung der Keile abgeschlossen. Zweigfarben gelten für Zahlenfelder, Regler, Verteilungsbalken und Diagrammindikatoren. Temporäre Keile folgen dem ersten Flusssegment und skalieren von 9 bis 27 px bei 100 Prozent Zoom. Ressourcenindikatoren, Keile und zusätzliche Prozentwerte sind unabhängig schaltbar.
 
@@ -29,9 +35,9 @@ A08.1 ist abgeschlossen. Dashboard und Szenario-Cards verwenden größere Kennza
 
 ## Geplante Meilensteine
 
-- **A11 ist als lokaler Release-Kandidat vorbereitet:** Vorkompiliertes ZIP, Laufzeitabhängigkeiten, MIT-Lizenz für eigenen Code, Installationsskripte und Produktdokumentation. Installation, echte Simulation, Aktualisierung und Deinstallation sind unter Linux geprüft. Der nachgereichte Upstream-Lizenztext beseitigt den bisherigen Rechtehinweis-Blocker. Offen bleiben die praktische Windows-Abnahme und die ausdrückliche Veröffentlichungsfreigabe. Siehe [Lizenzprüfung](LIZENZPRUEFUNG.md) und [Windows-Abnahme](WINDOWS-ABNAHME.md).
+- **A11 ist einschließlich der nativen Windows-Abnahme vorbereitet:** Vorkompiliertes ZIP, Laufzeitabhängigkeiten, MIT-Lizenz für eigenen Code, Installationsskripte, grafischer Inno-Setup-Installer und Produktdokumentation. Installation, echte Simulation, Aktualisierung und Deinstallation sind unter Linux geprüft. Der grafische Installer und die bestätigten Produktabläufe einschließlich aller fünf Korrekturen sind mit Camunda Desktop Modeler 5.53.0 unter Windows abgenommen. Der nachgereichte Upstream-Lizenztext beseitigt den bisherigen Rechtehinweis-Blocker. Eine Veröffentlichungsfreigabe steht weiterhin aus. Siehe [Lizenzprüfung](LIZENZPRUEFUNG.md) und [Windows-Abnahme](WINDOWS-ABNAHME.md).
 
-Der Auftrag für A06 wurde auf die zentrale Arbeitsumgebung und Szenarioverwaltung ausgerichtet. Vollständiger Projektimport und -export einschließlich Dateibündelung bleiben offen; sie wurden nicht vorgezogen. Die übrigen späteren Funktionen sind bis einschließlich A06 nur architektonisch berücksichtigt, nicht implementiert. Einzelheiten stehen in [Architektur](ARCHITEKTUR.md).
+Der Auftrag für A06 wurde ursprünglich auf die zentrale Arbeitsumgebung und Szenarioverwaltung ausgerichtet. Vollständiger Projektimport und -export einschließlich Dateibündelung wurden später in A10 implementiert und sind inzwischen auch unter Windows praktisch geprüft. Einzelheiten stehen in [Architektur](ARCHITEKTUR.md).
 
 ## Gesamtabnahme nach den späteren Meilensteinen
 

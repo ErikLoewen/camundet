@@ -174,7 +174,8 @@
           raw = JSON.parse(snapshots.get(normalize(path)));
         } catch (error) {
           if (!allowMissing || snapshots.size || !String(error.code || error.message || error).includes('ENOENT')) throw error;
-          raw = { version: 1, name: 'Simulation', model: basename(this.modelPath), elements: {} };
+          const dateTime = typeof module === 'undefined' ? root.CaMundetDateTime : require('./datetime.js');
+          raw = { version: 1, name: 'Simulation', model: basename(this.modelPath), elements: {}, run: { start: dateTime.now().stamp, currency: 'EUR' } };
           effective = clone(raw);
         }
         this.raw = raw;
@@ -186,7 +187,7 @@
         this.drafts.clear();
         this.displayUnits.clear();
         this.message = '';
-        if (this.afterLoad) await this.afterLoad(path);
+        if (this.afterLoad) await this.afterLoad(this.path);
         return true;
       } catch (error) {
         this.message = 'Das Szenario konnte nicht geladen werden. ' + (error.message || String(error));

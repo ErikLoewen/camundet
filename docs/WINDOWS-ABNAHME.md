@@ -1,6 +1,6 @@
 # Kurze Windows-Abnahme für CaMundet v0.1.0
 
-Voraussetzung: Camunda Desktop Modeler 5.51.0 ist installiert. Verwenden Sie einen eigenen Arbeitsordner. Node.js, npm, Git, OpenCode und Lila werden für diese Prüfung nicht benötigt. Führen Sie die Schritte ohne Administratorrechte aus.
+Voraussetzung: Camunda Desktop Modeler 5.53.0 ist installiert. Verwenden Sie einen eigenen Arbeitsordner. Node.js, npm, Git, OpenCode und Lila werden für diese Prüfung nicht benötigt. Führen Sie die Schritte ohne Administratorrechte aus. Für den grafischen Installer genügt ein Doppelklick auf `CaMundet-v0.1.0-Setup.exe`; die folgenden PowerShell-Befehle beschreiben ausschließlich die ZIP-Alternative.
 
 ## 1. Installation
 
@@ -22,7 +22,7 @@ Erstellen Sie ein Szenario und setzen Sie folgende Vorgaben:
 
 - Startereignis: konstantes Ankunftsintervall von 60 Sekunden und maximal 10 Instanzen.
 - Aufgabe: konstante Bearbeitungszeit von 30 Sekunden, keine Ressourcen.
-- Simulationseinstellungen: Beginn `2026-11-30T08:00:00+01:00`, Dauer 3600 Sekunden, eine Wiederholung und Zufallsstartwert 42.
+- Simulationseinstellungen: Datum 30. November 2026, Uhrzeit 08:00 und Zeitzone `Europe/Berlin`, Dauer 3600 Sekunden, eine Wiederholung und Zufallsstartwert 42. Neue Szenarien verwenden zunächst die aktuelle lokale Zeit und EUR.
 
 Speichern Sie das Szenario und wählen Sie **Simulation starten**. Erwartet werden der Status **Simulation abgeschlossen**, 10 abgeschlossene und keine unvollständigen Instanzen. Das ist ein Abnahmekriterium, kein vorab behauptetes Testergebnis. Prüfen Sie, ob die Ergebnisansicht geöffnet wird und Ergebnisdateien im Arbeitsordner entstehen.
 
@@ -36,4 +36,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall
 
 Starten Sie Camunda erneut. CaMundet darf nicht mehr geladen werden. BPMN-Datei, Szenario und Ergebnisdateien im Arbeitsordner müssen erhalten bleiben.
 
-Melden Sie Windows-Version, Camunda-Version und für jeden der vier Schritte „bestanden“ oder die genaue Fehlermeldung. Ein Bildschirmfoto der erfolgreichen Ergebnisansicht genügt als zusätzlicher Nachweis. Bis diese Rückmeldung vorliegt, bleibt Windows praktisch ungetestet.
+Die native Windows-Abnahme mit Camunda Desktop Modeler **5.53.0** ist durch den Nutzer bestätigt: Installation, Deinstallation, lokale Simulation, Ergebnisanalyse, Heatmap, Lila-Import und -Export sowie der Erhalt mehrerer Simulationsläufe funktionieren. Auch die anschließende Nachprüfung aller fünf Korrekturen wurde erfolgreich abgeschlossen. Das umfasst Speichern und Export neuer Szenarien, die Zeit- und Zeitzonenauswahl, die Währungsdarstellung, den vorgeschlagenen Importordnernamen und die native Aktivitätsauswahl bei aktiver Heatmap. Einzelheiten stehen in [Korrekturen aus der Windows-Abnahme](WINDOWS-KORREKTUREN.md). Diese Abnahme gilt für den grafischen Installer, nicht automatisch für die PowerShell-Alternative oder beliebige andere Modeler-Versionen.

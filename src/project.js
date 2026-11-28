@@ -229,6 +229,7 @@
       this.resourceChanges.clear(); this.resourceFields.clear(); this.calendarChanges.clear(); this.reconciled.clear();
       this.dirty = false;
       this.metadataReady = true;
+      this.startDraft = null;
       this.topology(); this.reconcile();
     }
     visual(id) {
@@ -289,6 +290,7 @@
       }));
     }
     validateProject() {
+      if (this.startDraft?.error) return this.startDraft.error;
       if (this.hierarchyConflicts.length) return 'Bitte lösen Sie zuerst die Konflikte zwischen nativen Aufgabenwerten und CaMundet-Vorgaben auf.';
       const simulationError = this.validateSimulation();
       if (simulationError) return simulationError;

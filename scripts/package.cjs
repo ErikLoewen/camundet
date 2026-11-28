@@ -36,3 +36,4 @@ execFileSync('python3', ['-c', 'import pathlib,zipfile,sys\np=pathlib.Path(sys.a
 const zip = stage + '.zip';
 fs.writeFileSync(zip + '.sha256', crypto.createHash('sha256').update(fs.readFileSync(zip)).digest('hex') + '  ' + path.basename(zip) + '\n');
 console.log(zip);
+if (process.argv.includes('--windows-installer')) execFileSync(process.execPath, ['scripts/windows-installer.cjs', stage], { stdio: 'inherit' });

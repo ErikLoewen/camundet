@@ -2,7 +2,7 @@
 
 ## Für Kursteilnehmer
 
-Sie benötigen einen Camunda Desktop Modeler mit eingebettetem Node.js ab Version 22. Geprüft ist **Camunda Desktop Modeler 5.51.0 unter Linux**. Ältere Modeler-Versionen können eine ungeeignete Laufzeit enthalten. Node.js, npm, Git, OpenCode und Lila müssen nicht zusätzlich installiert werden. Für manuelle Simulationen sind weder KI noch MCP oder ein Internetzugang erforderlich.
+Sie benötigen einen Camunda Desktop Modeler mit eingebettetem Node.js ab Version 22. Geprüft sind **Camunda Desktop Modeler 5.51.0 unter Linux** und der grafische Windows-Installer mit **Camunda Desktop Modeler 5.53.0**. Ältere Modeler-Versionen können eine ungeeignete Laufzeit enthalten. Node.js, npm, Git, OpenCode und Lila müssen nicht zusätzlich installiert werden. Für manuelle Simulationen sind weder KI noch MCP oder ein Internetzugang erforderlich.
 
 1. Laden Sie das freigegebene ZIP-Paket herunter und entpacken Sie es vollständig. Der derzeitige lokale Abnahmekandidat ist noch nicht zur Veröffentlichung freigegeben.
 2. Beenden Sie den Camunda Modeler.
@@ -36,4 +36,4 @@ Deinstallation unter Linux: `bash install.sh --uninstall`. Unter Windows: `.\ins
 
 Linux wurde aus dem entpackten ZIP in einem getrennten Modeler-Profil praktisch geprüft. Die Installation enthielt ausschließlich Paketdateien und eigene Laufzeitabhängigkeiten, keine Verknüpfung zum Entwicklungsrepository. Der echte Lauf `c92a65f7-e07c-48e0-8d5c-dc68f6e0f357` beendete 120 Instanzen mit drei Wiederholungen und Seed 23. Die mittlere Durchlaufzeit betrug 1129092,7783404666 Sekunden, die Gesamtkosten 10931,520015112583 EUR. Der Renderer meldete keine Fehler. Danach wurden Aktualisierung und Deinstallation ausgeführt; ein fremdes Testplugin und alle 17 Arbeitsdateien einschließlich des Ergebnisses blieben unverändert.
 
-Das PowerShell-Skript ist vorbereitet, aber nicht auf Windows abgenommen. Die [kurze Windows-Abnahme](WINDOWS-ABNAHME.md) beschränkt sich auf Installation, Start, eine Simulation und Deinstallation. Für macOS wird in v0.1.0 kein geprüftes Installationsskript angeboten. Verwechseln Sie vorbereitete Skripte nicht mit einer getesteten Plattformfreigabe.
+Der grafische Inno-Setup-Installer wurde durch den Nutzer mit Camunda Desktop Modeler **5.53.0 unter Windows** praktisch geprüft, einschließlich Deinstallation, Simulation, Ergebnisanalyse, Heatmap, Lila-Austausch und dem Erhalt mehrerer Läufe. Auch alle fünf anschließenden Korrekturen wurden nativ erfolgreich nachgeprüft. Diese Rückmeldung gilt nicht automatisch für die PowerShell-Alternative oder andere Modeler-Versionen. Einzelheiten stehen in der [Windows-Abnahme](WINDOWS-ABNAHME.md). Für macOS wird in v0.1.0 kein geprüftes Installationsskript angeboten.

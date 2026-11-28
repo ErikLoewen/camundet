@@ -14,8 +14,8 @@ Eine gesonderte LICENSE-Datei fehlt im Originalpaket und im zugehörigen Tag `v1
 
 Der nachgereichte Originaltext wird unverändert unter `licenses/bpmn-auto-layout/LICENSE` mitgegeben. [Herkunft und Zuordnung](../licenses/bpmn-auto-layout/QUELLE.md) sind dokumentiert. Das originale npm-Archiv wurde per SHA512 gegen das Lockfile geprüft; README und Paketmetadaten stimmen bytegleich mit den installierten Nachweisen überein. Die Bibliothek bleibt unverändert auf Version 1.3.0.
 
-**Der bisherige Lizenzblocker ist damit beseitigt.** Es wurde keine öffentliche Anfrage im Namen des Nutzers erstellt. Das Paket bleibt bis zur Windows-Abnahme und ausdrücklichen Veröffentlichungsfreigabe ein lokaler Abnahmekandidat.
+**Der bisherige Lizenzblocker ist damit beseitigt.** Es wurde keine öffentliche Anfrage im Namen des Nutzers erstellt. Die native Windows-Abnahme mit Camunda Desktop Modeler 5.53.0 einschließlich der Korrekturen ist inzwischen bestätigt. Eine Veröffentlichung benötigt weiterhin eine gesonderte ausdrückliche Freigabe.
 
 ## Weitere Grenzen
 
-Camunda Desktop Modeler wird nicht mitgeliefert und bleibt separat zu beziehen. Seine eigenen Lizenz- und Markenhinweise bleiben bestehen. Das Plugin verwendet Camundas bereitgestellte UI-Komponenten, ohne diese erneut zu paketieren. Die Referenzdateien unter `fixtures/` und daraus übernommene private Arbeitsdateien fehlen bewusst im Paket. Vor einer öffentlichen Freigabe sind außerdem Windows-Abnahme und die abschließende Zustimmung des Repository-Inhabers erforderlich.
+Camunda Desktop Modeler wird nicht mitgeliefert und bleibt separat zu beziehen. Seine eigenen Lizenz- und Markenhinweise bleiben bestehen. Das Plugin verwendet Camundas bereitgestellte UI-Komponenten, ohne diese erneut zu paketieren. Die Referenzdateien unter `fixtures/` und daraus übernommene private Arbeitsdateien fehlen bewusst im Paket. Die Windows-Abnahme ist abgeschlossen; vor einer öffentlichen Veröffentlichung ist weiterhin die abschließende Zustimmung des Repository-Inhabers erforderlich.

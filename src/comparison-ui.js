@@ -23,7 +23,7 @@
     return F.number(value) + (spec.unit === 'rate' ? ' Instanzen/h' : '');
   }
   function formatted(value, spec, run, unit) {
-    return h(Value, { text: valueText(value, spec, run, unit), exact: F.exact(value, spec.unit === 'time' ? ' s' : spec.unit === 'cost' ? ' ' + (run.currency || 'ohne Währung') : spec.unit === 'percent' ? ' Anteil' : '') });
+    return h(Value, { text: valueText(value, spec, run, unit), exact: F.exact(value, spec.unit === 'time' ? ' s' : spec.unit === 'cost' ? ' ' + (run.currency || 'EUR') : spec.unit === 'percent' ? ' Anteil' : '') });
   }
   function deltaText(change, spec, run, unit, relative = false) {
     if (relative && change.relative === null) return change.reason === 'zero' ? 'Nicht definiert (Referenz 0)' : 'Nicht vergleichbar';
@@ -95,6 +95,7 @@
         h(Field, { id: 'cm-comparison-reference', label: 'Referenzlauf', value: store.comparisonReference || '', disabled: store.comparisonLoading, options: selectOptions, onChange: id => store.changeReference(id) }),
         h('fieldset', { class: 'cm-comparison-candidates', disabled: store.comparisonLoading || !reference }, h('legend', null, 'Vergleichsläufe'), available.filter(run => run.id !== store.comparisonReference).map(run => h(Toggle, { key: run.id, id: 'cm-compare-' + run.id, label: label(run, names), checked: (store.comparisonCandidates || []).includes(run.id), onChange: checked => store.setComparison(store.comparisonReference, checked ? [...store.comparisonCandidates || [], run.id] : (store.comparisonCandidates || []).filter(id => id !== run.id), store.comparisonActive) })))),
       store.comparisonError && h(Note, { error: true }, store.comparisonError),
+      pair && h(UI.CurrencyHint, { store, missing: !reference.currency || candidates.some(run => !run.currency) }),
       !pair ? h(Note, null, 'Wählen Sie einen Referenzlauf und mindestens einen abgeschlossenen Vergleichslauf.') : h('div', null,
         h('div', { class: 'cm-comparison-context' }, h(Field, { id: 'cm-comparison-active', label: 'Aktiver Vergleich und Differenz-Heatmap', value: store.comparisonActive, options: candidates.map(run => ({ value: run.id, label: label(run, names) })), disabled: store.comparisonLoading, onChange: changeActive }),
           h(Toggle, { id: 'cm-difference-map-enabled', label: 'Differenz-Heatmap', checked: Boolean(store.comparisonHeatmapEnabled), onChange: checked => { store.comparisonHeatmapEnabled = checked; if (checked) store.heatmapEnabled = false; store.changed(); } }),

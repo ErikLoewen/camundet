@@ -16,7 +16,7 @@
     const selected = unitFor(value, unit), display = value / factors[selected];
     return number(display) + ' ' + (selected === 'day' && Math.abs(display) === 1 ? 'Tag' : unitLabels[selected]);
   };
-  const money = (value, currency) => finite(value) ? number(value) + (currency ? ' ' + currency : ' (ohne Währung)') : 'Nicht verfügbar';
+  const money = (value, currency) => finite(value) ? number(value) + ' ' + (currency || 'EUR') : 'Nicht verfügbar';
   // Dashboard formatting is separate so the approved diagram heatmap stays unchanged.
   const display = {
     number: value => finite(value) ? value.toLocaleString('de-DE', { maximumFractionDigits: 2 }) : 'Nicht verfügbar',
@@ -24,8 +24,9 @@
     percent: value => finite(value) ? (value * 100).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' %' : 'Nicht verfügbar',
     money(value, currency) {
       if (!finite(value)) return 'Nicht verfügbar';
+      currency = currency || 'EUR';
       if (currency) try { return new Intl.NumberFormat('de-DE', { style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value); } catch {}
-      return value.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + (currency ? ' ' + currency : ' (ohne Währung)');
+      return value.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + currency;
     },
     time(value, unit) {
       if (!finite(value)) return 'Nicht verfügbar';

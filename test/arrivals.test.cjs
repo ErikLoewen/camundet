@@ -60,4 +60,14 @@ test('arrival, routing and timer edits round-trip without changing other scenari
   assert.ok(Math.abs(A.expectedInterval({ type: 'normal', mean: 0, sd: 1 }) - 1 / Math.sqrt(2 * Math.PI)) < 1e-8);
   assert.equal(A.validStart('2026-02-31T08:00Z'), false);
   assert.equal(A.validStart('2026-11-24T08:00+01:00'), true);
+  const D = require('../src/datetime.js');
+  assert.equal(D.toStamp('2026-01-15', '08:00', 'Europe/Berlin'), '2026-01-15T08:00:00+01:00');
+  assert.equal(D.toStamp('2026-07-15', '08:00', 'Europe/Berlin'), '2026-07-15T08:00:00+02:00');
+  assert.equal(D.toStamp('2026-07-15', '08:00', 'Asia/Kathmandu'), '2026-07-15T08:00:00+05:45');
+  assert.throws(() => D.toStamp('2026-03-29', '02:30', 'Europe/Berlin'), /Zeitumstellung/);
+  assert.equal(D.toStamp('2026-10-25', '02:30', 'Europe/Berlin', '2026-10-25T02:30:00+01:00'), '2026-10-25T02:30:00+01:00');
+  assert.equal(D.toStamp('2026-10-25', '02:30', 'Europe/Berlin'), '2026-10-25T02:30:00+02:00');
+  assert.throws(() => D.toStamp('2026-02-31', '08:00', 'Europe/Berlin'), /gültiges Datum/);
+  assert.throws(() => D.toStamp('2026-07-15', '08:00', 'Keine/Zeitzone'), /gültige Zeitzone/);
+  assert.deepEqual(D.parts('2026-11-30T08:00:00+05:45', 'UTC+05:45'), { date: '2026-11-30', time: '08:00:00' });
 });
