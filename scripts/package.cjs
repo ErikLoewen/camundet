@@ -28,9 +28,23 @@ fs.writeFileSync(path.join(target, '.camundet-package'), 'CaMundet ' + pkg.versi
 fs.writeFileSync(path.join(target, 'index.js'), "'use strict';\nconst plugin = require('./plugin');\nmodule.exports = { ...plugin, style: './plugin/style.css', menu: './plugin/menu.js', script: './plugin/' + plugin.script };\n");
 fs.writeFileSync(path.join(target, 'DEPENDENCIES.json'), JSON.stringify(inventory, null, 2));
 for (const file of ['install.sh', 'install.ps1']) fs.copyFileSync('packaging/' + file, path.join(stage, file));
-for (const file of ['README.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md']) fs.copyFileSync(file, path.join(stage, file));
-fs.cpSync('docs', path.join(stage, 'docs'), { recursive: true });
-for (const [source, destination] of [['docs/INSTALLATION.md', 'INSTALLATION.md'], ['docs/RELEASE-v0.1.0.md', 'RELEASE-NOTES.md'], ['docs/LIZENZPRUEFUNG.md', 'LIZENZPRUEFUNG.md'], ['docs/WINDOWS-ABNAHME.md', 'WINDOWS-ABNAHME.md']]) fs.copyFileSync(source, path.join(stage, destination));
+for (const file of ['README.md', 'README.de.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md']) fs.copyFileSync(file, path.join(stage, file));
+fs.cpSync('assets/branding', path.join(stage, 'assets/branding'), { recursive: true });
+fs.cpSync('licenses', path.join(stage, 'licenses'), { recursive: true });
+const internalDocs = new Set(['ARCHITEKTUR.md', 'BEARBEITUNGSZEITEN.md', 'MVP.md', 'RESSOURCEN.md']);
+fs.cpSync('docs', path.join(stage, 'docs'), { recursive: true, filter: source => !internalDocs.has(path.basename(source)) });
+const rewriteLinks = (content, sourceDir, destDir) => content.replace(/\[[^\]]*\]\(([^)]+)\)/g, (match, link) => {
+  if (/^(?:https?:|mailto:|#|data:)/.test(link)) return match;
+  const target = path.normalize(path.join(destDir, link));
+  if (fs.existsSync(path.join(stage, target))) return match;
+  const sourceTarget = path.normalize(path.join(sourceDir, link));
+  const remapped = path.relative(destDir, sourceTarget).split(path.sep).join('/');
+  return fs.existsSync(path.join(stage, sourceTarget)) ? match.replace(link, remapped) : match;
+});
+for (const [source, destination] of [['docs/INSTALLATION.md', 'INSTALLATION.md'], ['docs/RELEASE-v0.1.0.md', 'RELEASE-NOTES.md'], ['docs/LIZENZPRUEFUNG.md', 'LIZENZPRUEFUNG.md'], ['docs/WINDOWS-ABNAHME.md', 'WINDOWS-ABNAHME.md']]) {
+  const content = fs.readFileSync(source, 'utf8');
+  fs.writeFileSync(path.join(stage, destination), rewriteLinks(content, path.dirname(source), '.'));
+}
 fs.chmodSync(path.join(stage, 'install.sh'), 0o755);
 execFileSync('python3', ['-c', 'import pathlib,zipfile,sys\np=pathlib.Path(sys.argv[1]);z=zipfile.ZipFile(str(p)+".zip","x",zipfile.ZIP_DEFLATED,compresslevel=9)\nfor f in sorted(p.rglob("*")):\n if f.is_file(): z.write(f,str(f.relative_to(p.parent)))\nz.close()', stage]);
 const zip = stage + '.zip';

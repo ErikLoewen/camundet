@@ -4,11 +4,16 @@
 
 Sie benötigen einen Camunda Desktop Modeler mit eingebettetem Node.js ab Version 22. Geprüft sind **Camunda Desktop Modeler 5.51.0 unter Linux** und der grafische Windows-Installer mit **Camunda Desktop Modeler 5.53.0**. Ältere Modeler-Versionen können eine ungeeignete Laufzeit enthalten. Node.js, npm, Git, OpenCode und Lila müssen nicht zusätzlich installiert werden. Für manuelle Simulationen sind weder KI noch MCP oder ein Internetzugang erforderlich.
 
-1. Laden Sie das freigegebene ZIP-Paket herunter und entpacken Sie es vollständig. Der derzeitige lokale Abnahmekandidat ist noch nicht zur Veröffentlichung freigegeben.
+1. Laden Sie das freigegebene Installationspaket herunter. Der derzeitige lokale Abnahmekandidat ist noch nicht zur Veröffentlichung freigegeben.
 2. Beenden Sie den Camunda Modeler.
-3. Öffnen Sie den entpackten Ordner. Unter Windows wählen Sie in PowerShell `powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1`. Diese Freigabe gilt nur für diesen Aufruf; ändern Sie nicht die systemweite Ausführungsrichtlinie. Unter Linux führen Sie `bash install.sh` aus.
-4. Das Skript installiert CaMundet im Benutzerprofil. Administratorrechte sind normalerweise nicht nötig. Bei mehreren gefundenen Modeler-Profilen wählen Sie das gewünschte Ziel aus.
-5. Starten Sie Camunda neu. Öffnen Sie eine BPMN-Datei und unten den Reiter **CaMundet** oder verwenden Sie **Plugins > CaMundet**.
+3. Installieren Sie CaMundet:
+
+   **Windows (empfohlen):** Starten Sie `CaMundet-v0.1.0-Setup.exe` per Doppelklick, wählen Sie die Sprache und folgen Sie dem Assistenten. Administratorrechte sind nicht erforderlich. Der Installer unterstützt Standardprofile, benutzerdefinierte Profilpfade und portable Modeler-Installationen. Da der Installer nicht digital signiert ist, kann Windows eine SmartScreen-Warnung anzeigen.
+
+   **Linux:** Entpacken Sie `camundet-v0.1.0.zip` vollständig und führen Sie im entpackten Ordner `bash install.sh` aus.
+
+   **Windows-Alternative ohne Installer:** Entpacken Sie das ZIP vollständig und führen Sie im entpackten Ordner in PowerShell aus: `powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1`. Diese Freigabe gilt nur für diesen Aufruf. Das PowerShell-Skript wurde nicht eigenständig nativ abgenommen.
+4. Starten Sie Camunda neu. Öffnen Sie eine BPMN-Datei und unten den Reiter **CaMundet** oder verwenden Sie **Plugins > CaMundet**.
 
 Das Standardziel lautet unter Windows `%APPDATA%\camunda-modeler\resources\plugins\camundet`, unter Linux `${XDG_CONFIG_HOME:-~/.config}/camunda-modeler/resources/plugins/camundet`. Verschiedene Camunda-Programmordner verwenden gewöhnlich dasselbe Benutzerprofil; deshalb wird das Profil ausgewählt, nicht eine ausführbare Datei verändert. Portable oder abweichende Profile geben Sie ausdrücklich an:
 
@@ -30,7 +35,7 @@ Der angegebene Ordner ist immer der übergeordnete Plugin-Ordner. Das Skript erg
 
 Beenden Sie Camunda und führen Sie das Installationsskript aus dem neuen vollständig entpackten Paket erneut aus. Es ersetzt ausschließlich eine erkannte CaMundet-Installation. Die bisherige Installation wird während des Kopierens vorübergehend gesichert. Bei einem fehlgeschlagenen Austausch versucht das Skript die Wiederherstellung. Ein laufender Plugin-Bootstrap blockiert Aktualisierung und Deinstallation; starten und beenden Sie nach einem Absturz den Modeler regulär, bevor Sie es erneut versuchen.
 
-Deinstallation unter Linux: `bash install.sh --uninstall`. Unter Windows: `.\install.ps1 -Uninstall`. Bei einem abweichenden Ziel geben Sie denselben Plugin-Ordner wie bei der Installation an. Modelle, Szenarien, Editordateien und Simulationsergebnisse in Ihren Arbeitsordnern bleiben erhalten.
+Deinstallation unter Windows: über Windows-Einstellungen oder den Inno-Setup-Deinstaller; bei Nutzung des ZIP-Skripts alternativ `.\install.ps1 -Uninstall`. Unter Linux: `bash install.sh --uninstall`. Bei einem abweichenden Ziel geben Sie denselben Plugin-Ordner wie bei der Installation an. Modelle, Szenarien, Editordateien und Simulationsergebnisse in Ihren Arbeitsordnern bleiben erhalten.
 
 ## Plattformstatus
 

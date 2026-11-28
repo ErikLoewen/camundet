@@ -4,13 +4,15 @@ Voraussetzung: Camunda Desktop Modeler 5.53.0 ist installiert. Verwenden Sie ein
 
 ## 1. Installation
 
-Beenden Sie Camunda. Entpacken Sie `camundet-v0.1.0.zip` vollständig. Öffnen Sie PowerShell im entpackten Ordner und führen Sie aus:
+Beenden Sie Camunda. Starten Sie `CaMundet-v0.1.0-Setup.exe` per Doppelklick, wählen Sie die Sprache und folgen Sie dem Assistenten. Wählen Sie bei mehreren Profilen das gewünschte Ziel oder geben Sie bei einer portablen Installation den Profilpfad an. Erwartet wird ein erfolgreicher Abschluss des Installers.
+
+Alternativ können Sie das ZIP vollständig entpacken und im entpackten Ordner PowerShell verwenden:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-Die Ausführungsfreigabe gilt nur für diesen Aufruf. Ändern Sie keine systemweite Richtlinie. Wählen Sie bei mehreren Profilen das gewünschte Ziel. Erwartet wird eine Erfolgsmeldung mit dem Installationspfad. Bei einem abweichenden Profil ergänzen Sie `-PluginDirectory 'C:\Pfad\zum\Profil\resources\plugins'` und verwenden denselben Pfad bei der Deinstallation.
+Die Ausführungsfreigabe gilt nur für diesen Aufruf. Ändern Sie keine systemweite Richtlinie. Bei einem abweichenden Profil ergänzen Sie `-PluginDirectory 'C:\Pfad\zum\Profil\resources\plugins'` und verwenden denselben Pfad bei der Deinstallation. Das PowerShell-Skript wurde nicht eigenständig nativ abgenommen.
 
 ## 2. Start
 
@@ -28,7 +30,7 @@ Speichern Sie das Szenario und wählen Sie **Simulation starten**. Erwartet werd
 
 ## 4. Deinstallation
 
-Beenden Sie Camunda. Führen Sie im entpackten Paketordner aus:
+Beenden Sie Camunda. Entfernen Sie CaMundet über die Windows-Einstellungen oder den Inno-Setup-Deinstaller. Bei Nutzung des ZIP-Skripts führen Sie im entpackten Paketordner aus:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall
