@@ -1,97 +1,93 @@
-# CaMundet
+<p align="center"><img src="assets/branding/github-banner.png" alt="CaMundet" width="100%"></p>
 
-[English](README.md) | **Deutsch**
+<p align="center">[English](README.md) | **Deutsch**</p>
+
+# CaMundet
 
 Prozesssimulation für den Camunda Desktop Modeler.
 
+![Version](https://img.shields.io/badge/version-0.1.0-075526) ![License](https://img.shields.io/badge/license-MIT-075526) ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-075526)
+
 ## Überblick
 
-CaMundet ist ein eigenständiges Plugin-Projekt zur Vorbereitung quantitativer BPMN-Simulationsszenarien direkt im Camunda Desktop Modeler. Es richtet sich an die Prozessanalyse, Prozessoptimierung und den praxisorientierten Unterricht.
-
-Camunda bleibt der BPMN-Editor. Für die Simulation setzt das Projekt auf Lila statt auf eine eigene Simulationsengine oder einen Camunda-Fork.
+CaMundet ermöglicht die Simulation und Analyse von Geschäftsprozessen direkt im BPMN-Editor des Camunda Desktop Modelers. Für die Simulation wird die [Lila-Simulationsengine](https://github.com/AlambritoDito/lila-modeler) verwendet.
 
 ## Funktionen
 
-Der angestrebte Funktionsumfang umfasst:
-
-- Aufgabendauer, Zeiteinheiten und Wahrscheinlichkeitsverteilungen.
-- Fixkosten, Ressourcen, Kapazitäten, Stundensätze und Kalender.
-- Ankunftsparameter und Verzweigungswahrscheinlichkeiten.
-- Speichern und Laden von Simulationsszenarien sowie Export von Lila-Projekten.
-- Durchführen von Simulationen und Vergleich tatsächlicher Simulationsergebnisse.
-
-**Repository-Stand:** Der aktuelle Quellcode auf GitHub enthält zunächst einen schreibgeschützten Anbieter für Simulationseigenschaften. Die weiterführenden Funktionen beschreiben den angestrebten Umfang, nicht den nachgewiesenen Funktionsstand dieser Revision.
+- Bearbeitungszeiten und Ankünfte mit 14 Wahrscheinlichkeitsverteilungen und einstellbaren Zeiteinheiten.
+- Timer, Verzweigungswahrscheinlichkeiten und Begrenzung der Prozessinstanzen.
+- Fixkosten, Ressourcen, Kapazitäten, Stundensätze und Arbeitszeitkalender mit Pausen.
+- Vererbung von Einstellungen auf Prozess-, Swimlane-, Aufgaben- und Szenarioebene.
+- Szenarioverwaltung, lokale Simulation, Ergebnisanalyse und Vergleich.
+- Import und Export von Lila-Archiven, BPMN-Projektordnern sowie nativen JSON-Szenario- und Ergebnisdateien.
 
 ## Installation
 
-Das Repository enthält derzeit ein Entwicklungsplugin, keine paketierte Veröffentlichung. Das initiale Plugin wurde mit Camunda Desktop Modeler 5.51.0 unter Linux geprüft.
+Voraussetzung ist der [Camunda Desktop Modeler](https://camunda.com/download/modeler/) mit eingebetteter Node.js-Laufzeit ab Version 22. Eine zusätzliche Installation von Node.js, npm oder Lila ist nicht erforderlich.
 
-Repository klonen (solange es privat ist, wird eine Zugriffsberechtigung benötigt):
+| Plattform | Paket | Geprüfter Modeler |
+| --- | --- | --- |
+| Windows | `CaMundet-v0.1.0-Setup.exe` | 5.53.0 |
+| Linux | `camundet-v0.1.0.zip` | 5.51.0 |
 
-```sh
-git clone https://github.com/ErikLoewen/camundet.git
-cd camundet
-```
+[Downloads und Releases](https://github.com/ErikLoewen/camundet/releases)
 
-Unter Linux das Plugin-Verzeichnis verknüpfen:
+**Windows:** Camunda schließen, die Setup-Datei per Doppelklick starten, Sprache auswählen und dem Assistenten folgen. Administratorrechte sind nicht erforderlich. Portable Modeler-Versionen werden unterstützt. Anschließend Camunda neu starten. Der Installer ist nicht digital signiert; Windows kann daher eine SmartScreen-Warnung anzeigen.
 
-```sh
-mkdir -p "$HOME/.config/camunda-modeler/resources/plugins"
-ln -s "$PWD/plugin" "$HOME/.config/camunda-modeler/resources/plugins/camundet"
-```
+**Linux:** Camunda schließen, die ZIP-Datei entpacken und im entpackten Ordner `bash install.sh` ausführen. Anschließend Camunda neu starten.
 
-Eine bestehende Installation nicht überschreiben. Anschließend den Modeler neu starten. Die Windows-Installation und paketierte Veröffentlichungen werden nach erfolgreicher Prüfung dokumentiert.
+Zur Aktualisierung den neuen Installer bei geschlossenem Camunda ausführen. Die Deinstallation erfolgt unter Windows über die Einstellungen und unter Linux mit `bash install.sh --uninstall`. Projektdateien bleiben erhalten.
+
+macOS wurde nicht geprüft. Weitere Informationen: [Windows-Installer](docs/WINDOWS-INSTALLER.md) und [Installationsanleitung](docs/INSTALLATION.md).
 
 ## Start
 
-1. Ein BPMN-Diagramm im Camunda Desktop Modeler öffnen.
-2. Eine Aufgabe auswählen.
-3. Im Eigenschaftenbereich die Gruppe **Simulation** öffnen.
-4. Die BPMN-Element-ID und die Version des Szenarioformats prüfen.
+1. Ein BPMN-Diagramm öffnen oder erstellen und in einem Projektordner speichern.
+2. CaMundet über den unteren Reiter oder das Plugin-Menü öffnen und ein Szenario erstellen.
+3. Ankunftsintervalle und Bearbeitungszeiten festlegen.
+4. Simulationsbeginn, Dauer oder Instanzgrenze sowie Wiederholungen einstellen.
+5. Szenario speichern, Bereitschaft prüfen und Simulation starten.
+6. Unter Ergebnisse den abgeschlossenen Lauf auswerten.
 
-Der initiale GitHub-Stand erlaubt ausschließlich diese schreibgeschützte Ansicht.
+## Editor
+
+Simulationsparameter werden direkt am BPMN-Modell bearbeitet. Ressourcen und Kalender lassen sich zentral verwalten und einzelnen Aufgaben oder Swimlanes zuordnen. Übernommene Einstellungen können bei Bedarf individuell angepasst werden. BPMN-Layout und Simulationsdaten bleiben getrennt.
 
 ## Simulation
 
-Der angestrebte Ablauf besteht darin, ein Ausgangsszenario zu definieren, einzelne Prozessparameter anzupassen, das Szenario zu exportieren und mit Lila zu simulieren. Durch Szenariovergleiche lassen sich mögliche Auswirkungen von Änderungen untersuchen, bevor diese im realen Prozess umgesetzt werden.
-
-Für den Unterricht bietet sich beispielsweise ein Vergleich zusätzlicher Ressourcen oder kürzerer Aufgabendauern an. Dabei handelt es sich um Versuchsannahmen, nicht um gemessene Ergebnisse.
+Eigenständige Szenarien erstellen oder Varianten aus bestehenden Szenarien ableiten. Simulationsbeginn, Uhrzeit, Zeitzone, Simulationsgrenzen, Wiederholungen, Zufallsstartwert und Währung lassen sich konfigurieren. Die Simulation läuft offline mit Lila Engine 1.0.1 und kann während der Ausführung abgebrochen werden. Gespeicherte Läufe behalten ihren Eingabestand für die spätere Analyse.
 
 ## Ergebnisse
 
-Simulationsergebnisse sollen die Auswertung von Bearbeitungszeiten, Wartezeiten, Ressourcenauslastung und Kosten unterstützen. Ein aussagekräftiger Vergleich erfordert konsistente Annahmen und einen tatsächlichen Simulationslauf.
-
-Für die aktuelle Repository-Revision werden hier keine Beispielergebnisse behauptet.
+Abgeschlossene und nicht abgeschlossene Instanzen, Durchsatz, Durchlauf- und Wartezeiten, Kosten sowie Ressourcenauslastung auswerten. Aufgaben- und Ressourcenansichten liefern detaillierte Statistiken. Die BPMN-Heatmap visualisiert Engpässe, Bearbeitungszeiten, Wartezeiten und Kosten. Gespeicherte Läufe lassen sich anhand absoluter und relativer Veränderungen sowie einer Differenz-Heatmap vergleichen. Die Vergleiche beschreiben beobachtete Unterschiede, keinen statistischen Signifikanznachweis.
 
 ## Integration
 
-- [Camunda Desktop Modeler](https://github.com/camunda/camunda-modeler): BPMN-Bearbeitung und native Plugin-Architektur.
-- [Lila Modeler](https://github.com/AlambritoDito/lila-modeler): Szenarioformat und vorgesehene Simulationsengine.
-- OpenCode und Lila MCP: vorgesehene Integration für agentengestützte Simulationsläufe.
+CaMundet unterstützt Lila-Szenarioformat 1 und die Projektformate 1 und 2. Import und Export erfolgen als `.lila`-Archiv oder als nativer Projektordner mit BPMN, JSON-Szenarien und kompatiblen gespeicherten Läufen. Einzelne Ergebnisdateien verwenden das native StoredRun-JSON-Format. Eine allgemeine JSON-Kompatibilität mit anderen Simulatoren ist damit nicht zugesichert.
+
+Der optionale [Lila-MCP-Server](https://github.com/AlambritoDito/lila-modeler/blob/main/docs/MCP.md) ermöglicht agentengestützte Arbeitsabläufe mit Anwendungen wie OpenCode. Weitere Informationen zu Formaten, Grenzen und Integration: [Datenaustausch](docs/DATENAUSTAUSCH.md).
 
 ## Handbuch
 
-- [Entwicklungsplan](docs/MVP.md) (ursprünglicher Entwicklungsplan)
-- [Entwicklungsanweisungen](AGENTS.md)
-
-Für die lokale Entwicklung ist in der aktuellen Paketkonfiguration Node.js ab Version 18 vorgesehen. Die vorhandenen gezielten Tests lassen sich folgendermaßen ausführen:
-
-```sh
-npm test
-```
+- [Installation](docs/INSTALLATION.md)
+- [Simulation und Szenarien](docs/SIMULATIONSANSICHT.md)
+- [Parameter und Ressourcen](docs/BEDIENUNG.md)
+- [Ergebnisanalyse](docs/ERGEBNISANALYSE.md)
+- [Szenariovergleich](docs/SZENARIOVERGLEICH.md)
+- [Datenaustausch](docs/DATENAUSTAUSCH.md)
 
 ## Roadmap
 
-Die ursprünglichen Meilensteine stehen im [Entwicklungsplan](docs/MVP.md). Vor Unterricht oder Einsatz ist der aktuelle Implementierungsstand anhand des Quellcodes und geprüfter Veröffentlichungen abzugleichen.
+Anregungen und die weitere Entwicklung werden über [Issues](https://github.com/ErikLoewen/camundet/issues) verfolgt.
 
 ## Mitwirken
 
-Reproduzierbare Fehler sollten mit Modeler-Version, Betriebssystem, erwartetem und tatsächlichem Verhalten beschrieben werden. Bei Änderungen gelten die [Entwicklungsanweisungen](AGENTS.md). Die bestehende BPMN-Semantik muss erhalten bleiben.
+Fehlerberichte und Beiträge sind willkommen. Bitte bei Fehlermeldungen das Betriebssystem, die Modeler-Version, die Schritte zur Reproduktion und das erwartete Verhalten angeben.
 
 ## Danksagung
 
-CaMundet baut auf der Arbeit der Camunda- und Lila-Community auf. Es ist ein eigenständiges Projekt und kein offizielles Produkt von Camunda oder Lila.
+Vielen Dank an die Entwickler von [Camunda Modeler](https://github.com/camunda/camunda-modeler) und [Lila Modeler](https://github.com/AlambritoDito/lila-modeler), insbesondere Perfer Process für die Lila-Engine. CaMundet ist ein eigenständiges Projekt.
 
 ## Lizenz
 
-Im aktuellen Repository liegt keine Lizenzdatei vor. Eine Berechtigung zur Weitergabe von Quellcode, Branding oder Referenzdateien darf deshalb nicht vorausgesetzt werden. Veröffentlichung und Lizenzierung sind noch zu klären.
+Der eigene Quellcode von CaMundet steht unter der [MIT-Lizenz](LICENSE). Eingebundene Bibliotheken behalten ihre jeweiligen Lizenzen, darunter Apache-2.0 für die Lila-Engine. Siehe [Lizenzhinweise zu Drittkomponenten](THIRD_PARTY_NOTICES.md).
