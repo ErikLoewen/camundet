@@ -1,6 +1,6 @@
 <p align="center"><img src="assets/branding/github-banner.png" alt="CaMundet" width="100%"></p>
 
-<p align="center">[English](README.md) | **Deutsch**</p>
+<p align="center"><a href="README.md">English</a> | <strong>Deutsch</strong></p>
 
 # CaMundet
 
@@ -30,7 +30,7 @@ Voraussetzung ist der [Camunda Desktop Modeler](https://camunda.com/download/mod
 | Windows | `CaMundet-v0.1.0-Setup.exe` | 5.53.0 |
 | Linux | `camundet-v0.1.0.zip` | 5.51.0 |
 
-[Downloads und Releases](https://github.com/ErikLoewen/camundet/releases)
+[Downloads und Releases](https://github.com/ErikLoewen/camundet/releases) (Installationspakete noch nicht veröffentlicht).
 
 **Windows:** Camunda schließen, die Setup-Datei per Doppelklick starten, Sprache auswählen und dem Assistenten folgen. Administratorrechte sind nicht erforderlich. Portable Modeler-Versionen werden unterstützt. Anschließend Camunda neu starten. Der Installer ist nicht digital signiert; Windows kann daher eine SmartScreen-Warnung anzeigen.
 
@@ -59,7 +59,7 @@ Eigenständige Szenarien erstellen oder Varianten aus bestehenden Szenarien able
 
 ## Ergebnisse
 
-Abgeschlossene und nicht abgeschlossene Instanzen, Durchsatz, Durchlauf- und Wartezeiten, Kosten sowie Ressourcenauslastung auswerten. Aufgaben- und Ressourcenansichten liefern detaillierte Statistiken. Die BPMN-Heatmap visualisiert Engpässe, Bearbeitungszeiten, Wartezeiten und Kosten. Gespeicherte Läufe lassen sich anhand absoluter und relativer Veränderungen sowie einer Differenz-Heatmap vergleichen. Die Vergleiche beschreiben beobachtete Unterschiede, keinen statistischen Signifikanznachweis.
+Abgeschlossene und nicht abgeschlossene Instanzen, Durchsatz, Durchlauf- und Wartezeiten, Kosten sowie Ressourcenauslastung auswerten. Aufgaben- und Ressourcenansichten liefern detaillierte Statistiken. Die BPMN-Heatmap visualisiert Bearbeitungszeiten, Wartezeiten, Aufgabenfixkosten und Ausführungshäufigkeiten. Gespeicherte Läufe lassen sich anhand absoluter und relativer Veränderungen sowie einer Differenz-Heatmap vergleichen. Die Vergleiche beschreiben beobachtete Unterschiede, keinen statistischen Signifikanznachweis.
 
 ## Integration
 
