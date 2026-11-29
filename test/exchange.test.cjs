@@ -2,14 +2,16 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { SimulationService } = require('../plugin/simulation.cjs');
 const R = require('../src/results.js');
 
-test('official projects preserve inheritance, native results and foreign bytes through exchange', async () => {
+test('official projects preserve inheritance, native results and foreign bytes through exchange', async t => {
   const { ExchangeService } = await import('../plugin/exchange.mjs');
   const { decodeLilaArchive, encodeLila, processesOf, withProcesses } = await import('@lila-modeler/engine/project');
-  const directory = fs.mkdtempSync('/tmp/opencode/camundet-exchange-');
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'camundet-exchange-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   const reference = fs.readFileSync(path.join(__dirname, '../fixtures/Sample order.lila'));
   const decoded = decodeLilaArchive(reference);
   decoded.document.scenarios['as-is.scenario.json'].vendorData = { retained: true };

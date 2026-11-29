@@ -6,7 +6,7 @@
 
 Prozesssimulation für den Camunda Desktop Modeler.
 
-![Version](https://img.shields.io/badge/version-0.1.0-075526) ![License](https://img.shields.io/badge/license-MIT-075526) ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-075526)
+![Version](https://img.shields.io/badge/version-0.1.1-075526) ![License](https://img.shields.io/badge/license-MIT-075526) ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-075526)
 
 ## ![Überblick](assets/branding/headers/ueberblick.png)
 
@@ -27,8 +27,11 @@ Voraussetzung ist der [Camunda Desktop Modeler](https://camunda.com/download/mod
 
 | Plattform | Paket | Geprüfter Modeler |
 | --- | --- | --- |
-| Windows | `CaMundet-v0.1.0-Setup.exe` | 5.53.0 |
-| Linux | `camundet-v0.1.0.zip` | 5.51.0 |
+| Windows | `CaMundet-v0.1.1-Setup.exe` | 5.53.0 (Abnahme von v0.1.0) |
+| Linux | `camundet-v0.1.1.zip` | 5.51.0 (Abnahme von v0.1.0) |
+| macOS Intel / Apple Silicon (experimentell) | Dasselbe `camundet-v0.1.1.zip` | Native Modeler-Abnahme steht aus |
+
+Version 0.1.1 wird vorbereitet. Die Paketnamen bezeichnen den geplanten Stand, keine neue Veröffentlichung. Die vorbereitete macOS-Installation ist noch kein Nachweis für die Simulations- oder Oberflächenkompatibilität.
 
 [Downloads und Releases](https://github.com/ErikLoewen/camundet/releases).
 
@@ -36,9 +39,11 @@ Voraussetzung ist der [Camunda Desktop Modeler](https://camunda.com/download/mod
 
 **Linux:** Camunda schließen, die ZIP-Datei entpacken und im entpackten Ordner `bash install.sh` ausführen. Anschließend Camunda neu starten.
 
-Zur Aktualisierung den neuen Installer bei geschlossenem Camunda ausführen. Die Deinstallation erfolgt unter Windows über die Einstellungen und unter Linux mit `bash install.sh --uninstall`. Projektdateien bleiben erhalten.
+**macOS (experimentell):** Camunda vollständig mit **Cmd+Q** beenden. Das Schließen der Fenster reicht nicht aus. Dasselbe ZIP entpacken und im entpackten Ordner `bash install.sh` ausführen. Das Skript erkennt macOS und installiert nach `~/Library/Application Support/camunda-modeler/resources/plugins/camundet`. Auf Intel ist der native x64-Modeler zu verwenden, auf Apple Silicon der arm64-Modeler, jeweils mit eingebettetem Node.js ab Version 22. Anschließend Camunda neu starten. Weder ein eigener Runtime-Build noch Homebrew, Administratorrechte, Gatekeeper-Änderungen oder Eingriffe in das App-Bundle sind erforderlich.
 
-macOS wurde nicht geprüft. Weitere Informationen: [Windows-Installer](docs/WINDOWS-INSTALLER.md) und [Installationsanleitung](docs/INSTALLATION.md).
+Zur Aktualisierung den neuen Installer bei vollständig beendetem Camunda ausführen. Die Deinstallation erfolgt unter Windows über die Einstellungen und unter Linux sowie macOS mit `bash install.sh --uninstall`. `--plugin-dir "/eigenes/profil/resources/plugins"` hat bei Installation, Aktualisierung und Entfernung Vorrang vor dem automatisch ermittelten Ziel. Verwenden Sie dabei immer denselben Ordner. Projektdateien in Ihren Arbeitsordnern bleiben erhalten.
+
+Der Installer verwendet Bash-3.2-kompatible Syntax und unter macOS verfügbare Werkzeuge. Automatisierte Tests prüfen die Linux- und Darwin-Pfadauswahl, den Austausch, die Entfernung und den Rollback. Lokale Prüfungen unter Linux sind keine Abnahme der Apple-Werkzeuge oder des macOS-Modelers. Die CI-Konfiguration berücksichtigt zusätzlich native macOS-Runner für Intel und Apple Silicon mit `/bin/bash`, aber keine grafische Modeler-Abnahme. Weitere Informationen: [Hinweise zu v0.1.1](docs/RELEASE-v0.1.1.md), [Windows-Installer](docs/WINDOWS-INSTALLER.md) und [Installationsanleitung](docs/INSTALLATION.md).
 
 ## ![Start](assets/branding/headers/start.png)
 

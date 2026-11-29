@@ -6,7 +6,7 @@
 
 Process simulation for the Camunda Desktop Modeler.
 
-![Version](https://img.shields.io/badge/version-0.1.0-075526) ![License](https://img.shields.io/badge/license-MIT-075526) ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-075526)
+![Version](https://img.shields.io/badge/version-0.1.1-075526) ![License](https://img.shields.io/badge/license-MIT-075526) ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-075526)
 
 ## ![Overview](assets/branding/headers/overview.png)
 
@@ -27,8 +27,11 @@ Requires [Camunda Desktop Modeler](https://camunda.com/download/modeler/) with a
 
 | Platform | Package | Tested Modeler |
 | --- | --- | --- |
-| Windows | `CaMundet-v0.1.0-Setup.exe` | 5.53.0 |
-| Linux | `camundet-v0.1.0.zip` | 5.51.0 |
+| Windows | `CaMundet-v0.1.1-Setup.exe` | 5.53.0 (v0.1.0 acceptance) |
+| Linux | `camundet-v0.1.1.zip` | 5.51.0 (v0.1.0 acceptance) |
+| macOS Intel / Apple Silicon (experimental) | Same `camundet-v0.1.1.zip` | Native Modeler acceptance pending |
+
+Version 0.1.1 is being prepared; these are the planned package names, not a new release announcement. macOS installation support does not yet imply validated simulation or UI compatibility.
 
 [Downloads and releases](https://github.com/ErikLoewen/camundet/releases).
 
@@ -36,9 +39,11 @@ Requires [Camunda Desktop Modeler](https://camunda.com/download/modeler/) with a
 
 **Linux:** Close Camunda, extract the ZIP and run `bash install.sh` in the extracted directory. Restart Camunda.
 
-To update, run the new installer with Camunda closed. Uninstall through Windows Settings or run `bash install.sh --uninstall` on Linux. Project files remain intact.
+**macOS (experimental):** Fully quit Camunda with **Cmd+Q**; closing its windows is not enough. Extract the same ZIP and run `bash install.sh` in the extracted directory. The script detects macOS and installs to `~/Library/Application Support/camunda-modeler/resources/plugins/camundet`. Use the native x64 Modeler on Intel or arm64 Modeler on Apple Silicon, with embedded Node.js 22 or later. Restart Camunda. No separate runtime build, Homebrew, administrator privileges, Gatekeeper changes or app-bundle modifications are required.
 
-macOS has not been validated. See the [Windows installer documentation](docs/WINDOWS-INSTALLER.md) and [installation guide](docs/INSTALLATION.md).
+To update, run the new installer with Camunda fully quit. Uninstall through Windows Settings or run `bash install.sh --uninstall` on Linux and macOS. `--plugin-dir "/custom/profile/resources/plugins"` overrides the detected destination for installation, updates and removal; always use the same directory. Project files in your working folders remain intact.
+
+The installer uses Bash 3.2-compatible syntax and commands available on macOS. Automated tests exercise Linux and Darwin path selection, replacement, removal and rollback. Checks run locally on Linux do not validate Apple's tools or the macOS Modeler. The CI configuration also targets native macOS Intel and Apple Silicon runners with `/bin/bash`; it does not perform a graphical Modeler acceptance test. See the [v0.1.1 notes](docs/RELEASE-v0.1.1.md), [Windows installer documentation](docs/WINDOWS-INSTALLER.md) and [installation guide](docs/INSTALLATION.md).
 
 ## ![Start](assets/branding/headers/start.png)
 

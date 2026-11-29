@@ -42,7 +42,7 @@ const rewriteLinks = (content, sourceDir, destDir) => content.replace(/\[[^\]]*\
   const remapped = path.relative(destDir, sourceTarget).split(path.sep).join('/');
   return fs.existsSync(path.join(stage, sourceTarget)) ? match.replace(link, remapped) : match;
 });
-for (const [source, destination] of [['docs/INSTALLATION.md', 'INSTALLATION.md'], ['docs/RELEASE-v0.1.0.md', 'RELEASE-NOTES.md'], ['docs/LIZENZPRUEFUNG.md', 'LIZENZPRUEFUNG.md'], ['docs/WINDOWS-ABNAHME.md', 'WINDOWS-ABNAHME.md']]) {
+for (const [source, destination] of [['docs/INSTALLATION.md', 'INSTALLATION.md'], ['docs/RELEASE-v' + pkg.version + '.md', 'RELEASE-NOTES.md'], ['docs/LIZENZPRUEFUNG.md', 'LIZENZPRUEFUNG.md'], ['docs/WINDOWS-ABNAHME.md', 'WINDOWS-ABNAHME.md']]) {
   const content = fs.readFileSync(source, 'utf8');
   fs.writeFileSync(path.join(stage, destination), rewriteLinks(content, path.dirname(source), '.'));
 }

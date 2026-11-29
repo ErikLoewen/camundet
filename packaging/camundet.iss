@@ -11,7 +11,7 @@
   #error OutputDir is required
 #endif
 #ifndef AppVersion
-  #define AppVersion "0.1.0"
+  #define AppVersion "0.1.1"
 #endif
 #define AppGuid "{8EEC3F3B-7EB4-47F6-A6A0-492A9227C845}"
 

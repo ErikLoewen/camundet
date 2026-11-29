@@ -1,6 +1,6 @@
 {
   "name": "camundet",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "license": "MIT",
   "description": "Erweiterung für den Camunda Desktop Modeler zur quantitativen Simulation, Analyse und Optimierung von Geschäftsprozessen.",

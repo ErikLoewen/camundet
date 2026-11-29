@@ -1,0 +1,90 @@
+name: Check installer and package
+
+on:
+  pull_request:
+  push:
+    branches: [main, feature/macos-support]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Build shared Linux and macOS ZIP
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm run package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: camundet-linux-macos-zip
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            dist/camundet-v*.zip
+            dist/camundet-v*.zip.sha256
+            dist/camundet-v*.zip.build.json
+
+  check:
+    name: Native checks (${{ matrix.os }}, ${{ matrix.arch }})
+    needs: package
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            arch: x64
+          - os: macos-15-intel
+            arch: x64
+          - os: macos-15
+            arch: arm64
+          - os: windows-latest
+            arch: x64
+    runs-on: ${{ matrix.os }}
+    env:
+      INSTALLER_BASH: /bin/bash
+      EXPECTED_ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Verify native Node architecture
+        run: node -e "require('node:assert/strict').equal(process.arch, process.env.EXPECTED_ARCH); console.log(process.platform, process.arch, process.version)"
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: camundet-linux-macos-zip
+          path: ${{ runner.temp }}/camundet-package-download
+      - name: Verify and extract the same ZIP on every platform
+        shell: python
+        run: |
+          import hashlib, json, os, pathlib, tempfile, zipfile
+          download = pathlib.Path(os.environ['RUNNER_TEMP']) / 'camundet-package-download'
+          archive, = download.glob('*.zip')
+          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          assert digest == pathlib.Path(str(archive) + '.sha256').read_text().split()[0]
+          metadata = json.loads(pathlib.Path(str(archive) + '.build.json').read_text())
+          assert metadata['sha256'] == digest
+          assert metadata['sourceCommit'] == os.environ['GITHUB_SHA']
+          assert metadata['sourceTreeDirty'] is False
+          target = pathlib.Path(tempfile.mkdtemp(prefix='camundet-extracted-', dir=os.environ['RUNNER_TEMP']))
+          with zipfile.ZipFile(archive) as contents:
+              assert contents.testzip() is None
+              contents.extractall(target)
+          package, = target.iterdir()
+          with open(os.environ['GITHUB_ENV'], 'a', encoding='utf-8') as env:
+              env.write('CAMUNDET_PACKAGE_DIR=' + str(package) + '\n')
+          print('Shared ZIP SHA256:', digest)
+      - name: Native installer and existing regression tests
+        run: npm test

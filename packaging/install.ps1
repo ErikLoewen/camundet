@@ -41,5 +41,5 @@ try {
   if (Test-Path $Target) { Move-Item -LiteralPath $Target -Destination $Backup }
   try { Move-Item -LiteralPath (Join-Path $Stage 'camundet') -Destination $Target }
   catch { if (Test-Path $Backup) { Move-Item -LiteralPath $Backup -Destination $Target }; throw }
-  Write-Host "CaMundet v0.1.0 installiert: $Target. Starten Sie den Modeler neu."
+  Write-Host "CaMundet v0.1.1 installiert: $Target. Starten Sie den Modeler neu."
 } finally { if (Test-Path $Stage) { Remove-Item -LiteralPath $Stage -Recurse -Force } }

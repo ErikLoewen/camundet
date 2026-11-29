@@ -2,12 +2,13 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { SimulationService } = require('../plugin/simulation.cjs');
 const R = require('../src/results.js');
 const C = require('../src/comparison.js');
 
-test('local worker matches the unchanged official engine and supports cancellation', { timeout: 60000 }, async () => {
+test('local worker matches the unchanged official engine and supports cancellation', { timeout: 60000 }, async t => {
   const { simulate } = await import('@lila-modeler/engine');
   const { loadValidatedModel, resolveScenarioArgument, resultWithBoundaryWarnings } = await import('@lila-modeler/engine/cli-shared');
   const { validateScenario } = await import('@lila-modeler/engine/schema');
@@ -16,7 +17,8 @@ test('local worker matches the unchanged official engine and supports cancellati
   const problems = validateScenario(scenario, model.ir, { elsewhere: model.elsewhere });
   assert.equal(problems.filter(issue => issue.severity === 'error').length, 0);
   const expected = resultWithBoundaryWarnings(simulate(model.ir, scenario, { log: false, locale: 'en' }), model.validation, problems);
-  const directory = fs.mkdtempSync('/tmp/opencode/camundet-engine-');
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'camundet-engine-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   const modelPath = path.join(directory, 'model.bpmn');
   const xml = fs.readFileSync('fixtures/model.bpmn', 'utf8'); fs.writeFileSync(modelPath, xml);
   const service = new SimulationService();
