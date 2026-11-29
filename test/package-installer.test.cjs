@@ -8,7 +8,7 @@ const { spawnSync } = require('node:child_process');
 
 test('shared ZIP installs, updates and uninstalls with native host tools', { skip: !process.env.CAMUNDET_PACKAGE_DIR }, t => {
   const source = path.resolve(process.env.CAMUNDET_PACKAGE_DIR);
-  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'camundet-package-')));
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(process.env.RUNNER_TEMP || os.tmpdir(), 'camundet-package-')));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const home = path.join(root, 'home with spaces ü'), bundle = path.join(root, 'extracted package');
   fs.mkdirSync(home);
